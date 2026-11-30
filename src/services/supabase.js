@@ -119,7 +119,6 @@ const configActiva = resolverConfiguracion();
 
 export const SUPABASE_URL = configActiva.url;
 export const SUPABASE_ANON_KEY = configActiva.key;
-export const AUTH_SYSTEM_EMAIL = ((typeof import.meta !== 'undefined' && import.meta.env?.VITE_AUTH_SYSTEM_EMAIL) || (typeof process !== 'undefined' && process.env?.VITE_AUTH_SYSTEM_EMAIL) || 'admin@fundacion.local').trim();
 
 // Indica si hay credenciales reales de Supabase validadas
 export const isSupabaseConfigured = configActiva.isReal;
@@ -159,7 +158,7 @@ export const supabaseInitError = initErrorState;
 /**
  * Valida la conectividad activa con el servidor de Supabase.
  * En modo Mock responde inmediatamente con éxito en 0ms.
- * En modo Real ejecuta una consulta ligera con un timeout estricto de 5s para evitar cuelgues.
+ * En modo Real verifica el endpoint Auth de Supabase (sin requerir permisos anon en tablas públicas).
  */
 export async function verificarConexionSupabase(timeoutMs = 5000) {
   if (isMockActive) {
@@ -171,14 +170,52 @@ export async function verificarConexionSupabase(timeoutMs = 5000) {
   }
 
   try {
-    const consultaConTimeout = Promise.race([
-      supabaseClient.from('profiles').select('id').limit(1),
+    if (typeof fetch === 'function' && SUPABASE_URL && SUPABASE_ANON_KEY) {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = setTimeout(() => controller?.abort(), timeoutMs);
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+          method: 'GET',
+          headers: {
+            apikey: SUPABASE_ANON_KEY
+          },
+          signal: controller?.signal
+        });
+        clearTimeout(timer);
+
+        if (res.status === 401 || res.status === 403) {
+          return {
+            ok: false,
+            error: {
+              message: 'Error de Conexión: Credenciales de API de Supabase no autorizadas.',
+              details: `Supabase Auth respondió con estado ${res.status}. Verifica VITE_SUPABASE_ANON_KEY.`
+            }
+          };
+        }
+
+        if (!res.ok) {
+          return {
+            ok: false,
+            error: {
+              message: 'Error de Conexión: No se pudo conectar con el servidor de base de datos.',
+              details: `Estado HTTP ${res.status} desde Supabase Auth.`
+            }
+          };
+        }
+
+        return { ok: true, isMock: false };
+      } catch (fetchErr) {
+        clearTimeout(timer);
+        throw fetchErr;
+      }
+    }
+
+    const { error } = await Promise.race([
+      supabaseClient.auth.getSession(),
       new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Tiempo de espera agotado al conectar con Supabase (timeout 5s)')), timeoutMs)
       )
     ]);
-
-    const { error } = await consultaConTimeout;
 
     if (error) {
       return {

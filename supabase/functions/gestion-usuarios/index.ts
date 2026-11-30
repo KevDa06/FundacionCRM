@@ -169,18 +169,19 @@ serve(async (req) => {
     const { accion } = body;
 
     if (accion === "crear") {
-      const { nombre, documento, password, rol } = body;
+      const { nombre, documento, password, rol, email } = body;
 
       const docNormalizado = (documento || "").toString().trim().replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
       const nomNormalizado = (nombre || "").toString().trim();
       const rolNormalizado = (rol || "operador").toString().trim().toLowerCase();
+      const emailOpcional = email ? String(email).trim().toLowerCase() : "";
 
       // Contraseña en texto plano directo tal cual la envía el formulario del frontend.
-      const passwordLimpia = String(password || '').trim();
+      const passwordLimpia = String(password || "").trim();
 
-      if (!docNormalizado) {
+      if (!docNormalizado || docNormalizado.length < 3) {
         return new Response(
-          JSON.stringify({ error: "El documento es obligatorio." }),
+          JSON.stringify({ error: "El documento es obligatorio y debe tener al menos 3 caracteres alfanuméricos." }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -193,6 +194,12 @@ serve(async (req) => {
       if (!nomNormalizado) {
         return new Response(
           JSON.stringify({ error: "El nombre es obligatorio." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (emailOpcional && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailOpcional)) {
+        return new Response(
+          JSON.stringify({ error: "El correo electrónico proporcionado no tiene un formato válido." }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -209,7 +216,7 @@ serve(async (req) => {
         );
       }
 
-      // Comprobar que el documento no esté registrado
+      // Comprobar que el documento no esté registrado en profiles
       const { data: docExistente } = await adminClient
         .from("profiles")
         .select("id")
@@ -223,12 +230,25 @@ serve(async (req) => {
         );
       }
 
-      // Email sintético interno determinístico
-      const internalEmail = `${docNormalizado}@auth.fundacion.local`;
+      // Email único por usuario (correo real validado o correo interno determinístico por documento)
+      const internalEmail = emailOpcional || `${docNormalizado}@auth.fundacion.local`;
+
+      const { data: emailExistente } = await adminClient
+        .from("profiles")
+        .select("id")
+        .ilike("email", internalEmail)
+        .maybeSingle();
+
+      if (emailExistente) {
+        return new Response(
+          JSON.stringify({ error: `Ya existe un usuario registrado con el correo ${internalEmail}.` }),
+          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
 
       let newUserId: string;
 
-      // Crear usuario en Supabase Auth con la API Admin oficial
+      // Crear cuenta individual en Supabase Auth (sin sobrescribir cuentas existentes)
       const { data: newUserData, error: createError } = await adminClient.auth.admin.createUser({
         email: internalEmail,
         password: passwordLimpia,
@@ -247,50 +267,18 @@ serve(async (req) => {
 
       if (createError) {
         const errMsg = (createError.message || "").toLowerCase();
-        if (errMsg.includes("already") || createError.status === 422) {
-          const { data: usersList } = await adminClient.auth.admin.listUsers();
-          const existingUser = usersList?.users?.find(
-            (u) => u.email?.toLowerCase() === internalEmail.toLowerCase()
-          );
-
-          if (existingUser) {
-            newUserId = existingUser.id;
-            const { error: updateAuthErr } = await adminClient.auth.admin.updateUserById(newUserId, {
-              password: passwordLimpia,
-              email_confirm: true,
-              user_metadata: {
-                nombre: nomNormalizado,
-                documento: docNormalizado,
-                rol: rolNormalizado
-              },
-              app_metadata: {
-                provider: "email",
-                providers: ["email"],
-                rol: rolNormalizado
-              }
-            });
-
-            if (updateAuthErr) {
-              return new Response(
-                JSON.stringify({ error: `Error al actualizar credenciales en Auth: ${updateAuthErr.message}` }),
-                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-              );
-            }
-          } else {
-            return new Response(
-              JSON.stringify({ error: `Error en Supabase Auth: ${createError.message}` }),
-              { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-            );
-          }
-        } else {
-          return new Response(
-            JSON.stringify({ error: `Error en Supabase Auth: ${createError.message}` }),
-            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-      } else {
-        newUserId = newUserData.user.id;
+        const esDuplicadoAuth = errMsg.includes("already") || errMsg.includes("exists") || createError.status === 422;
+        return new Response(
+          JSON.stringify({
+            error: esDuplicadoAuth
+              ? "Ya existe una cuenta de autenticación registrada con este documento o correo."
+              : `Error en Supabase Auth: ${createError.message}`
+          }),
+          { status: esDuplicadoAuth ? 409 : 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
+
+      newUserId = newUserData.user.id;
 
       // Crear o actualizar en public.profiles
       const { error: upsertError } = await adminClient
@@ -372,6 +360,11 @@ serve(async (req) => {
         );
       }
 
+      // Sincronizar app_metadata.rol en Supabase Auth
+      await adminClient.auth.admin.updateUserById(userId, {
+        app_metadata: { provider: "email", providers: ["email"], rol: rolNorm }
+      });
+
       return new Response(
         JSON.stringify({ success: true, userId, nuevoRol: rolNorm }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -397,9 +390,10 @@ serve(async (req) => {
         );
       }
 
+      const estaActivo = Boolean(activo);
       const { error: updateError } = await adminClient
         .from("profiles")
-        .update({ activo: Boolean(activo), updated_at: new Date().toISOString() })
+        .update({ activo: estaActivo, updated_at: new Date().toISOString() })
         .eq("id", userId);
 
       if (updateError) {
@@ -409,7 +403,13 @@ serve(async (req) => {
         );
       }
 
-      if (!activo) {
+      // Bloquear/desbloquear también en la capa de Supabase Auth (GoTrue)
+      await adminClient.auth.admin.updateUserById(userId, {
+        ban_duration: estaActivo ? "none" : "876000h",
+        app_metadata: { banned: !estaActivo }
+      });
+
+      if (!estaActivo) {
         try {
           await adminClient.auth.admin.signOut(userId);
         } catch (_ignore) {
@@ -417,7 +417,7 @@ serve(async (req) => {
       }
 
       return new Response(
-        JSON.stringify({ success: true, userId, activo: Boolean(activo) }),
+        JSON.stringify({ success: true, userId, activo: estaActivo }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

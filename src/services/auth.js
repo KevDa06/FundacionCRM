@@ -1,4 +1,4 @@
-import { supabaseClient, AUTH_SYSTEM_EMAIL } from './supabase.js';
+import { supabaseClient } from './supabase.js';
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { DOCUMENTO_DESARROLLADOR_OCULTO } from '../config/constants.js';
 
@@ -114,7 +114,24 @@ export function tienePermiso(accion) {
 }
 
 /**
- * Carga el perfil completo desde public.profiles asociado al usuario autenticado de Supabase Auth
+ * Mapea un documento o correo ingresado en el login a una cuenta única individual
+ * en Supabase Auth (sin compartir credenciales globales entre usuarios).
+ */
+export function resolverEmailAuthPorDocumento(documento) {
+    const docNormalizado = normalizarDocumento(documento);
+    if (!docNormalizado) return '';
+    if (docNormalizado.includes('@')) {
+        return docNormalizado;
+    }
+    if (docNormalizado === 'admin') {
+        return 'admin@fundacion.local';
+    }
+    return `${docNormalizado}@auth.fundacion.local`;
+}
+
+/**
+ * Carga el perfil completo desde public.profiles asociado al usuario autenticado de Supabase Auth.
+ * Valida estrictamente que el perfil pertenezca al authUserId autenticado y esté activo.
  */
 export async function cargarPerfilUsuario(authUserId) {
     if (!authUserId) return null;
@@ -131,16 +148,19 @@ export async function cargarPerfilUsuario(authUserId) {
             return null;
         }
 
-        if (data) {
-            // Si el nombre viene vacío, formatear a partir del email
-            if (!data.nombre && data.email) {
-                data.nombre = data.email.split('@')[0];
-            }
-            usuarioActual = data;
-            return data;
+        if (!data || String(data.id) !== String(authUserId)) {
+            return null;
         }
 
-        return null;
+        // Si el nombre viene vacío, formatear a partir del email
+        if (!data.nombre && data.email) {
+            data.nombre = data.email.split('@')[0];
+        }
+
+        if (data.activo === true) {
+            usuarioActual = data;
+        }
+        return data;
     } catch (e) {
         console.error('Error inesperado al obtener perfil:', e);
         return null;
@@ -148,11 +168,10 @@ export async function cargarPerfilUsuario(authUserId) {
 }
 
 /**
- * Inicia sesión utilizando Documento + Contraseña.
- * 1. Normaliza el documento.
- * 2. Consulta de forma segura la función RPC obtener_login_info para identificar el email sintético/real y verificar que esté activo.
- * 3. Ejecuta signInWithPassword contra Supabase Auth enviando la contraseña en TEXTO PLANO directo tal como la escribió el usuario (sin hash, sin crypt, sin md5 ni sha).
- * 4. Obtiene el perfil desde public.profiles y verifica su rol y estado.
+ * Inicia sesión utilizando Documento + Contraseña con identidad única en Supabase Auth.
+ * 1. Normaliza el documento y lo mapea a su correo individual único (<documento>@auth.fundacion.local o correo real).
+ * 2. Ejecuta signInWithPassword contra Supabase Auth para obtener un JWT y auth.uid() propio del usuario.
+ * 3. Consulta y verifica el perfil real en public.profiles (fail-closed si no existe o está inactivo).
  */
 export async function iniciarSesionConDocumento(documento, password) {
     const docNormalizado = normalizarDocumento(documento);
@@ -169,46 +188,18 @@ export async function iniciarSesionConDocumento(documento, password) {
         };
     }
 
-    // 2. Determinar email para autenticación
-    let emailParaAuth;
-    if (docNormalizado.toLowerCase() === 'admin') {
-        emailParaAuth = AUTH_SYSTEM_EMAIL;
-    } else if (docNormalizado.includes('@')) {
-        emailParaAuth = docNormalizado;
-    } else {
-        emailParaAuth = `${docNormalizado}@auth.fundacion.local`;
+    // 2. Resolver email individual único para autenticación
+    const emailParaAuth = resolverEmailAuthPorDocumento(docNormalizado);
+    if (!emailParaAuth) {
+        return {
+            exito: false,
+            tipo: 'validacion',
+            titulo: 'Documento Inválido',
+            mensaje: 'El documento ingresado no tiene un formato válido.'
+        };
     }
 
-    // 3. Intentar consultar RPC obtener_login_info si está disponible en BD con timeout
-    try {
-        const rpcPromise = supabaseClient.rpc('obtener_login_info', { p_documento: docNormalizado });
-        const { data: infoLogin, error: rpcError } = await Promise.race([
-            rpcPromise,
-            new Promise((_, reject) => setTimeout(() => reject(new Error('RPC Timeout')), 4000))
-        ]);
-
-        if (!rpcError && infoLogin) {
-            if (infoLogin.encontrado === true) {
-                if (infoLogin.activo === false) {
-                    return {
-                        exito: false,
-                        tipo: 'desactivado',
-                        titulo: 'Cuenta Inactiva',
-                        mensaje: 'Tu cuenta ha sido desactivada por el administrador. Contacta a la coordinación para más información.'
-                    };
-                }
-                if (infoLogin.email) {
-                    emailParaAuth = infoLogin.email;
-                }
-            } else {
-                console.warn('Documento no encontrado por RPC obtener_login_info, usando fallback determinístico:', emailParaAuth);
-            }
-        }
-    } catch (_ignoreRpc) {
-        // Si el RPC falló o superó el timeout, continuar con el fallback determinístico
-    }
-
-    // 4. Autenticar con Supabase Auth con timeout de seguridad (5s)
+    // 3. Autenticar con Supabase Auth con timeout de seguridad (6s)
     try {
         const authPromise = supabaseClient.auth.signInWithPassword({
             email: emailParaAuth,
@@ -240,7 +231,7 @@ export async function iniciarSesionConDocumento(documento, password) {
             };
         }
 
-        if (!authData?.user) {
+        if (!authData?.user?.id) {
             return {
                 exito: false,
                 tipo: 'servidor',
@@ -249,37 +240,54 @@ export async function iniciarSesionConDocumento(documento, password) {
             };
         }
 
-        // 5. Cargar perfil desde public.profiles
+        // 4. Cargar y verificar el perfil real desde public.profiles (fail-closed)
         let perfil = null;
         try {
             perfil = await Promise.race([
                 cargarPerfilUsuario(authData.user.id),
-                new Promise((_, reject) => setTimeout(() => reject(new Error('Perfil timeout')), 4000))
+                new Promise((_, reject) => setTimeout(() => reject(new Error('Perfil timeout')), 5000))
             ]);
-        } catch (_perfilErr) {
-            console.warn('Timeout o error al cargar perfil remoto, generando perfil seguro local');
-        }
-
-        if (!perfil) {
-            // Perfil fallback seguro con principio de mínimo privilegio (solo admin raíz obtiene rol admin)
-            const emailResuelto = (authData.user.email || emailParaAuth || '').toLowerCase();
-            const esAdminRaiz = docNormalizado === 'admin' || (AUTH_SYSTEM_EMAIL && emailResuelto === AUTH_SYSTEM_EMAIL.toLowerCase());
-            const esDevOculto = docNormalizado === DOCUMENTO_DESARROLLADOR_OCULTO && authData.user.app_metadata?.rol === 'desarrollador';
-            perfil = {
-                id: authData.user.id,
-                email: authData.user.email || emailParaAuth,
-                documento: docNormalizado,
-                nombre: authData.user.user_metadata?.nombre || (authData.user.email ? authData.user.email.split('@')[0] : (esAdminRaiz ? 'Administrador' : 'Usuario')),
-                rol: esDevOculto ? 'desarrollador' : (esAdminRaiz ? 'admin' : 'lector'),
-                activo: true,
-                created_at: new Date().toISOString(),
-                updated_at: new Date().toISOString()
+        } catch (perfilErr) {
+            console.error('Error al verificar el perfil en base de datos:', perfilErr);
+            await supabaseClient.auth.signOut().catch(() => {});
+            limpiarUsuarioActual();
+            return {
+                exito: false,
+                tipo: 'perfil',
+                titulo: 'Error de Verificación',
+                mensaje: 'No fue posible validar tu perfil en el servidor. Intenta nuevamente.'
             };
         }
 
+        if (!perfil) {
+            await supabaseClient.auth.signOut().catch(() => {});
+            limpiarUsuarioActual();
+            return {
+                exito: false,
+                tipo: 'perfil',
+                titulo: 'Perfil No Autorizado',
+                mensaje: 'Tu cuenta no tiene un perfil activo autorizado en el CRM. Contacta al administrador.'
+            };
+        }
+
+        // 5. Verificar correspondencia de documento cuando se inició sesión con documento
+        if (!docNormalizado.includes('@') && perfil.documento) {
+            const docPerfil = normalizarDocumento(perfil.documento);
+            if (docPerfil && docPerfil !== docNormalizado) {
+                await supabaseClient.auth.signOut().catch(() => {});
+                limpiarUsuarioActual();
+                return {
+                    exito: false,
+                    tipo: 'credenciales',
+                    titulo: 'Acceso Denegado',
+                    mensaje: 'El documento no coincide con el perfil autenticado.'
+                };
+            }
+        }
+
         // 6. Verificar si el usuario está activo
-        if (perfil.activo === false) {
-            await supabaseClient.auth.signOut();
+        if (perfil.activo !== true) {
+            await supabaseClient.auth.signOut().catch(() => {});
             limpiarUsuarioActual();
             return {
                 exito: false,

@@ -22,6 +22,13 @@ import {
 } from '../../src/utils/validation.js';
 import { validarYPrepararImportacionDonantes } from '../../src/modules/importacion/index.js';
 import { validateRows } from '../../src/modules/importacion/importacionDonaciones.js';
+import {
+    resolverEmailAuthPorDocumento,
+    iniciarSesionConDocumento,
+    getUsuarioActual,
+    limpiarUsuarioActual
+} from '../../src/services/auth.js';
+import { supabaseClient } from '../../src/services/supabase.js';
 
 describe('Seguridad Web (AppSec): Prevención XSS en el DOM', () => {
     it('escapeHTML y escaparHTML deben neutralizar etiquetas y comillas peligrosas', () => {
@@ -212,7 +219,7 @@ describe('Seguridad Web (AppSec): Endurecimiento de Importación Excel / CSV', (
     });
 });
 
-describe('Seguridad Web (AppSec): CORS en Edge Function gestion-usuarios', () => {
+describe('Seguridad Web (AppSec): CORS y gestión segura en Edge Function gestion-usuarios', () => {
     it('debe eliminar el comodín "*" y usar lista blanca explícita con Vary: Origin', () => {
         const edgeFnPath = path.join(process.cwd(), 'supabase', 'functions', 'gestion-usuarios', 'index.ts');
         const codigo = fs.readFileSync(edgeFnPath, 'utf8');
@@ -223,5 +230,49 @@ describe('Seguridad Web (AppSec): CORS en Edge Function gestion-usuarios', () =>
         assert.ok(codigo.includes('http://localhost:5173'));
         assert.ok(codigo.includes('https://fundacion-crm.vercel.app'));
         assert.ok(codigo.includes('status: 403'));
+        assert.ok(codigo.includes('Ya existe una cuenta de autenticación registrada'));
+        assert.ok(codigo.includes('ban_duration'));
+    });
+});
+
+describe('Seguridad Auth: Identidad única por usuario y política fail-closed', () => {
+    it('debe eliminar AUTH_SYSTEM_EMAIL compartido y mapear cada documento a su cuenta individual', () => {
+        const supabaseCode = fs.readFileSync(path.join(process.cwd(), 'src', 'services', 'supabase.js'), 'utf8');
+        const envExample = fs.readFileSync(path.join(process.cwd(), '.env.example'), 'utf8');
+
+        assert.equal(supabaseCode.includes('AUTH_SYSTEM_EMAIL'), false);
+        assert.equal(envExample.includes('VITE_AUTH_SYSTEM_EMAIL'), false);
+
+        assert.equal(resolverEmailAuthPorDocumento('10203040'), '10203040@auth.fundacion.local');
+        assert.equal(resolverEmailAuthPorDocumento('98765432'), '98765432@auth.fundacion.local');
+        assert.equal(resolverEmailAuthPorDocumento('admin'), 'admin@fundacion.local');
+        assert.equal(resolverEmailAuthPorDocumento('Maria.Perez@Fundacion.org'), 'maria.perez@fundacion.org');
+        assert.notEqual(
+            resolverEmailAuthPorDocumento('10203040'),
+            resolverEmailAuthPorDocumento('98765432')
+        );
+    });
+
+    it('debe autenticar a cada usuario con su propio user.id y rechazar fail-closed documentos inexistentes', async () => {
+        limpiarUsuarioActual();
+
+        const resOperador = await iniciarSesionConDocumento('1234567890', 'ClaveSegura1');
+        assert.equal(resOperador.exito, true);
+        assert.equal(resOperador.usuario.id, 'operador-001');
+        assert.equal(resOperador.usuario.rol, 'operador');
+
+        const resLector = await iniciarSesionConDocumento('lector', 'ClaveSegura2');
+        assert.equal(resLector.exito, true);
+        assert.equal(resLector.usuario.id, 'lector-001');
+        assert.equal(resLector.usuario.rol, 'lector');
+        assert.notEqual(resOperador.usuario.id, resLector.usuario.id);
+
+        const resInexistente = await iniciarSesionConDocumento('9999999999', 'cualquiera');
+        assert.equal(resInexistente.exito, false);
+        assert.equal(resInexistente.tipo, 'credenciales');
+
+        await supabaseClient.auth.signOut();
+        limpiarUsuarioActual();
+        assert.equal(getUsuarioActual(), null);
     });
 });

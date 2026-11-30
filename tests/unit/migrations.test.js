@@ -20,13 +20,14 @@ function loadMigrations() {
 describe('Integridad y orden de migraciones Supabase consolidadas (supabase/migrations)', () => {
     const migrations = loadMigrations();
 
-    it('debe tener exactamente las 3 migraciones consolidadas en orden cronológico estricto', () => {
+    it('debe tener exactamente las 4 migraciones consolidadas en orden cronológico estricto', () => {
         assert.deepEqual(
             migrations.map((m) => m.file),
             [
                 '20260905_esquema_base_crm.sql',
                 '20260906_seguridad_rbac_auditoria_y_usuarios.sql',
-                '20260907_funciones_rpc_crm.sql'
+                '20260907_funciones_rpc_crm.sql',
+                '20260908_endurecimiento_auth_rls_y_constraints.sql'
             ]
         );
     });
@@ -131,5 +132,67 @@ describe('Integridad y orden de migraciones Supabase consolidadas (supabase/migr
         assert.match(impBatch[0], /'desarrollador',\s*'admin',\s*'operador'/i);
 
         assert.match(rpcSql, /NOTIFY pgrst,\s*'reload schema';/i);
+    });
+
+    it('debe activar RLS en todas las tablas, revocar anon, exigir políticas granulares y constraints CHECK/NOT NULL en la migración 4', () => {
+        const hardSql = migrations[3].sql;
+
+        for (const tabla of [
+            'donantes',
+            'donaciones',
+            'recordatorios_donacion',
+            'profiles',
+            'auditoria_operaciones',
+            'destinaciones'
+        ]) {
+            assert.match(hardSql, new RegExp(`ALTER TABLE public\\.${tabla} ENABLE ROW LEVEL SECURITY`, 'i'), `Falta ENABLE RLS en ${tabla}`);
+            assert.match(hardSql, new RegExp(`REVOKE ALL ON public\\.${tabla} FROM anon`, 'i'), `Falta REVOKE anon en ${tabla}`);
+        }
+
+        assert.match(hardSql, /REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon/i);
+        assert.match(hardSql, /REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon/i);
+        assert.match(hardSql, /REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM anon/i);
+        assert.match(hardSql, /REVOKE EXECUTE ON FUNCTION public\.obtener_login_info\(text\) FROM PUBLIC,\s*anon/i);
+
+        const isAdminMatch = hardSql.match(/CREATE OR REPLACE FUNCTION public\.is_admin\(\)[\s\S]*?\$\$;/i);
+        assert.ok(isAdminMatch);
+        assert.equal(/app_metadata/i.test(isAdminMatch[0]), false, 'is_admin() endurecida debe consultar únicamente profiles activo');
+
+        for (const policy of [
+            'profiles_select_authenticated',
+            'profiles_insert_admin_only',
+            'profiles_update_admin_hierarchy',
+            'profiles_delete_admin_hierarchy',
+            'auditoria_select_admin_only',
+            'donantes_select_authenticated',
+            'donantes_insert_admin_operador',
+            'donantes_update_admin_operador',
+            'donantes_delete_admin_operador',
+            'donaciones_select_authenticated',
+            'donaciones_insert_admin_operador',
+            'donaciones_update_admin_operador',
+            'donaciones_delete_admin_operador',
+            'recordatorios_select_authenticated',
+            'recordatorios_insert_admin_operador',
+            'recordatorios_update_admin_operador',
+            'recordatorios_delete_admin_operador',
+            'destinaciones_select_authenticated',
+            'destinaciones_insert_admin_operador',
+            'destinaciones_update_admin_operador',
+            'destinaciones_delete_admin_operador'
+        ]) {
+            assert.match(hardSql, new RegExp(`"${policy}"`, 'i'), `Falta política granular ${policy}`);
+        }
+
+        assert.match(hardSql, /CHECK\s*\(\s*monto\s*>\s*0\s*\)/i);
+        assert.match(hardSql, /CHECK\s*\(\s*moneda_aporte\s+IN\s*\('COP',\s*'USD',\s*'EUR'\)\s*\)/i);
+        assert.match(hardSql, /ALTER COLUMN nombre SET NOT NULL/i);
+        assert.match(hardSql, /ALTER COLUMN documento SET NOT NULL/i);
+        assert.match(hardSql, /ALTER COLUMN email SET NOT NULL/i);
+        assert.match(hardSql, /ALTER COLUMN fecha SET NOT NULL/i);
+
+        const crearUsr = hardSql.match(/CREATE OR REPLACE FUNCTION public\.admin_crear_usuario[\s\S]*?\$\$;/i);
+        assert.ok(crearUsr);
+        assert.match(crearUsr[0], /Ya existe una cuenta de autenticación registrada/i);
     });
 });

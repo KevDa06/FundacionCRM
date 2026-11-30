@@ -67,17 +67,21 @@ export async function listarUsuarios() {
  * para evitar el doble hash, permitiendo que GoTrue realice su encriptación nativa.
  * Retorna siempre { data, error }.
  */
-export async function crearUsuario({ nombre, documento, password, rol }) {
+export async function crearUsuario({ nombre, documento, password, rol, email }) {
     const docNormalizado = normalizarDocumento(documento);
     const nomNormalizado = (nombre || '').trim();
     const rolNormalizado = (rol || 'operador').trim().toLowerCase();
     const passwordLimpia = String(password || '');
+    const emailLimpio = email ? String(email).trim().toLowerCase() : '';
 
     if (!nomNormalizado) {
         return { data: null, error: { titulo: 'Campo Requerido', mensaje: 'El nombre del usuario es obligatorio.' } };
     }
-    if (!docNormalizado) {
-        return { data: null, error: { titulo: 'Campo Requerido', mensaje: 'El documento del usuario es obligatorio.' } };
+    if (!docNormalizado || docNormalizado.includes('@') || docNormalizado.length < 3) {
+        return { data: null, error: { titulo: 'Documento Inválido', mensaje: 'El documento debe tener al menos 3 caracteres alfanuméricos.' } };
+    }
+    if (emailLimpio && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpio)) {
+        return { data: null, error: { titulo: 'Correo Inválido', mensaje: 'El correo electrónico proporcionado no tiene un formato válido.' } };
     }
     if (!passwordLimpia || passwordLimpia.length < 6) {
         return { data: null, error: { titulo: 'Contraseña Inválida', mensaje: 'La contraseña inicial debe tener al menos 6 caracteres.' } };
@@ -90,14 +94,19 @@ export async function crearUsuario({ nombre, documento, password, rol }) {
     }
 
     try {
+        const bodyPayload = {
+            accion: 'crear',
+            nombre: nomNormalizado,
+            documento: docNormalizado,
+            password: passwordLimpia,
+            rol: rolNormalizado
+        };
+        if (emailLimpio) {
+            bodyPayload.email = emailLimpio;
+        }
+
         const { data, error } = await supabaseClient.functions.invoke('gestion-usuarios', {
-            body: {
-                accion: 'crear',
-                nombre: nomNormalizado,
-                documento: docNormalizado,
-                password: passwordLimpia,
-                rol: rolNormalizado
-            }
+            body: bodyPayload
         });
 
         if (!error && data && data.success) {

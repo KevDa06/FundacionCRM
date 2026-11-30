@@ -56,7 +56,7 @@ const INITIAL_PROFILES = [
   {
     id: 'admin-000',
     email: 'davidfuenteskevin@gmail.com',
-    documento: 'admin',
+    documento: 'admin0',
     nombre: 'David Fuentes',
     rol: 'admin',
     activo: true,
@@ -587,18 +587,22 @@ export function createMockSupabaseClient() {
         const profiles = getTableData('profiles');
         const cleanEmail = String(email || '').trim().toLowerCase();
 
-        let profile = profiles.find(p => {
-          const pEmail = String(p.email || '').toLowerCase();
-          const pDoc = String(p.documento || '').toLowerCase();
-          return pEmail === cleanEmail || cleanEmail.startsWith(`${pDoc}@`) || (cleanEmail === 'admin' && p.rol === 'admin') || pDoc === cleanEmail;
-        }) || profiles.find(p => p.rol === 'admin') || profiles[0];
+        const profile = profiles.find(p => {
+          const pEmail = String(p.email || '').trim().toLowerCase();
+          const pDoc = String(p.documento || '').trim().toLowerCase();
+          return pEmail === cleanEmail || (pDoc && cleanEmail === `${pDoc}@auth.fundacion.local`);
+        });
 
-        if (profile && profile.activo === false) {
+        if (!profile) {
+          return { data: { user: null, session: null }, error: { message: 'Invalid login credentials' } };
+        }
+
+        if (profile.activo === false) {
           return { data: { user: null, session: null }, error: { message: 'Cuenta inactiva' } };
         }
 
         const session = {
-          access_token: `mock-token-${Date.now()}`,
+          access_token: `mock-token-${profile.id}-${Date.now()}`,
           token_type: 'bearer',
           user: {
             id: profile.id,
@@ -627,10 +631,10 @@ export function createMockSupabaseClient() {
         const pDoc = String(args.p_documento || '').trim().toLowerCase();
         const profiles = getTableData('profiles');
         const profile = profiles.find(p => {
-          const doc = String(p.documento || '').toLowerCase();
-          const em = String(p.email || '').toLowerCase();
-          return doc === pDoc || em === pDoc || (pDoc === 'admin' && p.rol === 'admin') || (em.startsWith(pDoc + '@')) || (pDoc.includes('@') && em === pDoc);
-        }) || profiles.find(p => p.rol === 'admin') || profiles[0];
+          const doc = String(p.documento || '').trim().toLowerCase();
+          const em = String(p.email || '').trim().toLowerCase();
+          return doc === pDoc || em === pDoc || (doc && `${doc}@auth.fundacion.local` === pDoc);
+        });
 
         if (profile) {
           return { data: { encontrado: true, activo: profile.activo, email: profile.email }, error: null };
@@ -663,13 +667,17 @@ export function createMockSupabaseClient() {
           if (body.accion === 'crear') {
             const cleanDoc = String(body.documento || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
             const cleanRol = String(body.rol || 'operador').trim().toLowerCase();
-            if (cleanDoc === HIDDEN_DEV_DOC || !['admin', 'operador', 'lector'].includes(cleanRol)) {
+            const cleanEmail = body.email ? String(body.email).trim().toLowerCase() : `${cleanDoc}@auth.fundacion.local`;
+            if (cleanDoc === HIDDEN_DEV_DOC || cleanDoc.length < 3 || !['admin', 'operador', 'lector'].includes(cleanRol)) {
               return { data: { error: 'No permitido' }, error: { message: 'No permitido' } };
             }
             const profiles = getTableData('profiles');
+            if (profiles.some(p => String(p.documento || '').toLowerCase() === cleanDoc || String(p.email || '').toLowerCase() === cleanEmail)) {
+              return { data: { error: 'Usuario duplicado' }, error: { message: 'Ya existe un usuario con ese documento o correo.' } };
+            }
             const newProf = {
-              id: `usr-${Date.now()}`,
-              email: `${cleanDoc}@auth.fundacion.local`,
+              id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              email: cleanEmail,
               documento: cleanDoc,
               nombre: body.nombre,
               rol: cleanRol,

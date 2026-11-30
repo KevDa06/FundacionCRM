@@ -5,7 +5,7 @@
 import { store } from '../../state/store.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
-import { escaparHTML, formatearMonedaEstatica } from '../../utils/formatters.js';
+import { escaparHTML, escapeHTML, formatearMonedaEstatica, sanitizarUrlSegura } from '../../utils/formatters.js';
 import { obtenerFechaActualLocal, esFechaValida } from '../../utils/dates.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
@@ -103,6 +103,32 @@ export function calcularInfoPlazoRecordatorio(fechaRecordatorioStr) {
 export function renderizarTablaRecordatorios() {
     const tbody = document.getElementById('tbody-recordatorios');
     if (!tbody) return;
+    if (tbody.dataset.delegado !== '1') {
+        tbody.dataset.delegado = '1';
+        tbody.addEventListener('change', (e) => {
+            const select = e.target.closest('select[data-accion="cambiar-estado-recordatorio"][data-rec-id]');
+            if (!select) return;
+            const recId = select.getAttribute('data-rec-id');
+            if (recId) cambiarEstadoRecordatorio(recId, select.value);
+        });
+        tbody.addEventListener('click', (e) => {
+            const el = e.target.closest('[data-accion]');
+            if (!el) return;
+            const accion = el.getAttribute('data-accion');
+            const recId = el.getAttribute('data-rec-id');
+            if (accion === 'whatsapp-enviado' && recId) {
+                alEnviarWhatsApp(recId);
+            } else if (accion === 'sin-telefono') {
+                mostrarNotificacion('alerta', 'Sin Teléfono', 'Este donante no tiene número de teléfono registrado.');
+            } else if (accion === 'editar-recordatorio' && recId) {
+                abrirModalProgramarRecordatorio(null, recId);
+            } else if (accion === 'eliminar-recordatorio' && recId) {
+                confirmarEliminarRecordatorio(recId);
+            } else if (accion === 'nuevo-recordatorio') {
+                abrirModalProgramarRecordatorio();
+            }
+        });
+    }
     tbody.innerHTML = '';
 
     const filtroEstado = document.getElementById('filtro-recordatorios-estado')?.value || 'todos';
@@ -195,7 +221,7 @@ export function renderizarTablaRecordatorios() {
                         <i class="fa-solid fa-calendar-xmark text-3xl text-slate-300"></i>
                         <p class="font-medium text-sm">No se encontraron recordatorios con los filtros aplicados.</p>
                         ${puedeCrearRec ? `
-                            <button type="button" onclick="abrirModalProgramarRecordatorio()" class="mt-2 text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200">
+                            <button type="button" data-accion="nuevo-recordatorio" class="mt-2 text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200">
                                 + Programar Nuevo Recordatorio
                             </button>
                         ` : ''}
@@ -234,9 +260,9 @@ export function renderizarTablaRecordatorios() {
 
         const donacionInfoHtml = `
             <div class="text-xs">
-                <span class="font-bold text-slate-700">${escaparHTML(donante.periodicidad || 'Ocasional')}</span>
-                ${r.monto_recordatorio ? `<div class="text-emerald-700 font-bold mt-0.5">Esp: ${formatearMonedaEstatica(r.monto_recordatorio, 'COP')}</div>` : ''}
-                <div class="text-[11px] text-slate-400 mt-0.5">Última: ${ultimaDonacion ? `${escaparHTML(ultimaDonacion.fecha)} (${formatearMonedaEstatica(ultimaDonacion.monto, ultimaDonacion.moneda_aporte)})` : 'Sin registros previos'}</div>
+                <span class="font-bold text-slate-700">${escapeHTML(donante.periodicidad || 'Ocasional')}</span>
+                ${r.monto_recordatorio ? `<div class="text-emerald-700 font-bold mt-0.5">Esp: ${escapeHTML(formatearMonedaEstatica(r.monto_recordatorio, 'COP'))}</div>` : ''}
+                <div class="text-[11px] text-slate-400 mt-0.5">Última: ${ultimaDonacion ? `${escapeHTML(ultimaDonacion.fecha)} (${escapeHTML(formatearMonedaEstatica(ultimaDonacion.monto, ultimaDonacion.moneda_aporte))})` : 'Sin registros previos'}</div>
             </div>
         `;
 
@@ -248,7 +274,7 @@ export function renderizarTablaRecordatorios() {
             '⏳ Pendiente';
 
         const selectEstadoHtml = puedeEditarRec ? `
-            <select onchange="cambiarEstadoRecordatorio('${idRecSeguro}', this.value)" class="text-xs font-semibold px-2.5 py-1.5 rounded border outline-none cursor-pointer ${badgeEstadoClass}">
+            <select data-accion="cambiar-estado-recordatorio" data-rec-id="${idRecSeguro}" class="text-xs font-semibold px-2.5 py-1.5 rounded border outline-none cursor-pointer ${badgeEstadoClass}">
                 <option value="Pendiente" ${estadoActual === 'Pendiente' ? 'selected' : ''}>⏳ Pendiente</option>
                 <option value="Mensaje enviado" ${estadoActual === 'Mensaje enviado' ? 'selected' : ''}>✉️ Mensaje enviado</option>
                 <option value="Gestionado" ${estadoActual === 'Gestionado' ? 'selected' : ''}>✅ Gestionado</option>
@@ -265,7 +291,7 @@ export function renderizarTablaRecordatorios() {
         const montoTexto = r.monto_recordatorio ? ` por valor de ${formatearMonedaEstatica(r.monto_recordatorio, 'COP')}` : '';
         const mensajeWhatsApp = `Hola ${donante.nombre}, te saludamos cordialmente de la Fundación. Nos comunicamos para recordar tu valioso compromiso de donación ${plazoTexto}${montoTexto}. Tu aporte constante transforma vidas y nos permite continuar nuestra misión social. Si ya realizaste tu donación, te damos las gracias infinitas. ¡Quedamos atentos a cualquier inquietud!`;
 
-        const linkWhatsApp = donante.telefono ? generarEnlaceWhatsApp(donante.telefono, mensajeWhatsApp) : '#';
+        const linkWhatsApp = donante.telefono ? sanitizarUrlSegura(generarEnlaceWhatsApp(donante.telefono, mensajeWhatsApp)) : '#';
 
         tr.innerHTML = `
             <td class="px-6 py-4">
@@ -291,23 +317,23 @@ export function renderizarTablaRecordatorios() {
             </td>
             <td class="px-6 py-4 text-right space-x-1.5 whitespace-nowrap">
                 ${linkWhatsApp !== '#' ? `
-                    <a href="${escaparHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" onclick="alEnviarWhatsApp('${idRecSeguro}')" class="btn btn-sm btn-accent" title="Enviar recordatorio preformateado por WhatsApp">
+                    <a href="${escapeHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" data-accion="whatsapp-enviado" data-rec-id="${idRecSeguro}" class="btn btn-sm btn-accent" title="Enviar recordatorio preformateado por WhatsApp">
                         <i class="fa-brands fa-whatsapp text-sm"></i>
                         <span>WhatsApp</span>
                     </a>
                 ` : `
-                    <button type="button" onclick="mostrarNotificacion('alerta', 'Sin Teléfono', 'Este donante no tiene número de teléfono registrado.')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 text-slate-400 rounded-xl text-xs font-bold cursor-not-allowed">
+                    <button type="button" data-accion="sin-telefono" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 text-slate-400 rounded-xl text-xs font-bold cursor-not-allowed">
                         <i class="fa-brands fa-whatsapp text-sm"></i>
                         <span>WhatsApp</span>
                     </button>
                 `}
                 ${puedeEditarRec ? `
-                <button type="button" onclick="abrirModalProgramarRecordatorio(null, '${idRecSeguro}')" class="inline-flex items-center p-2 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-xl border border-slate-200 shadow-sm transition-colors text-xs" title="Editar recordatorio">
+                <button type="button" data-accion="editar-recordatorio" data-rec-id="${idRecSeguro}" class="inline-flex items-center p-2 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-xl border border-slate-200 shadow-sm transition-colors text-xs" title="Editar recordatorio">
                     <i class="fa-solid fa-pen text-xs"></i>
                 </button>
                 ` : ''}
                 ${puedeEliminarRec ? `
-                <button type="button" onclick="confirmarEliminarRecordatorio('${idRecSeguro}')" class="inline-flex items-center p-2 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-xl border border-slate-200 shadow-sm transition-colors text-xs" title="Eliminar recordatorio">
+                <button type="button" data-accion="eliminar-recordatorio" data-rec-id="${idRecSeguro}" class="inline-flex items-center p-2 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-xl border border-slate-200 shadow-sm transition-colors text-xs" title="Eliminar recordatorio">
                     <i class="fa-solid fa-trash-can text-xs"></i>
                 </button>
                 ` : ''}

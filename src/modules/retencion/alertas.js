@@ -3,7 +3,7 @@
  * Evalúa el desfase de periodicidad de donaciones y renderiza el centro de alertas.
  */
 import { store } from '../../state/store.js';
-import { escaparHTML } from '../../utils/formatters.js';
+import { escaparHTML, sanitizarUrlSegura } from '../../utils/formatters.js';
 import { calcularDiasDesdeFecha, sumarMesesCalendario } from '../../utils/dates.js';
 import { generarEnlaceWhatsApp } from './whatsapp.js';
 import { renderizarTablaRecordatorios } from './recordatorios.js';
@@ -135,8 +135,8 @@ export function renderizarTablaAlertas() {
             ? `Hola ${d.nombre}, gracias por registrarte en nuestra fundación. Nos encantaría invitarte a realizar tu primera donación para apoyar nuestros programas...`
             : `Hola ${d.nombre}, gracias por apoyar a la fundación. Nos comunicamos porque notamos que no hemos recibido aportes recientes...`;
 
-        const linkWa = generarEnlaceWhatsApp(d.telefono, msg);
-        const linkMail = d.correo ? `mailto:${encodeURIComponent(d.correo)}?subject=${encodeURIComponent(esSinAportes ? 'Bienvenido a la Fundación' : 'Agradecimiento y Seguimiento')}&body=${encodeURIComponent(msg)}` : '#';
+        const linkWa = sanitizarUrlSegura(generarEnlaceWhatsApp(d.telefono, msg));
+        const linkMail = d.correo ? sanitizarUrlSegura(`mailto:${encodeURIComponent(d.correo)}?subject=${encodeURIComponent(esSinAportes ? 'Bienvenido a la Fundación' : 'Agradecimiento y Seguimiento')}&body=${encodeURIComponent(msg)}`) : '#';
 
         tr.innerHTML = `
             <td class="px-6 py-4">
@@ -150,7 +150,7 @@ export function renderizarTablaAlertas() {
                 ${linkWa !== '#' ? `
                     <a href="${escaparHTML(linkWa)}" target="_blank" rel="noopener noreferrer" class="inline-block p-2 text-emerald-500 hover:bg-emerald-50 rounded-lg shadow-sm border border-emerald-100 transition-colors" title="WhatsApp"><i class="fa-brands fa-whatsapp text-lg"></i></a>
                 ` : ''}
-                ${d.correo ? `
+                ${linkMail !== '#' ? `
                     <a href="${escaparHTML(linkMail)}" target="_blank" rel="noopener noreferrer" class="inline-block p-2 text-blue-500 hover:bg-blue-50 rounded-lg shadow-sm border border-blue-100 transition-colors" title="Email"><i class="fa-solid fa-envelope text-lg"></i></a>
                 ` : ''}
             </td>

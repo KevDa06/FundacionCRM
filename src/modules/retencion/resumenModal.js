@@ -3,7 +3,7 @@
  * Presenta el balance de donantes sin donar, recordatorios próximos, cumpleaños e historial de notificaciones.
  */
 import { store } from '../../state/store.js';
-import { escaparHTML } from '../../utils/formatters.js';
+import { escaparHTML, escapeHTML, sanitizarUrlSegura } from '../../utils/formatters.js';
 import { calcularDiasProximoCumple } from '../../utils/dates.js';
 import { calcularProximaDonacionEsperada } from '../../services/backgroundCheckService.js';
 import { calcularInfoPlazoRecordatorio, renderizarTablaRecordatorios } from './recordatorios.js';
@@ -362,13 +362,13 @@ export function renderizarHistorialNotificacionesResumen() {
         if (n.telefono) {
             let telLimpio = String(n.telefono).replace(/\D/g, '');
             if (telLimpio.length === 10 && telLimpio.startsWith('3')) telLimpio = '57' + telLimpio;
-            const waUrl = `https://wa.me/${telLimpio}?text=${encodeURIComponent(`Hola, te contactamos desde FundaciónCRM en relación a tu notificación: ${n.titulo}`)}`;
-            botonWhatsApp = `
-                <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100/90 hover:bg-emerald-200 px-2 py-0.5 rounded-md transition-colors shrink-0" title="Contactar vía WhatsApp">
+            const waUrl = sanitizarUrlSegura(`https://wa.me/${telLimpio}?text=${encodeURIComponent(`Hola, te contactamos desde FundaciónCRM en relación a tu notificación: ${n.titulo}`)}`);
+            botonWhatsApp = waUrl !== '#' ? `
+                <a href="${escapeHTML(waUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100/90 hover:bg-emerald-200 px-2 py-0.5 rounded-md transition-colors shrink-0" title="Contactar vía WhatsApp">
                     <i class="fa-brands fa-whatsapp"></i>
                     <span>Contactar</span>
                 </a>
-            `;
+            ` : '';
         }
 
         return `
@@ -381,7 +381,7 @@ export function renderizarHistorialNotificacionesResumen() {
                         <h4 class="text-xs font-bold text-slate-800 truncate">${escaparHTML(n.titulo)}</h4>
                         <div class="flex items-center gap-2">
                             ${botonWhatsApp}
-                            <span class="text-[10px] text-slate-400 font-medium shrink-0">${horaStr}</span>
+                            <span class="text-[10px] text-slate-400 font-medium shrink-0">${escapeHTML(horaStr)}</span>
                         </div>
                     </div>
                     <p class="text-xs text-slate-600 mt-0.5 leading-relaxed break-words">${escaparHTML(n.mensaje)}</p>

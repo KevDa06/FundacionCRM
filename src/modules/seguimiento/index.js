@@ -3,10 +3,11 @@
  * Monitoreo de cumplimiento de compromisos recurrentes de donantes y exportación de informes analíticos en Excel.
  */
 import { store } from '../../state/store.js';
-import { escaparHTML, formatearMoneda, normalizarACOP } from '../../utils/formatters.js';
+import { escaparHTML, escapeHTML, formatearMoneda, normalizarACOP, sanitizarUrlSegura } from '../../utils/formatters.js';
 import { generarEnlaceWhatsApp } from '../retencion/index.js';
 import { generarInformeSeguimientoExcel } from './exportacion.js';
 import { crearBotonNombreDonanteHTML } from '../../utils/ui.js';
+import { verDetalleDonante } from '../donantes/detalleModal.js';
 
 let estadoVistaSeguimiento = 'donaron';
 let subTabSeguimientoActiva = 'periodicos';
@@ -628,6 +629,20 @@ export function renderizarTablaSeguimientoDonaron(metricasPrecalculadas = null, 
     if (typeof document === 'undefined') return;
     const tbody = document.getElementById('tbody-seguimiento-donantes');
     if (!tbody) return;
+    if (tbody.dataset && tbody.dataset.delegado !== '1') {
+        tbody.dataset.delegado = '1';
+        tbody.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-accion="ver-detalle"][data-donante-id]');
+            if (!btn) return;
+            const id = btn.getAttribute('data-donante-id');
+            if (!id) return;
+            if (typeof window !== 'undefined' && typeof window.verDetalleDonante === 'function') {
+                window.verDetalleDonante(id);
+            } else {
+                verDetalleDonante(id);
+            }
+        });
+    }
 
     const infoPeriodo = infoPeriodoPrecalculada || obtenerInfoPeriodoSeguimiento();
     const metricas = metricasPrecalculadas || calcularMetricasSeguimiento();
@@ -661,7 +676,7 @@ export function renderizarTablaSeguimientoDonaron(metricasPrecalculadas = null, 
 
         if (d.dono) {
             aporteInfo = `
-                <div class="font-extrabold text-emerald-600 text-sm">${formatearMoneda(d.totalMontoPeriodoCOP, store.monedaActual, store.tasasCambio, store.locMoneda)}</div>
+                <div class="font-extrabold text-emerald-600 text-sm">${escapeHTML(formatearMoneda(d.totalMontoPeriodoCOP, store.monedaActual, store.tasasCambio, store.locMoneda))}</div>
                 <div class="text-[11px] text-slate-400 font-medium">${escaparHTML(d.cantidadDonaciones)} aporte${d.cantidadDonaciones > 1 ? 's' : ''}</div>
             `;
             const fechasOrdenadas = [...(d.donacionesPeriodo || [])]
@@ -680,7 +695,7 @@ export function renderizarTablaSeguimientoDonaron(metricasPrecalculadas = null, 
             ? `¡Hola ${d.nombre}! Queremos agradecerte de corazón por tu valiosa donación realizada en ${textoAporteMsg} a la Fundación. ¡Tu apoyo constante transforma vidas!`
             : `¡Hola ${d.nombre}! Te saludamos cordialmente de la Fundación. Nos comunicamos para agradecerte por tu compromiso y consultarte si requieres apoyo con la información para tu aporte de ${textoAporteMsg}. ¡Muchas gracias!`;
 
-        const linkWhatsApp = generarEnlaceWhatsApp(d.telefono, msgWa);
+        const linkWhatsApp = sanitizarUrlSegura(generarEnlaceWhatsApp(d.telefono, msgWa));
         const idSeguro = escaparHTML(d.id);
         const nombreSeguro = escaparHTML(d.nombre || 'donante');
 
@@ -695,11 +710,11 @@ export function renderizarTablaSeguimientoDonaron(metricasPrecalculadas = null, 
             <td class="px-6 py-4">${fechasInfo}</td>
             <td class="px-6 py-4 text-right space-x-2">
                 ${linkWhatsApp !== '#' ? `
-                    <a href="${escaparHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg border border-emerald-200 shadow-sm transition-colors text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" title="${d.dono ? 'Agradecer por WhatsApp' : 'Contactar por WhatsApp'}" aria-label="${d.dono ? `Agradecer por WhatsApp a ${nombreSeguro}` : `Contactar por WhatsApp a ${nombreSeguro}`}">
+                    <a href="${escapeHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg border border-emerald-200 shadow-sm transition-colors text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" title="${d.dono ? 'Agradecer por WhatsApp' : 'Contactar por WhatsApp'}" aria-label="${d.dono ? `Agradecer por WhatsApp a ${nombreSeguro}` : `Contactar por WhatsApp a ${nombreSeguro}`}">
                         <i class="fa-brands fa-whatsapp text-base"></i>
                     </a>
                 ` : ''}
-                <button type="button" onclick="verDetalleDonante('${idSeguro}')" class="inline-flex items-center justify-center p-2 text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200 shadow-sm transition-colors text-xs font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600" title="Ver ficha del donante" aria-label="Ver ficha de ${nombreSeguro}">
+                <button type="button" data-accion="ver-detalle" data-donante-id="${idSeguro}" class="inline-flex items-center justify-center p-2 text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200 shadow-sm transition-colors text-xs font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600" title="Ver ficha del donante" aria-label="Ver ficha de ${nombreSeguro}">
                     <i class="fa-solid fa-eye text-xs"></i>
                 </button>
             </td>
@@ -737,6 +752,20 @@ export function renderizarTablaOcasionales(infoPeriodoPrecalculada = null) {
     if (typeof document === 'undefined') return;
     const tbody = document.getElementById('tbody-donantes-ocasionales');
     if (!tbody) return;
+    if (tbody.dataset && tbody.dataset.delegado !== '1') {
+        tbody.dataset.delegado = '1';
+        tbody.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-accion="ver-detalle"][data-donante-id]');
+            if (!btn) return;
+            const id = btn.getAttribute('data-donante-id');
+            if (!id) return;
+            if (typeof window !== 'undefined' && typeof window.verDetalleDonante === 'function') {
+                window.verDetalleDonante(id);
+            } else {
+                verDetalleDonante(id);
+            }
+        });
+    }
 
     const infoPeriodo = infoPeriodoPrecalculada || obtenerInfoPeriodoSeguimiento();
     const filtroPeriodoEl = document.getElementById('filtro-periodo-ocasionales');
@@ -845,7 +874,7 @@ export function renderizarTablaOcasionales(infoPeriodoPrecalculada = null) {
         tr.className = 'border-b border-slate-100 hover:bg-slate-50 transition-colors';
 
         const msgWa = `¡Hola ${d.nombre}! Te saludamos cordialmente de la Fundación. Queremos agradecerte por haber formado parte de nuestros benefactores y compartirte el impacto positivo de nuestras actividades.`;
-        const linkWhatsApp = generarEnlaceWhatsApp(d.telefono, msgWa);
+        const linkWhatsApp = sanitizarUrlSegura(generarEnlaceWhatsApp(d.telefono, msgWa));
         const idSeguro = escaparHTML(d.id);
         const nombreSeguro = escaparHTML(d.nombre || 'donante');
         const estadoBadge = d.estado && d.estado !== 'Activo'
@@ -868,15 +897,15 @@ export function renderizarTablaOcasionales(infoPeriodoPrecalculada = null) {
             <td class="px-6 py-4">
                 <span class="font-bold ${d.totalAportesPeriodo > 0 ? 'text-blue-600' : 'text-slate-400'}">${escaparHTML(d.totalAportesPeriodo)} aporte${d.totalAportesPeriodo !== 1 ? 's' : ''}</span>
             </td>
-            <td class="px-6 py-4 font-bold text-slate-700">${formatearMoneda(d.montoPeriodoCOP, store.monedaActual, store.tasasCambio, store.locMoneda)}</td>
+            <td class="px-6 py-4 font-bold text-slate-700">${escapeHTML(formatearMoneda(d.montoPeriodoCOP, store.monedaActual, store.tasasCambio, store.locMoneda))}</td>
             <td class="px-6 py-4 text-xs font-medium text-slate-600">${escaparHTML(d.ultimaDonacion)}</td>
             <td class="px-6 py-4 text-right space-x-2">
                 ${linkWhatsApp !== '#' ? `
-                    <a href="${escaparHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg border border-emerald-200 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" title="Contactar por WhatsApp" aria-label="Contactar por WhatsApp a ${nombreSeguro}">
+                    <a href="${escapeHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg border border-emerald-200 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" title="Contactar por WhatsApp" aria-label="Contactar por WhatsApp a ${nombreSeguro}">
                         <i class="fa-brands fa-whatsapp text-sm"></i>
                     </a>
                 ` : ''}
-                <button type="button" onclick="verDetalleDonante('${idSeguro}')" class="inline-flex items-center justify-center p-2 text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600" title="Ver ficha" aria-label="Ver ficha de ${nombreSeguro}">
+                <button type="button" data-accion="ver-detalle" data-donante-id="${idSeguro}" class="inline-flex items-center justify-center p-2 text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600" title="Ver ficha" aria-label="Ver ficha de ${nombreSeguro}">
                     <i class="fa-solid fa-eye text-xs"></i>
                 </button>
             </td>

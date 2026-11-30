@@ -4,9 +4,20 @@
 import { store } from '../../state/store.js';
 import * as donantesService from '../../services/donantesService.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
-import { escaparHTML, construirLibroExcel, descargarExcel } from '../../utils/formatters.js';
+import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
+import { escaparHTML, escapeHTML, construirLibroExcel, descargarExcel } from '../../utils/formatters.js';
 import { obtenerFechaActualLocal, esFechaValida, esFechaFutura, normalizarFechaNacimiento } from '../../utils/dates.js';
-import { CAMPOS_VALIDOS_DONANTE, validarEmail, validarTelefono } from '../../utils/validation.js';
+import {
+    CAMPOS_VALIDOS_DONANTE,
+    validarEmail,
+    validarTelefono,
+    MAX_FILAS_IMPORTACION,
+    LIMITES_LONGITUD_IMPORTACION,
+    sanitizarTextoImportado,
+    validarLongitudMaxima,
+    validarMontoImportacion,
+    validarFechaImportacion
+} from '../../utils/validation.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { initImportacionDonaciones } from './importacionDonaciones.js';
@@ -294,6 +305,227 @@ export function manejarErrorLecturaArchivo(event) {
     if (event?.target) event.target.value = '';
 }
 
+export function validarYPrepararImportacionDonantes(filas, documentosExistentes = new Set()) {
+    if (!Array.isArray(filas) || filas.length === 0) {
+        throw new Error('El archivo está vacío o no tiene el formato esperado.');
+    }
+
+    if (filas.length > MAX_FILAS_IMPORTACION * 2) {
+        throw new Error(`El archivo supera el límite máximo permitido de ${MAX_FILAS_IMPORTACION} filas por carga.`);
+    }
+
+    const filasConIndice = [];
+    filas.forEach((fila, i) => {
+        if (!fila || typeof fila !== 'object') return;
+        const tieneContenido = Object.values(fila).some(v => v !== null && v !== undefined && String(v).trim() !== '');
+        if (tieneContenido) {
+            filasConIndice.push({ fila, numFila: i + 2 });
+        }
+    });
+
+    if (filasConIndice.length === 0) {
+        throw new Error('El archivo no contiene filas con datos válidos para importar.');
+    }
+
+    if (filasConIndice.length > MAX_FILAS_IMPORTACION) {
+        throw new Error(`El archivo contiene ${filasConIndice.length} filas. El límite máximo permitido por carga es de ${MAX_FILAS_IMPORTACION} filas.`);
+    }
+
+    const documentosEnArchivo = new Set();
+    const payload = [];
+    const recordatoriosAProcesar = [];
+    const errores = [];
+
+    const obtenerValor = (row, keys) => {
+        for (const key of keys) {
+            if (Object.prototype.hasOwnProperty.call(row, key) && String(row[key] ?? '').trim() !== '') {
+                return String(row[key]).trim();
+            }
+        }
+        const normalizedRow = {};
+        for (const k of Object.keys(row)) {
+            const cleanK = String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+            normalizedRow[cleanK] = row[k];
+        }
+        for (const key of keys) {
+            const cleanKey = String(key).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+            if (normalizedRow[cleanKey] !== undefined && String(normalizedRow[cleanKey] ?? '').trim() !== '') {
+                return String(normalizedRow[cleanKey]).trim();
+            }
+        }
+        return '';
+    };
+
+    const normalizarTipoPersona = (val) => {
+        const v = String(val || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        if (v.includes('jurid')) return 'Juridica';
+        return 'Natural';
+    };
+
+    const normalizarPeriodicidad = (val) => {
+        const v = String(val || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        if (v.includes('mensual')) return 'Mensual';
+        if (v.includes('trimestral')) return 'Trimestral';
+        if (v.includes('semestral')) return 'Semestral';
+        if (v.includes('anual')) return 'Anual';
+        return 'Ocasional';
+    };
+
+    const normalizarEstado = (val) => {
+        const v = String(val || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        if (v.includes('inactiv')) return 'Inactivo';
+        if (v.includes('retirad')) return 'Retirado';
+        return 'Activo';
+    };
+
+    filasConIndice.forEach(({ fila, numFila }) => {
+        const nombre = sanitizarTextoImportado(
+            obtenerValor(fila, ['Nombre_Razon_Social', 'Nombre o Razón Social', 'Nombre', 'nombre', 'Razon_Social']),
+            { neutralizarFormula: true }
+        );
+        const documento = sanitizarTextoImportado(
+            obtenerValor(fila, ['Documento', 'Documento (CC o NIT)', 'documento', 'Cedula', 'Cédula', 'NIT']),
+            { neutralizarFormula: true }
+        );
+        const rawTipo = sanitizarTextoImportado(
+            obtenerValor(fila, ['Tipo_Persona', 'Tipo_Natural_Juridica', 'Tipo de Persona', 'tipo', 'Tipo']),
+            { neutralizarFormula: true }
+        );
+        const rawPeriodicidad = sanitizarTextoImportado(
+            obtenerValor(fila, ['Periodicidad', 'Periodicidad_Aporte', 'Periodicidad_Ocasional_Mensual_Anual', 'periodicidad']),
+            { neutralizarFormula: true }
+        );
+        const rawEstado = sanitizarTextoImportado(
+            obtenerValor(fila, ['Estado', 'Estado_Donante', 'Estado_Activo_Inactivo_Retirado', 'estado']),
+            { neutralizarFormula: true }
+        );
+        const fechaNacRaw = sanitizarTextoImportado(
+            obtenerValor(fila, ['Fecha_Nacimiento_YYYY_MM_DD', 'Fecha de Nacimiento', 'fecha_nac', 'Fecha_Nacimiento']),
+            { neutralizarFormula: false }
+        );
+        const telefono = sanitizarTextoImportado(
+            obtenerValor(fila, ['Telefono', 'Teléfono', 'telefono', 'Celular', 'Movil']),
+            { neutralizarFormula: false }
+        );
+        const correo = sanitizarTextoImportado(
+            obtenerValor(fila, ['Correo', 'Correo Electrónico', 'correo', 'Email', 'email']),
+            { neutralizarFormula: true }
+        );
+        const fechaProximaRaw = sanitizarTextoImportado(
+            obtenerValor(fila, ['Fecha_Proxima_Donacion_YYYY_MM_DD', 'Fecha_Proxima_Donacion', 'Proxima_Donacion', 'Fecha_Recordatorio', 'fecha_recordatorio']),
+            { neutralizarFormula: false }
+        );
+        const montoEsperadoStr = obtenerValor(fila, ['Monto_Habitual_Opcional', 'Monto_Habitual', 'Monto_Esperado_Opcional', 'Monto_Esperado', 'Monto_Recordatorio', 'monto_habitual', 'monto_esperado', 'monto_recordatorio']);
+        const notas = sanitizarTextoImportado(
+            obtenerValor(fila, ['Notas', 'nota', 'Observaciones', 'descripcion', 'Detalle']),
+            { neutralizarFormula: true }
+        );
+
+        // Validar longitudes máximas
+        if (!validarLongitudMaxima(nombre, LIMITES_LONGITUD_IMPORTACION.nombre)) {
+            errores.push({ fila: numFila, causa: 'Longitud excedida', detalle: `El nombre supera el máximo de ${LIMITES_LONGITUD_IMPORTACION.nombre} caracteres.` });
+            return;
+        }
+        if (!validarLongitudMaxima(documento, LIMITES_LONGITUD_IMPORTACION.documento)) {
+            errores.push({ fila: numFila, causa: 'Longitud excedida', detalle: `El documento supera el máximo de ${LIMITES_LONGITUD_IMPORTACION.documento} caracteres.` });
+            return;
+        }
+        if (!validarLongitudMaxima(telefono, LIMITES_LONGITUD_IMPORTACION.telefono)) {
+            errores.push({ fila: numFila, causa: 'Longitud excedida', detalle: `El teléfono supera el máximo de ${LIMITES_LONGITUD_IMPORTACION.telefono} caracteres.` });
+            return;
+        }
+        if (!validarLongitudMaxima(correo, LIMITES_LONGITUD_IMPORTACION.correo)) {
+            errores.push({ fila: numFila, causa: 'Longitud excedida', detalle: `El correo supera el máximo de ${LIMITES_LONGITUD_IMPORTACION.correo} caracteres.` });
+            return;
+        }
+        if (!validarLongitudMaxima(notas, LIMITES_LONGITUD_IMPORTACION.nota)) {
+            errores.push({ fila: numFila, causa: 'Longitud excedida', detalle: `Las notas superan el máximo de ${LIMITES_LONGITUD_IMPORTACION.nota} caracteres.` });
+            return;
+        }
+
+        // Validaciones estrictas de formato/tipo cuando se provee el dato
+        if (correo && !validarEmail(correo)) {
+            errores.push({ fila: numFila, causa: 'Correo inválido', detalle: `El correo "${correo}" no tiene un formato válido.` });
+            return;
+        }
+        if (telefono && !validarTelefono(telefono)) {
+            errores.push({ fila: numFila, causa: 'Teléfono inválido', detalle: `El teléfono "${telefono}" no tiene un formato válido (7 a 15 dígitos).` });
+            return;
+        }
+
+        let fechaNacValida = null;
+        if (fechaNacRaw) {
+            fechaNacValida = normalizarFechaNacimiento(fechaNacRaw);
+            if (!fechaNacValida) {
+                errores.push({ fila: numFila, causa: 'Fecha de nacimiento inválida', detalle: `La fecha "${fechaNacRaw}" no es válida o está en el futuro.` });
+                return;
+            }
+        }
+
+        let fechaProximaValida = null;
+        if (fechaProximaRaw) {
+            const resFechaProx = validarFechaImportacion(fechaProximaRaw);
+            if (!resFechaProx.valido) {
+                errores.push({ fila: numFila, causa: 'Fecha de recordatorio inválida', detalle: resFechaProx.motivo });
+                return;
+            }
+            fechaProximaValida = resFechaProx.fecha;
+        }
+
+        let montoEsperadoNum = null;
+        if (montoEsperadoStr) {
+            const resMonto = validarMontoImportacion(montoEsperadoStr);
+            if (!resMonto.valido) {
+                errores.push({ fila: numFila, causa: 'Monto habitual inválido', detalle: resMonto.motivo });
+                return;
+            }
+            montoEsperadoNum = resMonto.monto;
+        }
+
+        const nombreFinal = nombre || 'Sin nombre registrado';
+        const documentoFinal = (documento && documento.trim() !== '') ? documento.trim() : null;
+
+        if (documentoFinal !== null) {
+            const docLimpioLower = documentoFinal.toLowerCase();
+            if (documentosExistentes.has(docLimpioLower) || documentosEnArchivo.has(docLimpioLower)) {
+                errores.push({
+                    fila: numFila,
+                    causa: 'Documento duplicado',
+                    detalle: `El documento "${documentoFinal}" ya existe en el sistema o en el archivo. Se omitió esta fila para evitar errores de clave única.`
+                });
+                return;
+            }
+            documentosEnArchivo.add(docLimpioLower);
+        }
+
+        const registroDonante = {
+            nombre: nombreFinal,
+            documento: documentoFinal,
+            fecha_nac: fechaNacValida,
+            telefono: telefono || '',
+            correo: correo || '',
+            tipo: rawTipo ? normalizarTipoPersona(rawTipo) : '',
+            periodicidad: rawPeriodicidad ? normalizarPeriodicidad(rawPeriodicidad) : '',
+            estado: rawEstado ? normalizarEstado(rawEstado) : 'Activo',
+            nota: notas || '',
+            fecha_registro: obtenerFechaActualLocal()
+        };
+
+        payload.push(registroDonante);
+
+        if (fechaProximaValida && documentoFinal) {
+            recordatoriosAProcesar.push({
+                documento: documentoFinal,
+                fecha_recordatorio: fechaProximaValida,
+                monto_recordatorio: montoEsperadoNum,
+                nota_recordatorio: `Aporte programado importado (${registroDonante.periodicidad || 'Periódico'})`
+            });
+        }
+    });
+
+    return { payload, recordatoriosAProcesar, errores };
+}
+
 export async function finalizarImportacionDonantes(filas, event, onCompletado) {
     if (!tienePermiso('importar_donaciones')) {
         if (event?.target) event.target.value = '';
@@ -318,135 +550,12 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
                 .map(d => String(d.documento).trim().toLowerCase())
         );
 
-        const documentosEnArchivo = new Set();
-        const payload = [];
-        const recordatoriosAProcesar = [];
-        const errores = [];
-
-        const obtenerValor = (row, keys) => {
-            for (const key of keys) {
-                if (row[key] !== undefined && String(row[key]).trim() !== '') {
-                    return String(row[key]).trim();
-                }
-            }
-            // Búsqueda insensible a mayúsculas, tildes y guiones bajos
-            const normalizedRow = {};
-            for (const k of Object.keys(row)) {
-                const cleanK = String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-                normalizedRow[cleanK] = row[k];
-            }
-            for (const key of keys) {
-                const cleanKey = String(key).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-                if (normalizedRow[cleanKey] !== undefined && String(normalizedRow[cleanKey]).trim() !== '') {
-                    return String(normalizedRow[cleanKey]).trim();
-                }
-            }
-            return '';
-        };
-
-        const normalizarTipoPersona = (val) => {
-            const v = String(val || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-            if (v.includes('jurid')) return 'Juridica';
-            return 'Natural';
-        };
-
-        const normalizarPeriodicidad = (val) => {
-            const v = String(val || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-            if (v.includes('mensual')) return 'Mensual';
-            if (v.includes('trimestral')) return 'Trimestral';
-            if (v.includes('semestral')) return 'Semestral';
-            if (v.includes('anual')) return 'Anual';
-            return 'Ocasional';
-        };
-
-        const normalizarEstado = (val) => {
-            const v = String(val || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-            if (v.includes('inactiv')) return 'Inactivo';
-            if (v.includes('retirad')) return 'Retirado';
-            return 'Activo';
-        };
-
-        filas.forEach((fila, i) => {
-            const numFila = i + 2;
-
-            // Omitir filas totalmente en blanco
-            const tieneContenido = Object.values(fila).some(v => v !== null && v !== undefined && String(v).trim() !== '');
-            if (!tieneContenido) return;
-
-            const nombre = obtenerValor(fila, ['Nombre_Razon_Social', 'Nombre o Razón Social', 'Nombre', 'nombre', 'Razon_Social']);
-            const documento = obtenerValor(fila, ['Documento', 'Documento (CC o NIT)', 'documento', 'Cedula', 'Cédula', 'NIT']);
-
-            // Permitir campos vacíos: si falta el nombre se marca como 'Sin nombre registrado'
-            // y si falta el documento debe ser NULL (nunca string vacío '') para cumplir con PostgreSQL UNIQUE
-            const nombreFinal = nombre || 'Sin nombre registrado';
-            const documentoFinal = (documento && String(documento).trim() !== '') ? String(documento).trim() : null;
-
-            // Solo validar duplicados si el documento fue efectivamente suministrado
-            if (documentoFinal !== null) {
-                const docLimpioLower = documentoFinal.toLowerCase();
-                if (documentosExistentes.has(docLimpioLower) || documentosEnArchivo.has(docLimpioLower)) {
-                    errores.push({
-                        fila: numFila,
-                        causa: 'Documento duplicado',
-                        detalle: `El documento "${documentoFinal}" ya existe en el sistema o en el archivo. Se omitió esta fila para evitar errores de clave única.`
-                    });
-                    return;
-                }
-                documentosEnArchivo.add(docLimpioLower);
-            }
-
-            const rawTipo = obtenerValor(fila, ['Tipo_Persona', 'Tipo_Natural_Juridica', 'Tipo de Persona', 'tipo', 'Tipo']);
-            const rawPeriodicidad = obtenerValor(fila, ['Periodicidad', 'Periodicidad_Aporte', 'Periodicidad_Ocasional_Mensual_Anual', 'periodicidad']);
-            const rawEstado = obtenerValor(fila, ['Estado', 'Estado_Donante', 'Estado_Activo_Inactivo_Retirado', 'estado']);
-            const fechaNac = obtenerValor(fila, ['Fecha_Nacimiento_YYYY_MM_DD', 'Fecha de Nacimiento', 'fecha_nac', 'Fecha_Nacimiento']);
-            const telefono = obtenerValor(fila, ['Telefono', 'Teléfono', 'telefono', 'Celular', 'Movil']);
-            const correo = obtenerValor(fila, ['Correo', 'Correo Electrónico', 'correo', 'Email', 'email']);
-            const fechaProxima = obtenerValor(fila, ['Fecha_Proxima_Donacion_YYYY_MM_DD', 'Fecha_Proxima_Donacion', 'Proxima_Donacion', 'Fecha_Recordatorio', 'fecha_recordatorio']);
-            const montoEsperadoStr = obtenerValor(fila, ['Monto_Habitual_Opcional', 'Monto_Habitual', 'Monto_Esperado_Opcional', 'Monto_Esperado', 'Monto_Recordatorio', 'monto_habitual', 'monto_esperado', 'monto_recordatorio']);
-            const notas = obtenerValor(fila, ['Notas', 'nota', 'Observaciones', 'descripcion', 'Detalle']);
-
-            // Validaciones no bloqueantes: normalizar fechas y montos
-            // Permite fechas completas o solo día y mes (ej: ----01-18, 01-18) para registrar cumpleaños
-            let fechaNacValida = normalizarFechaNacimiento(fechaNac);
-
-            let montoEsperadoNum = null;
-            if (montoEsperadoStr) {
-                const parseMonto = parseFloat(String(montoEsperadoStr).replace(/[^0-9.]/g, ''));
-                if (!isNaN(parseMonto) && parseMonto > 0) montoEsperadoNum = parseMonto;
-            }
-
-            // CRÍTICO: La tabla 'donantes' en la base de datos sólo contiene las columnas de perfil.
-            // NO se incluye 'monto_habitual' ni campos no estándar para evitar errores de schema cache
-            const registroDonante = {
-                nombre: nombreFinal,
-                documento: documentoFinal,
-                fecha_nac: fechaNacValida,
-                telefono: telefono || '',
-                correo: correo || '',
-                tipo: rawTipo ? normalizarTipoPersona(rawTipo) : '',
-                periodicidad: rawPeriodicidad ? normalizarPeriodicidad(rawPeriodicidad) : '',
-                estado: rawEstado ? normalizarEstado(rawEstado) : 'Activo',
-                nota: notas || '',
-                fecha_registro: obtenerFechaActualLocal()
-            };
-
-            payload.push(registroDonante);
-
-            const fechaProximaValida = (fechaProxima && esFechaValida(fechaProxima)) ? fechaProxima : null;
-            if (fechaProximaValida && documentoFinal) {
-                recordatoriosAProcesar.push({
-                    documento: documentoFinal,
-                    fecha_recordatorio: fechaProximaValida,
-                    monto_recordatorio: montoEsperadoNum,
-                    nota_recordatorio: `Aporte programado importado (${registroDonante.periodicidad || 'Periódico'})`
-                });
-            }
-        });
+        const { payload, recordatoriosAProcesar, errores } = validarYPrepararImportacionDonantes(filas, documentosExistentes);
 
         erroresImportacionActuales = errores;
 
         if (payload.length === 0) {
-            mostrarModalReporteErrores(`No se importó ningún registro nuevo (${errores.length} registros duplicados u omitidos).`);
+            mostrarModalReporteErrores(`No se importó ningún registro nuevo (${errores.length} registros con error, duplicados u omitidos).`);
             return;
         }
 
@@ -604,19 +713,42 @@ export function mostrarModalReporteErrores(mensajeResumen) {
 export function renderizarFilasErrores(lista) {
     const tbody = document.getElementById('tbody-reporte-errores');
     if (!tbody) return;
+    tbody.innerHTML = '';
 
     if (lista.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="3" class="py-6 text-center text-slate-400">No se encontraron errores o la lista está vacía.</td></tr>`;
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 3;
+        td.className = 'py-6 text-center text-slate-400';
+        td.textContent = 'No se encontraron errores o la lista está vacía.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
         return;
     }
 
-    tbody.innerHTML = lista.map(err => `
-        <tr class="hover:bg-slate-50">
-            <td class="py-2.5 px-4 font-mono font-bold text-rose-600">#${escaparHTML(err.fila)}</td>
-            <td class="py-2.5 px-4 font-semibold text-slate-700">${escaparHTML(err.causa)}</td>
-            <td class="py-2.5 px-4 text-slate-500">${escaparHTML(err.detalle)}</td>
-        </tr>
-    `).join('');
+    const fragment = document.createDocumentFragment();
+    lista.forEach(err => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50';
+
+        const tdFila = document.createElement('td');
+        tdFila.className = 'py-2.5 px-4 font-mono font-bold text-rose-600';
+        tdFila.textContent = `#${err.fila}`;
+
+        const tdCausa = document.createElement('td');
+        tdCausa.className = 'py-2.5 px-4 font-semibold text-slate-700';
+        tdCausa.textContent = err.causa || '';
+
+        const tdDetalle = document.createElement('td');
+        tdDetalle.className = 'py-2.5 px-4 text-slate-500';
+        tdDetalle.textContent = err.detalle || '';
+
+        tr.appendChild(tdFila);
+        tr.appendChild(tdCausa);
+        tr.appendChild(tdDetalle);
+        fragment.appendChild(tr);
+    });
+    tbody.appendChild(fragment);
 }
 
 export function filtrarErroresReporte() {
@@ -651,43 +783,72 @@ export function abrirReporteEnNuevaVentana() {
         mostrarNotificacion('alerta', 'Ventana Bloqueada', 'El navegador bloqueó la ventana emergente. Puedes revisar el reporte en el modal o descargarlo en TXT.');
         return;
     }
-    const html = `
-        <!DOCTYPE html>
-        <html lang="es">
-        <head>
-            <meta charset="UTF-8">
-            <title>Reporte de Errores de Importación</title>
-            <style>
-                body { font-family: 'Nunito Sans Variable', 'Nunito Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 24px; color: #002347; background: #F7F9FC; }
-                h2 { color: #003B73; font-weight: 700; margin-bottom: 8px; }
-                table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,59,115,0.1); }
-                th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #EEF3F8; font-size: 14px; }
-                th { background: #EEF3F8; text-transform: uppercase; font-size: 12px; color: #4A6480; }
-                .fila { font-weight: bold; color: #CE1126; font-family: monospace; }
-            </style>
-        </head>
-        <body>
-            <h2>Detalle de Observaciones de Importación</h2>
-            <p style="font-size:14px; color:#4A6480;">Total de filas omitidas o con error: ${erroresImportacionActuales.length}</p>
-            <table>
-                <thead>
-                    <tr><th>Fila</th><th>Motivo</th><th>Detalle</th></tr>
-                </thead>
-                <tbody>
-                    ${erroresImportacionActuales.map(e => `
-                        <tr>
-                            <td class="fila">#${escaparHTML(e.fila)}</td>
-                            <td><strong>${escaparHTML(e.causa)}</strong></td>
-                            <td>${escaparHTML(e.detalle)}</td>
-                        </tr>
-                    `).join('')}
-                </tbody>
-            </table>
-        </body>
-        </html>
+
+    const doc = win.document;
+    doc.title = 'Reporte de Errores de Importación';
+    doc.head.innerHTML = '';
+    doc.body.innerHTML = '';
+
+    const metaCharset = doc.createElement('meta');
+    metaCharset.setAttribute('charset', 'UTF-8');
+    const style = doc.createElement('style');
+    style.textContent = `
+        body { font-family: 'Nunito Sans Variable', 'Nunito Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 24px; color: #002347; background: #F7F9FC; }
+        h2 { color: #003B73; font-weight: 700; margin-bottom: 8px; }
+        table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,59,115,0.1); }
+        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #EEF3F8; font-size: 14px; }
+        th { background: #EEF3F8; text-transform: uppercase; font-size: 12px; color: #4A6480; }
+        .fila { font-weight: bold; color: #CE1126; font-family: monospace; }
     `;
-    win.document.write(html);
-    win.document.close();
+    doc.head.appendChild(metaCharset);
+    doc.head.appendChild(style);
+
+    const h2 = doc.createElement('h2');
+    h2.textContent = 'Detalle de Observaciones de Importación';
+
+    const p = doc.createElement('p');
+    p.style.fontSize = '14px';
+    p.style.color = '#4A6480';
+    p.textContent = `Total de filas omitidas o con error: ${erroresImportacionActuales.length}`;
+
+    const table = doc.createElement('table');
+    const thead = doc.createElement('thead');
+    const trHead = doc.createElement('tr');
+    ['Fila', 'Motivo', 'Detalle'].forEach(col => {
+        const th = doc.createElement('th');
+        th.textContent = col;
+        trHead.appendChild(th);
+    });
+    thead.appendChild(trHead);
+
+    const tbody = doc.createElement('tbody');
+    erroresImportacionActuales.forEach(e => {
+        const tr = doc.createElement('tr');
+
+        const tdFila = doc.createElement('td');
+        tdFila.className = 'fila';
+        tdFila.textContent = `#${e.fila}`;
+
+        const tdMotivo = doc.createElement('td');
+        const strong = doc.createElement('strong');
+        strong.textContent = e.causa || '';
+        tdMotivo.appendChild(strong);
+
+        const tdDetalle = doc.createElement('td');
+        tdDetalle.textContent = e.detalle || '';
+
+        tr.appendChild(tdFila);
+        tr.appendChild(tdMotivo);
+        tr.appendChild(tdDetalle);
+        tbody.appendChild(tr);
+    });
+
+    table.appendChild(thead);
+    table.appendChild(tbody);
+
+    doc.body.appendChild(h2);
+    doc.body.appendChild(p);
+    doc.body.appendChild(table);
 }
 
 export { initImportacionDonaciones };

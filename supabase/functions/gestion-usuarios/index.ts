@@ -5,15 +5,58 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
-};
+// Lista blanca explícita de orígenes permitidos (producción en Vercel + desarrollo local + variable ALLOWED_ORIGINS)
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://fundacion-crm.vercel.app",
+  "http://localhost:5173"
+];
+
+function getAllowedOrigins(): Set<string> {
+  const extra = (Deno.env.get("ALLOWED_ORIGINS") || "")
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  return new Set([...DEFAULT_ALLOWED_ORIGINS, ...extra]);
+}
+
+function getCorsHeaders(req: Request): { corsHeaders: Record<string, string>; originAllowed: boolean } {
+  const baseHeaders: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin"
+  };
+
+  const rawOrigin = req.headers.get("Origin");
+  if (!rawOrigin) {
+    return { corsHeaders: baseHeaders, originAllowed: true };
+  }
+
+  const normalizedOrigin = rawOrigin.trim().replace(/\/+$/, "");
+  if (getAllowedOrigins().has(normalizedOrigin)) {
+    return {
+      corsHeaders: {
+        ...baseHeaders,
+        "Access-Control-Allow-Origin": normalizedOrigin
+      },
+      originAllowed: true
+    };
+  }
+
+  return { corsHeaders: baseHeaders, originAllowed: false };
+}
 
 serve(async (req) => {
+  const { corsHeaders, originAllowed } = getCorsHeaders(req);
+
+  if (!originAllowed) {
+    return new Response(
+      JSON.stringify({ error: "Origen no permitido por la política CORS." }),
+      { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { status: 200, headers: corsHeaders });
   }
 
   try {

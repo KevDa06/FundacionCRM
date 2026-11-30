@@ -5,7 +5,7 @@
 import { store } from '../../state/store.js';
 import * as donacionesService from '../../services/donacionesService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
-import { escaparHTML, formatearMonedaEstatica, formatearMoneda, normalizarACOP, normalizarDocumento } from '../../utils/formatters.js';
+import { escapeHTML, escaparHTML, formatearMonedaEstatica, formatearMoneda, normalizarACOP, normalizarDocumento } from '../../utils/formatters.js';
 import { obtenerFechaActualLocal, esFechaValida, esFechaFutura } from '../../utils/dates.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
@@ -638,6 +638,19 @@ export function renderizarTablaDonaciones() {
     const filtroDest = (filtroDestInput?.value || '').trim();
     const tbody = document.getElementById('tbody-donaciones');
     if (!tbody) return;
+    if (tbody.dataset.delegado !== '1') {
+        tbody.dataset.delegado = '1';
+        tbody.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-accion][data-donacion-id]');
+            if (!btn) return;
+            const id = btn.getAttribute('data-donacion-id');
+            const accion = btn.getAttribute('data-accion');
+            if (!id) return;
+            if (accion === 'imprimir') imprimirRecibo(id);
+            else if (accion === 'editar') abrirModalDonacion(id);
+            else if (accion === 'eliminar') confirmarEliminarDonacion(id);
+        });
+    }
     tbody.innerHTML = '';
 
     const listaDonaciones = Array.isArray(store.globalDonaciones) ? store.globalDonaciones : [];
@@ -698,13 +711,13 @@ export function renderizarTablaDonaciones() {
         const esIncompleta = fechaVacia || donanteIncompleto || montoIncompleto || medioIncompleto || destIncompleta || compIncompleto;
         const donacionId = d.id || '';
 
-        const idSeguro = escaparHTML(donacionId);
-        let botonesAcciones = `<button type="button" onclick="imprimirRecibo('${idSeguro}')" class="ui-icon-btn" title="Imprimir Recibo" aria-label="Imprimir recibo"><i class="fa-solid fa-print"></i></button>`;
+        const idSeguro = escapeHTML(donacionId);
+        let botonesAcciones = `<button type="button" data-accion="imprimir" data-donacion-id="${idSeguro}" class="ui-icon-btn" title="Imprimir Recibo" aria-label="Imprimir recibo"><i class="fa-solid fa-print"></i></button>`;
         if (tienePermiso('editar_donaciones')) {
-            botonesAcciones += `<button type="button" onclick="abrirModalDonacion('${idSeguro}')" class="ui-icon-btn" title="Editar Donación" aria-label="Editar donación"><i class="fa-solid fa-pen"></i></button>`;
+            botonesAcciones += `<button type="button" data-accion="editar" data-donacion-id="${idSeguro}" class="ui-icon-btn" title="Editar Donación" aria-label="Editar donación"><i class="fa-solid fa-pen"></i></button>`;
         }
         if (tienePermiso('eliminar_donaciones')) {
-            botonesAcciones += `<button type="button" onclick="confirmarEliminarDonacion('${idSeguro}')" class="ui-icon-btn danger" title="Eliminar" aria-label="Eliminar donación"><i class="fa-solid fa-trash"></i></button>`;
+            botonesAcciones += `<button type="button" data-accion="eliminar" data-donacion-id="${idSeguro}" class="ui-icon-btn danger" title="Eliminar" aria-label="Eliminar donación"><i class="fa-solid fa-trash"></i></button>`;
         }
 
         // Renderizado destacado en rojo para cada campo faltante
@@ -736,7 +749,7 @@ export function renderizarTablaDonaciones() {
 
         const montoHtml = montoIncompleto
             ? `<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md text-xs font-bold"><i class="fa-solid fa-circle-exclamation text-[10px]"></i> Sin monto ($0)</span>`
-            : `<div class="font-bold text-emerald-600">${montoConvertidoFormateado}</div>${moneda !== store.monedaActual ? `<div class="text-[10px] text-slate-400">Original: ${escaparHTML(formatearMonedaEstatica(d.monto, moneda))}</div>` : ''}`;
+            : `<div class="font-bold text-emerald-600">${escapeHTML(montoConvertidoFormateado)}</div>${moneda !== store.monedaActual ? `<div class="text-[10px] text-slate-400">Original: ${escapeHTML(formatearMonedaEstatica(d.monto, moneda))}</div>` : ''}`;
 
         const medioHtml = medioIncompleto
             ? `<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md text-xs font-semibold"><i class="fa-solid fa-credit-card text-[10px]"></i> Sin medio</span>`

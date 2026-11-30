@@ -3,7 +3,7 @@
  * Visualización exhaustiva de perfil, métricas de aportes históricos, recordatorios e historial de transacciones.
  */
 import { store } from '../../state/store.js';
-import { escaparHTML, formatearMoneda, normalizarACOP } from '../../utils/formatters.js';
+import { escapeHTML, sanitizarUrlSegura, formatearMoneda, normalizarACOP } from '../../utils/formatters.js';
 import { esCumpleSinAnio, formatearFechaCumple } from '../../utils/dates.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
@@ -91,24 +91,48 @@ export function verDetalleDonante(id) {
         }
     }
 
-    // 3. Tarjeta 1: Contacto (Teléfono y Correo)
+    // 3. Tarjeta 1: Contacto (Teléfono y Correo) - Construcción DOM segura
     const telCont = document.getElementById('detalle-telefono-contenedor');
     if (telCont) {
+        telCont.innerHTML = '';
         if (d.telefono && String(d.telefono).trim() !== '') {
             const telLimpio = String(d.telefono).trim();
+            const telHrefSanitizado = telLimpio.replace(/[^0-9+\-().\s]/g, '').trim();
             const telSoloNumeros = telLimpio.replace(/\D/g, '');
-            telCont.innerHTML = `
-                <div class="flex items-center gap-2 flex-wrap">
-                    <a href="tel:${telLimpio}" class="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center gap-1">
-                        <i class="fa-solid fa-phone text-xs"></i> ${escaparHTML(telLimpio)}
-                    </a>
-                    ${telSoloNumeros.length >= 7 ? `
-                        <a href="https://wa.me/${telSoloNumeros}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-md text-[11px] font-bold inline-flex items-center gap-1 transition-colors" title="Abrir WhatsApp">
-                            <i class="fa-brands fa-whatsapp text-emerald-600"></i> WhatsApp
-                        </a>
-                    ` : ''}
-                </div>
-            `;
+
+            const wrap = document.createElement('div');
+            wrap.className = 'flex items-center gap-2 flex-wrap';
+
+            if (telHrefSanitizado) {
+                const aTel = document.createElement('a');
+                aTel.href = sanitizarUrlSegura(`tel:${telHrefSanitizado}`, ['tel:']);
+                aTel.className = 'text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center gap-1';
+                const iTel = document.createElement('i');
+                iTel.className = 'fa-solid fa-phone text-xs';
+                aTel.appendChild(iTel);
+                aTel.appendChild(document.createTextNode(` ${telLimpio}`));
+                wrap.appendChild(aTel);
+            } else {
+                const spanTel = document.createElement('span');
+                spanTel.className = 'text-sm font-semibold text-slate-700 inline-flex items-center gap-1';
+                spanTel.textContent = telLimpio;
+                wrap.appendChild(spanTel);
+            }
+
+            if (telSoloNumeros.length >= 7) {
+                const aWa = document.createElement('a');
+                aWa.href = sanitizarUrlSegura(`https://wa.me/${telSoloNumeros}`, ['https:']);
+                aWa.target = '_blank';
+                aWa.rel = 'noopener noreferrer';
+                aWa.className = 'px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-md text-[11px] font-bold inline-flex items-center gap-1 transition-colors';
+                aWa.title = 'Abrir WhatsApp';
+                const iWa = document.createElement('i');
+                iWa.className = 'fa-brands fa-whatsapp text-emerald-600';
+                aWa.appendChild(iWa);
+                aWa.appendChild(document.createTextNode(' WhatsApp'));
+                wrap.appendChild(aWa);
+            }
+            telCont.appendChild(wrap);
         } else {
             telCont.innerHTML = '<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-phone-slash text-[10px]"></i> Sin teléfono registrado</span>';
         }
@@ -116,13 +140,18 @@ export function verDetalleDonante(id) {
 
     const correoCont = document.getElementById('detalle-correo-contenedor');
     if (correoCont) {
+        correoCont.innerHTML = '';
         if (d.correo && String(d.correo).trim() !== '') {
             const correoLimpio = String(d.correo).trim();
-            correoCont.innerHTML = `
-                <a href="mailto:${correoLimpio}" class="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center gap-1.5 break-all">
-                    <i class="fa-solid fa-envelope text-xs"></i> ${escaparHTML(correoLimpio)}
-                </a>
-            `;
+            const correoSeguroHref = correoLimpio.replace(/[\x00-\x1F\x7F\s"<>\\]/g, '');
+            const aMail = document.createElement('a');
+            aMail.href = sanitizarUrlSegura(`mailto:${correoSeguroHref}`, ['mailto:']);
+            aMail.className = 'text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center gap-1.5 break-all';
+            const iMail = document.createElement('i');
+            iMail.className = 'fa-solid fa-envelope text-xs';
+            aMail.appendChild(iMail);
+            aMail.appendChild(document.createTextNode(` ${correoLimpio}`));
+            correoCont.appendChild(aMail);
         } else {
             correoCont.innerHTML = '<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-envelope text-[10px]"></i> Sin correo registrado</span>';
         }
@@ -138,7 +167,7 @@ export function verDetalleDonante(id) {
     if (fechaNacCont) {
         if (d.fecha_nac) {
             if (esCumpleSinAnio(d.fecha_nac)) {
-                fechaNacCont.innerHTML = `<span class="text-sm font-semibold text-slate-800 inline-flex items-center gap-1.5"><i class="fa-solid fa-cake-candles text-amber-500"></i> ${escaparHTML(formatearFechaCumple(d.fecha_nac))} <span class="text-xs text-slate-500 font-normal italic">(Cumpleaños sin año)</span></span>`;
+                fechaNacCont.innerHTML = `<span class="text-sm font-semibold text-slate-800 inline-flex items-center gap-1.5"><i class="fa-solid fa-cake-candles text-amber-500"></i> ${escapeHTML(formatearFechaCumple(d.fecha_nac))} <span class="text-xs text-slate-500 font-normal italic">(Cumpleaños sin año)</span></span>`;
             } else {
                 let edadStr = '';
                 try {
@@ -153,7 +182,7 @@ export function verDetalleDonante(id) {
                         edadStr = ` (${edad} años)`;
                     }
                 } catch (_e) { /* ignore */ }
-                fechaNacCont.innerHTML = `<span class="text-sm font-semibold text-slate-800">${escaparHTML(d.fecha_nac)}${edadStr}</span>`;
+                fechaNacCont.innerHTML = `<span class="text-sm font-semibold text-slate-800">${escapeHTML(d.fecha_nac)}${escapeHTML(edadStr)}</span>`;
             }
         } else {
             fechaNacCont.innerHTML = '<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-calendar-xmark text-[10px]"></i> Sin fecha de nacimiento</span>';
@@ -164,7 +193,7 @@ export function verDetalleDonante(id) {
     const perCont = document.getElementById('detalle-periodicidad-contenedor');
     if (perCont) {
         if (d.periodicidad && d.periodicidad.trim() !== '') {
-            perCont.innerHTML = `<span class="text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-lg inline-block">${escaparHTML(d.periodicidad)}</span>`;
+            perCont.innerHTML = `<span class="text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-lg inline-block">${escapeHTML(d.periodicidad)}</span>`;
         } else {
             perCont.innerHTML = '<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-clock text-[10px]"></i> Sin periodicidad definida</span>';
         }
@@ -186,11 +215,11 @@ export function verDetalleDonante(id) {
             recInfoEl.innerHTML = `
                 <div class="space-y-1">
                     <div class="flex items-center justify-between">
-                        <span class="font-bold text-slate-800">${escaparHTML(recExistente.fecha_recordatorio || '-')}</span>
+                        <span class="font-bold text-slate-800">${escapeHTML(recExistente.fecha_recordatorio || '-')}</span>
                         ${badgeRec}
                     </div>
-                    <p class="text-[11px] text-slate-600 font-medium">Aporte esperado${montoRec}</p>
-                    ${recExistente.nota_recordatorio ? `<p class="text-[10px] text-slate-500 italic mt-0.5 truncate">${escaparHTML(recExistente.nota_recordatorio)}</p>` : ''}
+                    <p class="text-[11px] text-slate-600 font-medium">Aporte esperado${escapeHTML(montoRec)}</p>
+                    ${recExistente.nota_recordatorio ? `<p class="text-[10px] text-slate-500 italic mt-0.5 truncate">${escapeHTML(recExistente.nota_recordatorio)}</p>` : ''}
                 </div>
             `;
         } else {
@@ -323,30 +352,30 @@ export function actualizarMetricasDetalle() {
                 tr.className = 'border-b border-slate-100 hover:bg-slate-50/70 transition-colors text-xs';
                 const montoVisual = formatearMoneda(normalizarACOP(d.monto, d.moneda_aporte, store.tasasCambio), store.monedaActual, store.tasasCambio, store.locMoneda);
                 const monedaOriginal = (d.moneda_aporte && d.moneda_aporte !== store.monedaActual)
-                    ? `<span class="text-[10px] text-slate-400 block">${d.moneda_aporte} ${Number(d.monto).toLocaleString('es-CO')}</span>`
+                    ? `<span class="text-[10px] text-slate-400 block">${escapeHTML(d.moneda_aporte)} ${escapeHTML(Number(d.monto).toLocaleString('es-CO'))}</span>`
                     : '';
 
                 tr.innerHTML = `
-                    <td class="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap">${escaparHTML(d.fecha || '-')}</td>
+                    <td class="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap">${escapeHTML(d.fecha || '-')}</td>
                     <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
-                        ${montoVisual}
+                        ${escapeHTML(montoVisual)}
                         ${monedaOriginal}
                     </td>
                     <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
                         <span class="inline-flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded text-[11px] font-medium text-slate-700">
-                            ${escaparHTML(d.medio || 'Sin medio')}
+                            ${escapeHTML(d.medio || 'Sin medio')}
                         </span>
                     </td>
                     <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
                         <span class="inline-block bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-[11px] font-semibold border border-blue-100">
-                            ${escaparHTML(d.destinacion || 'General')}
+                            ${escapeHTML(d.destinacion || 'General')}
                         </span>
                     </td>
                     <td class="px-4 py-3 font-mono text-slate-500 text-[11px] whitespace-nowrap">
-                        ${escaparHTML(d.comprobante || 'S/N')}
+                        ${escapeHTML(d.comprobante || 'S/N')}
                     </td>
-                    <td class="px-4 py-3 text-slate-500 italic max-w-xs truncate" title="${escaparHTML(d.nota || '')}">
-                        ${escaparHTML(d.nota || '-')}
+                    <td class="px-4 py-3 text-slate-500 italic max-w-xs truncate" title="${escapeHTML(d.nota || '')}">
+                        ${escapeHTML(d.nota || '-')}
                     </td>
                 `;
                 tbody.appendChild(tr);

@@ -4,7 +4,7 @@
 import * as usuariosService from '../../services/usuariosService.js';
 import { tienePermiso, esUsuarioOcultoCRM } from '../../utils/permissions.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
-import { escaparHTML } from '../../utils/formatters.js';
+import { escapeHTML, escaparHTML } from '../../utils/formatters.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 
 let listaAuditoriaGlobal = [];
@@ -101,17 +101,15 @@ export function formatearValorAuditoria(campo, valor) {
 
     if (typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valor)) {
         if (valor.includes('T') || valor.includes(':')) {
-            return `<span class="font-mono text-xs text-slate-700">${formatearFechaAuditoria(valor)}</span>`;
-        } else {
-            const partes = valor.split('T')[0].split('-');
-            if (partes.length === 3) {
-                return `<span class="font-mono text-xs text-slate-700">${partes[2]}/${partes[1]}/${partes[0]}</span>`;
-            }
+            return `<span class="font-mono text-xs text-slate-700">${escapeHTML(formatearFechaAuditoria(valor))}</span>`;
+        } else if (/^\d{4}-\d{2}-\d{2}$/.test(valor.trim())) {
+            const partes = valor.trim().split('-');
+            return `<span class="font-mono text-xs text-slate-700">${escapeHTML(partes[2])}/${escapeHTML(partes[1])}/${escapeHTML(partes[0])}</span>`;
         }
     }
 
     if (typeof valor === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(valor)) {
-        return `<span class="font-mono text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200" title="${escaparHTML(valor)}">${valor.substring(0, 8)}...</span>`;
+        return `<span class="font-mono text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200" title="${escaparHTML(valor)}">${escapeHTML(valor.substring(0, 8))}...</span>`;
     }
 
     if (typeof valor === 'object') {
@@ -358,6 +356,15 @@ export function filtrarTablaAuditoria() {
     if (!tienePermiso('ver_auditoria')) return;
     const tbody = document.getElementById('tbody-auditoria');
     if (!tbody) return;
+    if (tbody.dataset.delegado !== '1') {
+        tbody.dataset.delegado = '1';
+        tbody.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-audit-idx]');
+            if (!btn) return;
+            const idx = parseInt(btn.getAttribute('data-audit-idx'), 10);
+            if (!Number.isNaN(idx)) verDetalleAuditoria(idx);
+        });
+    }
 
     const busquedaInput = document.getElementById('filtro-auditoria-busqueda');
     const busqueda = (busquedaInput?.value || '').trim().toLowerCase();
@@ -395,7 +402,7 @@ export function filtrarTablaAuditoria() {
             badgeOp = `<span class="bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full text-xs font-bold">${escaparHTML(a.operacion || '-')}</span>`;
         }
 
-        let usuarioTexto = a.usuario_nombre || a.usuario_email || 'Sistema';
+        let usuarioTexto = escapeHTML(a.usuario_nombre || a.usuario_email || 'Sistema');
         if (a.usuario_documento) {
             usuarioTexto += ` <span class="text-xs text-slate-400">(${escaparHTML(a.usuario_documento)})</span>`;
         }
@@ -411,7 +418,7 @@ export function filtrarTablaAuditoria() {
                 <td class="px-6 py-3.5" data-label="Operación">${badgeOp}</td>
                 <td class="px-6 py-3.5 font-mono text-xs text-slate-500" data-label="Registro" title="${escaparHTML(a.registro_id || '')}">${escaparHTML(recIdCorto)}</td>
                 <td class="px-6 py-3.5 text-right" data-label="Detalle">
-                    <button type="button" onclick="verDetalleAuditoria(${idx})" class="ui-icon-btn" title="Ver detalle" aria-label="Ver detalle de auditoría">
+                    <button type="button" data-audit-idx="${idx}" class="ui-icon-btn" title="Ver detalle" aria-label="Ver detalle de auditoría">
                         <i class="fa-solid fa-eye text-xs"></i>
                     </button>
                 </td>

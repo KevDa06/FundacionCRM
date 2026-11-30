@@ -1,4 +1,4 @@
-import { escaparHTML } from './formatters.js';
+import { escapeHTML, escaparAtributoJS } from './formatters.js';
 
 /**
  * Control defensivo de botones con protección de doble envío (idempotencia),
@@ -54,15 +54,19 @@ export function crearBotonNombreDonanteHTML(donanteId, nombre, opciones = {}) {
         contenidoHtml = null
     } = opciones;
 
+    const classSegura = escapeHTML(className);
     const contenidoSeguro = contenidoHtml !== null
         ? contenidoHtml
-        : `<span class="truncate">${escaparHTML(nombre || 'Sin nombre registrado')}</span>`;
+        : `<span class="truncate">${escapeHTML(nombre || 'Sin nombre registrado')}</span>`;
 
     if (!donanteId) {
-        return `<div class="${className}">${contenidoSeguro}</div>`;
+        return `<div class="${classSegura}">${contenidoSeguro}</div>`;
     }
 
-    const idSeguro = escaparHTML(donanteId);
-    const prefijo = onClickPrefix ? `${onClickPrefix} ` : '';
-    return `<button type="button" onclick="${prefijo}verDetalleDonante('${idSeguro}')" class="inline-flex items-center gap-1.5 max-w-full min-w-0 text-left ${className} hover:text-[#003B73] hover:underline cursor-pointer transition-colors min-h-[28px] rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003B73]" title="${escaparHTML(title)}">${contenidoSeguro}</button>`;
+    const idSeguro = escaparAtributoJS(donanteId);
+    const prefixValido = typeof onClickPrefix === 'string' && /^[a-zA-Z0-9_$.();\s]*$/.test(onClickPrefix)
+        ? onClickPrefix.trim()
+        : '';
+    const prefijo = prefixValido ? `${prefixValido} ` : '';
+    return `<button type="button" onclick="${escapeHTML(prefijo)}verDetalleDonante('${idSeguro}')" class="inline-flex items-center gap-1.5 max-w-full min-w-0 text-left ${classSegura} hover:text-[#003B73] hover:underline cursor-pointer transition-colors min-h-[28px] rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003B73]" title="${escapeHTML(title)}">${contenidoSeguro}</button>`;
 }

@@ -13,6 +13,30 @@ export function escaparHTML(texto) {
         .replace(/'/g, '&#39;');
 }
 
+export const escapeHTML = escaparHTML;
+
+// Escapa valores que serán interpolados en un string JS de comilla simple dentro de un atributo HTML
+export function escaparAtributoJS(valor) {
+    if (valor === null || valor === undefined) return '';
+    const jsSeguro = String(valor)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '\\"')
+        .replace(/[\r\n\u2028\u2029]/g, '');
+    return escaparHTML(jsSeguro);
+}
+
+// Valida que una URL dinámica use un protocolo permitido (bloquea javascript:, data:, vbscript:, etc.)
+export function sanitizarUrlSegura(url, protocolosPermitidos = ['https:', 'http:', 'mailto:', 'tel:']) {
+    if (url === null || url === undefined) return '#';
+    const raw = String(url).replace(/[\x00-\x1F\x7F]/g, '').trim();
+    if (!raw || raw === '#') return '#';
+    const lower = raw.toLowerCase();
+    const protocoloMatch = lower.match(/^([a-z][a-z0-9+.-]*:)/);
+    if (!protocoloMatch) return '#';
+    return protocolosPermitidos.includes(protocoloMatch[1]) ? raw : '#';
+}
+
 // Normaliza documentos para búsqueda y comparación evitando diferencias de formato o tildes
 export function normalizarDocumento(doc) {
     if (!doc) return '';

@@ -3,6 +3,7 @@
  * Bloquea la interfaz cuando Supabase no responde o no está configurado en producción.
  * Gestiona además los indicadores visuales discretos de Modo Mock en desarrollo.
  */
+import { escapeHTML } from '../utils/formatters.js';
 
 /**
  * Muestra una pantalla crítica y bloqueante de error de conexión con la base de datos.
@@ -30,11 +31,11 @@ export function mostrarErrorConexionDB({
             </div>
             
             <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-3 tracking-tight leading-snug">
-                ${escaparTexto(titulo)}
+                ${escapeHTML(titulo)}
             </h2>
             
             <p class="text-xs sm:text-sm text-slate-600 mb-5 leading-relaxed">
-                ${escaparTexto(mensaje)}
+                ${escapeHTML(mensaje)}
             </p>
 
             <div class="bg-amber-50 border border-amber-200/80 rounded-2xl p-4 mb-5 text-left flex items-start space-x-3">
@@ -48,7 +49,7 @@ export function mostrarErrorConexionDB({
             ${detalle ? `
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-6 text-left">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Detalle Técnico</span>
-                <code class="text-xs text-slate-700 font-mono break-all whitespace-pre-wrap block leading-relaxed">${escaparTexto(detalle)}</code>
+                <code class="text-xs text-slate-700 font-mono break-all whitespace-pre-wrap block leading-relaxed">${escapeHTML(detalle)}</code>
             </div>
             ` : ''}
 
@@ -156,11 +157,4 @@ export function actualizarIndicadorMockUI(isMockActive) {
             }
         }
     }
-}
-
-function escaparTexto(str) {
-    if (!str) return '';
-    const div = document.createElement('div');
-    div.innerText = String(str);
-    return div.innerHTML;
 }

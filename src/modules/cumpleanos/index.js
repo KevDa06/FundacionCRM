@@ -3,7 +3,7 @@
  * Detección de fechas de nacimiento próximas, cálculo de edades y felicitaciones automáticas.
  */
 import { store } from '../../state/store.js';
-import { escaparHTML } from '../../utils/formatters.js';
+import { escaparHTML, escapeHTML, sanitizarUrlSegura } from '../../utils/formatters.js';
 import { calcularDiasProximoCumple, calcularEdadProxima, formatearFechaCumple, esCumpleSinAnio } from '../../utils/dates.js';
 import { generarEnlaceWhatsApp } from '../retencion/index.js';
 import { crearBotonNombreDonanteHTML } from '../../utils/ui.js';
@@ -109,15 +109,15 @@ export function renderizarModuloCumpleanos() {
         } else if (d.diasFaltantes === 1) {
             badgeProximidad = '<span class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-bold shadow-sm">Mañana</span>';
         } else if (d.diasFaltantes <= 7) {
-            badgeProximidad = `<span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold shadow-sm">En ${d.diasFaltantes} días</span>`;
+            badgeProximidad = `<span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold shadow-sm">En ${escapeHTML(d.diasFaltantes)} días</span>`;
         } else {
-            badgeProximidad = `<span class="px-3 py-1 bg-slate-100 text-slate-700 rounded-full text-xs font-medium">En ${d.diasFaltantes} días</span>`;
+            badgeProximidad = `<span class="px-3 py-1 bg-slate-100 text-slate-700 rounded-full text-xs font-medium">En ${escapeHTML(d.diasFaltantes)} días</span>`;
         }
 
         const mensajeCumple = `¡Hola ${d.nombre}! De parte de todo el equipo de nuestra Fundación queremos desearte un muy Feliz Cumpleaños 🎉🎂. Agradecemos inmensamente tu apoyo y compromiso. ¡Que tengas un día maravilloso lleno de bendiciones!`;
-        const linkWhatsApp = generarEnlaceWhatsApp(d.telefono, mensajeCumple);
+        const linkWhatsApp = sanitizarUrlSegura(generarEnlaceWhatsApp(d.telefono, mensajeCumple));
         const emailMsg = encodeURIComponent(mensajeCumple);
-        const linkEmail = d.correo ? `mailto:${encodeURIComponent(d.correo)}?subject=${encodeURIComponent('¡Feliz Cumpleaños de parte de la Fundación! 🎂')}&body=${emailMsg}` : '#';
+        const linkEmail = d.correo ? sanitizarUrlSegura(`mailto:${encodeURIComponent(d.correo)}?subject=${encodeURIComponent('¡Feliz Cumpleaños de parte de la Fundación! 🎂')}&body=${emailMsg}`) : '#';
 
         tr.innerHTML = `
             <td class="px-6 py-4">
@@ -142,7 +142,7 @@ export function renderizarModuloCumpleanos() {
             </td>
             <td class="px-6 py-4 text-right space-x-2">
                 ${linkWhatsApp !== '#' ? `
-                    <a href="${escaparHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold shadow-sm transition-all" title="Felicitar por WhatsApp">
+                    <a href="${escapeHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold shadow-sm transition-all" title="Felicitar por WhatsApp">
                         <i class="fa-brands fa-whatsapp text-sm"></i>
                         <span>Felicitar</span>
                     </a>
@@ -152,8 +152,8 @@ export function renderizarModuloCumpleanos() {
                         <span>Sin cel</span>
                     </button>
                 `}
-                ${d.correo ? `
-                    <a href="${escaparHTML(linkEmail)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center p-2 text-blue-600 hover:bg-blue-50 rounded-xl border border-blue-200 transition-colors" title="Enviar correo">
+                ${linkEmail !== '#' ? `
+                    <a href="${escapeHTML(linkEmail)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center p-2 text-blue-600 hover:bg-blue-50 rounded-xl border border-blue-200 transition-colors" title="Enviar correo">
                         <i class="fa-solid fa-envelope text-xs"></i>
                     </a>
                 ` : ''}

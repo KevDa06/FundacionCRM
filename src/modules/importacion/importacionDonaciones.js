@@ -8,6 +8,16 @@ import * as donantesService from '../../services/donantesService.js';
 import { supabaseClient } from '../../services/supabase.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { cargarDatosSupabase } from '../../controllers/dataSync.js';
+import {
+    MAX_FILAS_IMPORTACION,
+    LIMITES_LONGITUD_IMPORTACION,
+    sanitizarTextoImportado,
+    validarLongitudMaxima,
+    validarMontoImportacion,
+    validarMonedaImportacion,
+    validarFechaImportacion,
+    validarEmail
+} from '../../utils/validation.js';
 
 const COLUMNAS = {
     donanteId: ['Donante_ID', 'donante_id', 'ID_Donante', 'id_donante'],
@@ -42,37 +52,6 @@ function normalize(value) {
     return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 }
 
-function parseAmount(value) {
-    if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
-    let raw = String(value ?? '').trim().replace(/\s/g, '').replace(/\$/g, '');
-    if (!raw) return 0;
-    if (raw.includes(',') && raw.includes('.')) {
-        if (raw.lastIndexOf(',') > raw.lastIndexOf('.')) raw = raw.replace(/\./g, '').replace(',', '.');
-        else raw = raw.replace(/,/g, '');
-    } else if (raw.includes(',')) {
-        const parts = raw.split(',');
-        raw = parts[parts.length - 1].length === 2 ? raw.replace(',', '.') : raw.replace(/,/g, '');
-    }
-    const n = Number(raw);
-    return Number.isFinite(n) ? n : 0;
-}
-
-function normalizeDate(value) {
-    if (!value) return '';
-    if (value instanceof Date && !Number.isNaN(value.getTime())) {
-        const yyyy = value.getUTCFullYear();
-        const mm = String(value.getUTCMonth() + 1).padStart(2, '0');
-        const dd = String(value.getUTCDate()).padStart(2, '0');
-        return `${yyyy}-${mm}-${dd}`;
-    }
-    const raw = String(value).trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
-    const m = raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
-    if (m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
-    const parsed = new Date(raw);
-    return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
-}
-
 function findDonante(value, donantes) {
     if (!value) return null;
     const needle = normalize(value);
@@ -92,54 +71,101 @@ function rowToPayload(row, donantes, existing, seen, donantesNuevosPendientes) {
     const tieneDatos = Object.values(row).some(v => v !== null && v !== undefined && String(v).trim() !== '');
     if (!tieneDatos) return { payload: null, errors: ['Fila vacía'], warnings: [] };
 
-    const rawDonante = pick(row, COLUMNAS.donanteId) || pick(row, COLUMNAS.documento) || pick(row, COLUMNAS.correo) || pick(row, COLUMNAS.nombre);
-    let donante = findDonante(rawDonante, donantes);
+    const rawDonanteId = sanitizarTextoImportado(pick(row, COLUMNAS.donanteId), { neutralizarFormula: true });
+    const rawDocumento = sanitizarTextoImportado(pick(row, COLUMNAS.documento), { neutralizarFormula: true });
+    const rawCorreo = sanitizarTextoImportado(pick(row, COLUMNAS.correo), { neutralizarFormula: true });
+    const rawNombre = sanitizarTextoImportado(pick(row, COLUMNAS.nombre), { neutralizarFormula: true });
 
-    // Si no se encuentra el donante, se genera automáticamente un donante provisional o sin vincular
-    // para permitir importar la fila y que aparezca en rojo en Donantes y Donaciones
+    const medio = sanitizarTextoImportado(pick(row, COLUMNAS.medio), { neutralizarFormula: true });
+    const comprobante = sanitizarTextoImportado(pick(row, COLUMNAS.comprobante), { neutralizarFormula: true });
+    const destinacion = sanitizarTextoImportado(pick(row, COLUMNAS.destinacion), { neutralizarFormula: true });
+    const nota = sanitizarTextoImportado(pick(row, COLUMNAS.nota), { neutralizarFormula: true });
+
+    const errors = [];
+
+    if (!validarLongitudMaxima(rawNombre, LIMITES_LONGITUD_IMPORTACION.nombre)) {
+        errors.push(`Nombre supera el máximo de ${LIMITES_LONGITUD_IMPORTACION.nombre} caracteres.`);
+    }
+    if (!validarLongitudMaxima(rawDocumento, LIMITES_LONGITUD_IMPORTACION.documento)) {
+        errors.push(`Documento supera el máximo de ${LIMITES_LONGITUD_IMPORTACION.documento} caracteres.`);
+    }
+    if (!validarLongitudMaxima(rawCorreo, LIMITES_LONGITUD_IMPORTACION.correo)) {
+        errors.push(`Correo supera el máximo de ${LIMITES_LONGITUD_IMPORTACION.correo} caracteres.`);
+    }
+    if (!validarLongitudMaxima(medio, LIMITES_LONGITUD_IMPORTACION.medio)) {
+        errors.push(`Medio de pago supera el máximo de ${LIMITES_LONGITUD_IMPORTACION.medio} caracteres.`);
+    }
+    if (!validarLongitudMaxima(comprobante, LIMITES_LONGITUD_IMPORTACION.comprobante)) {
+        errors.push(`Comprobante supera el máximo de ${LIMITES_LONGITUD_IMPORTACION.comprobante} caracteres.`);
+    }
+    if (!validarLongitudMaxima(destinacion, LIMITES_LONGITUD_IMPORTACION.destinacion)) {
+        errors.push(`Destinación supera el máximo de ${LIMITES_LONGITUD_IMPORTACION.destinacion} caracteres.`);
+    }
+    if (!validarLongitudMaxima(nota, LIMITES_LONGITUD_IMPORTACION.nota)) {
+        errors.push(`Notas superan el máximo de ${LIMITES_LONGITUD_IMPORTACION.nota} caracteres.`);
+    }
+
+    if (rawCorreo && !validarEmail(rawCorreo)) {
+        errors.push(`Correo del donante inválido ("${rawCorreo}").`);
+    }
+
+    const resFecha = validarFechaImportacion(pick(row, COLUMNAS.fecha));
+    if (!resFecha.valido) {
+        errors.push(resFecha.motivo);
+    }
+
+    const resMonto = validarMontoImportacion(pick(row, COLUMNAS.monto));
+    if (!resMonto.valido) {
+        errors.push(resMonto.motivo);
+    }
+
+    const resMoneda = validarMonedaImportacion(pick(row, COLUMNAS.moneda));
+    if (!resMoneda.valido) {
+        errors.push(resMoneda.motivo);
+    }
+
+    if (errors.length > 0) {
+        return { payload: null, errors, warnings: [] };
+    }
+
+    const rawDonante = rawDonanteId || rawDocumento || rawCorreo || rawNombre;
+    let donante = findDonante(rawDonante, donantes);
+    let nuevoDonanteProvisional = null;
+
     if (!donante) {
-        const docExtraidoRaw = pick(row, COLUMNAS.documento) || (rawDonante && /^\d+[\w-]*$/.test(rawDonante) ? rawDonante : '');
-        const docExtraido = (docExtraidoRaw && String(docExtraidoRaw).trim() !== '') ? String(docExtraidoRaw).trim() : null;
-        const nombreExtraido = pick(row, COLUMNAS.nombre) || (!docExtraido ? rawDonante : '') || 'Donante sin vincular';
-        
-        // Buscar si ya creamos un donante temporal igual en este lote
-        donante = donantesNuevosPendientes.find(d => 
-            (docExtraido && d.documento === docExtraido) || 
+        const docExtraidoRaw = rawDocumento || (rawDonante && /^\d+[\w-]*$/.test(rawDonante) ? rawDonante : '');
+        const docExtraido = (docExtraidoRaw && docExtraidoRaw.trim() !== '') ? docExtraidoRaw.trim() : null;
+        const nombreExtraido = rawNombre || (!docExtraido ? rawDonante : '') || 'Donante sin vincular';
+
+        donante = donantesNuevosPendientes.find(d =>
+            (docExtraido && d.documento === docExtraido) ||
             (nombreExtraido && d.nombre.toLowerCase() === nombreExtraido.toLowerCase())
         );
 
         if (!donante) {
             const uuidVal = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : undefined;
-            donante = {
+            nuevoDonanteProvisional = {
                 ...(uuidVal ? { id: uuidVal } : {}),
                 nombre: nombreExtraido,
-                documento: docExtraido, // null si no tiene documento, nunca string vacío ''
+                documento: docExtraido,
                 tipo: '',
                 periodicidad: '',
                 estado: 'Activo',
                 telefono: '',
-                correo: pick(row, COLUMNAS.correo) || '',
+                correo: rawCorreo || '',
                 fecha_registro: new Date().toISOString().slice(0, 10),
                 nota: 'Creado automáticamente durante importación de donaciones (campos incompletos)'
             };
-            donantesNuevosPendientes.push(donante);
-            donantes.push(donante); // Añadir para búsquedas en la misma ejecución
+            donante = nuevoDonanteProvisional;
         }
     }
 
-    const fecha = normalizeDate(pick(row, COLUMNAS.fecha));
-    const monto = parseAmount(pick(row, COLUMNAS.monto));
-    const monedaRaw = (pick(row, COLUMNAS.moneda) || 'COP').toUpperCase();
-    const moneda = ['COP', 'USD', 'EUR'].includes(monedaRaw) ? monedaRaw : 'COP';
-    const medio = pick(row, COLUMNAS.medio) || '';
-    const comprobante = pick(row, COLUMNAS.comprobante) || '';
-    const destinacion = pick(row, COLUMNAS.destinacion) || '';
-    const nota = pick(row, COLUMNAS.nota) || '';
+    const fecha = resFecha.fecha;
+    const monto = resMonto.monto;
+    const moneda = resMoneda.moneda;
 
     const warnings = [];
     if (!donante || donante.nombre === 'Donante sin vincular' || !donante.documento) warnings.push('Donante incompleto');
-    if (!fecha) warnings.push('Sin fecha');
-    if (monto <= 0) warnings.push('Sin monto');
     if (!medio) warnings.push('Sin medio');
     if (!destinacion) warnings.push('Sin destinación');
     if (!comprobante) warnings.push('Sin comprobante');
@@ -148,7 +174,7 @@ function rowToPayload(row, donantes, existing, seen, donantesNuevosPendientes) {
         donante_id: donante.id,
         monto,
         moneda_aporte: moneda,
-        fecha: fecha || '',
+        fecha,
         medio,
         comprobante: comprobante || 'S/N',
         destinacion,
@@ -161,6 +187,11 @@ function rowToPayload(row, donantes, existing, seen, donantesNuevosPendientes) {
         return { payload: null, errors: ['Posible donación duplicada.'], warnings };
     }
     seen.add(fingerprint);
+
+    if (nuevoDonanteProvisional) {
+        donantesNuevosPendientes.push(nuevoDonanteProvisional);
+        donantes.push(nuevoDonanteProvisional);
+    }
 
     return { payload, errors: [], warnings };
 }
@@ -336,8 +367,18 @@ async function readFile(file) {
 
 let nuevosDonantesPendientes = [];
 
-function validateRows(rows, donantes, donaciones) {
-    if (!rows.length) throw new Error('El archivo está vacío.');
+export function validateRows(rows, donantes = [], donaciones = []) {
+    if (!Array.isArray(rows) || !rows.length) throw new Error('El archivo está vacío.');
+    if (rows.length > MAX_FILAS_IMPORTACION * 2) {
+        throw new Error(`El archivo supera el límite máximo permitido de ${MAX_FILAS_IMPORTACION} filas por carga.`);
+    }
+
+    const filasConDatos = rows.filter(row => row && typeof row === 'object' && Object.values(row).some(v => v !== null && v !== undefined && String(v).trim() !== ''));
+    if (filasConDatos.length === 0) throw new Error('El archivo no contiene filas con datos válidos.');
+    if (filasConDatos.length > MAX_FILAS_IMPORTACION) {
+        throw new Error(`El archivo contiene ${filasConDatos.length} filas. El límite máximo permitido por carga es de ${MAX_FILAS_IMPORTACION} filas.`);
+    }
+
     nuevosDonantesPendientes = [];
     const donantesCopia = [...donantes];
     const existing = new Set(donaciones.map(d => [d.donante_id, d.fecha, d.monto, d.moneda_aporte, d.medio, d.comprobante || 'S/N', d.destinacion].join('|')));
@@ -348,17 +389,7 @@ function validateRows(rows, donantes, donaciones) {
         if (result.errors.length) errors.push({ row: index + 2, messages: result.errors, raw: row });
         else valid.push({ row: index + 2, payload: result.payload, warnings: result.warnings || [] });
     });
-    return { valid, errors, missing: [] };
-}
-
-function escapeHTML(str) {
-    if (str === null || str === undefined) return '';
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+    return { valid, errors, missing: [], nuevosDonantesPendientes: [...nuevosDonantesPendientes] };
 }
 
 function renderPreview(valid, errors) {
@@ -370,25 +401,82 @@ function renderPreview(valid, errors) {
     body.innerHTML = '';
     const listaDonantes = Array.isArray(store.globalDonantes) ? store.globalDonantes : [];
 
-    [...valid.slice(0, 50).map(v => ({...v, ok:true})), ...errors.slice(0,50).map(e => ({...e, ok:false}))].forEach(item => {
-        const p = item.ok ? item.payload : null;
-        const donante = p ? (listaDonantes.find(d => d && d.id === p.donante_id) || nuevosDonantesPendientes.find(d => d && d.id === p.donante_id)) : null;
-        const nombreMostrar = donante ? `${donante.nombre}${donante.documento ? ` (${donante.documento})` : ' (Sin doc)'}` : (p ? p.donante_id : '');
+    const crearCeldaTexto = (texto, className = 'px-4 py-3') => {
+        const td = document.createElement('td');
+        td.className = className;
+        td.textContent = texto ?? '';
+        return td;
+    };
+
+    const crearSpanAlerta = (texto) => {
+        const span = document.createElement('span');
+        span.className = 'text-rose-600 font-bold';
+        span.textContent = texto;
+        return span;
+    };
+
+    [...valid.slice(0, 50).map(v => ({ ...v, ok: true })), ...errors.slice(0, 50).map(e => ({ ...e, ok: false }))].forEach(item => {
         const tr = document.createElement('tr');
         tr.className = 'border-b border-slate-100';
 
-        let badgeEstado = '<span class="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">Válida</span>';
-        if (item.ok && item.warnings && item.warnings.length > 0) {
-            badgeEstado = `<span class="px-2 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-bold border border-amber-200" title="Campos vacíos: ${item.warnings.join(', ')}">Campos vacíos (${item.warnings.length})</span>`;
+        if (!item.ok) {
+            tr.appendChild(crearCeldaTexto(String(item.row)));
+            const tdErr = crearCeldaTexto(item.messages.join(' '), 'px-4 py-3 text-rose-600');
+            tdErr.colSpan = 4;
+            tr.appendChild(tdErr);
+
+            const tdBadge = document.createElement('td');
+            tdBadge.className = 'px-4 py-3';
+            const spanBadge = document.createElement('span');
+            spanBadge.className = 'px-2 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-bold';
+            spanBadge.textContent = 'Error';
+            tdBadge.appendChild(spanBadge);
+            tr.appendChild(tdBadge);
+
+            body.appendChild(tr);
+            return;
         }
 
-        const fechaHtml = (p && p.fecha) ? escapeHTML(p.fecha) : '<span class="text-rose-600 font-bold">Sin fecha</span>';
-        const montoHtml = (p && p.monto > 0) ? `${escapeHTML(p.monto.toLocaleString('es-CO'))} ${escapeHTML(p.moneda_aporte)}` : '<span class="text-rose-600 font-bold">$0 (Sin monto)</span>';
-        const medioHtml = (p && p.medio) ? escapeHTML(p.medio) : '<span class="text-rose-600 font-bold">Sin medio</span>';
+        const p = item.payload;
+        const donante = p ? (listaDonantes.find(d => d && d.id === p.donante_id) || nuevosDonantesPendientes.find(d => d && d.id === p.donante_id)) : null;
+        const nombreMostrar = donante ? `${donante.nombre}${donante.documento ? ` (${donante.documento})` : ' (Sin doc)'}` : (p ? p.donante_id : '');
 
-        tr.innerHTML = item.ok
-            ? `<td class="px-4 py-3">${escapeHTML(item.row)}</td><td class="px-4 py-3">${fechaHtml}</td><td class="px-4 py-3 font-medium text-slate-800">${escapeHTML(nombreMostrar)}</td><td class="px-4 py-3 font-bold text-emerald-600">${montoHtml}</td><td class="px-4 py-3">${medioHtml}</td><td class="px-4 py-3">${badgeEstado}</td>`
-            : `<td class="px-4 py-3">${escapeHTML(item.row)}</td><td colspan="4" class="px-4 py-3 text-rose-600">${escapeHTML(item.messages.join(' '))}</td><td class="px-4 py-3"><span class="px-2 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-bold">Error</span></td>`;
+        tr.appendChild(crearCeldaTexto(String(item.row)));
+
+        const tdFecha = document.createElement('td');
+        tdFecha.className = 'px-4 py-3';
+        if (p && p.fecha) tdFecha.textContent = p.fecha;
+        else tdFecha.appendChild(crearSpanAlerta('Sin fecha'));
+        tr.appendChild(tdFecha);
+
+        tr.appendChild(crearCeldaTexto(nombreMostrar, 'px-4 py-3 font-medium text-slate-800'));
+
+        const tdMonto = document.createElement('td');
+        tdMonto.className = 'px-4 py-3 font-bold text-emerald-600';
+        if (p && p.monto > 0) tdMonto.textContent = `${p.monto.toLocaleString('es-CO')} ${p.moneda_aporte}`;
+        else tdMonto.appendChild(crearSpanAlerta('$0 (Sin monto)'));
+        tr.appendChild(tdMonto);
+
+        const tdMedio = document.createElement('td');
+        tdMedio.className = 'px-4 py-3';
+        if (p && p.medio) tdMedio.textContent = p.medio;
+        else tdMedio.appendChild(crearSpanAlerta('Sin medio'));
+        tr.appendChild(tdMedio);
+
+        const tdEstado = document.createElement('td');
+        tdEstado.className = 'px-4 py-3';
+        const spanEstado = document.createElement('span');
+        if (item.warnings && item.warnings.length > 0) {
+            spanEstado.className = 'px-2 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-bold border border-amber-200';
+            spanEstado.title = `Campos vacíos: ${item.warnings.join(', ')}`;
+            spanEstado.textContent = `Campos vacíos (${item.warnings.length})`;
+        } else {
+            spanEstado.className = 'px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold';
+            spanEstado.textContent = 'Válida';
+        }
+        tdEstado.appendChild(spanEstado);
+        tr.appendChild(tdEstado);
+
         body.appendChild(tr);
     });
     document.getElementById('import-donaciones-limitada').textContent = (valid.length + errors.length > 100) ? 'Mostrando las primeras 100 filas en la vista previa.' : '';
@@ -400,6 +488,9 @@ async function importValidRows({ supabaseClient, getDonaciones, mostrarNotificac
         return mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para importar donaciones.');
     }
     if (!current.valid.length) return mostrarNotificacion('alerta', 'Sin registros válidos', 'Corrige el archivo antes de importar.');
+    if (current.valid.length > MAX_FILAS_IMPORTACION) {
+        return mostrarNotificacion('peligro', 'Límite Excedido', `No se pueden importar más de ${MAX_FILAS_IMPORTACION} filas por carga.`);
+    }
     const button = document.getElementById('btn-confirmar-importacion-donaciones');
     button.disabled = true;
     button.textContent = 'Importando...';

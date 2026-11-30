@@ -10,6 +10,7 @@ import {
     restablecerConfiguracionDB
 } from '../services/supabase.js';
 import { getUsuarioActual, tienePermiso } from '../utils/permissions.js';
+import { escapeHTML } from '../utils/formatters.js';
 import { mostrarNotificacion } from './toast.js';
 
 function puedeConfigurarDB() {
@@ -57,7 +58,7 @@ export function abrirModalConfigDB() {
                 <p class="text-[11px] leading-relaxed opacity-90">
                     ${estado.isMock 
                         ? 'El sistema opera de forma local inmediata con persistencia completa en el navegador. Todos los donantes, aportes y estadísticas están disponibles.' 
-                        : (puedeEditarDB ? `Sincronizando registros en la nube con Supabase URL: <code>${estado.url}</code>` : 'Sincronizando registros en la nube con la base de datos institucional.')}
+                        : (puedeEditarDB ? `Sincronizando registros en la nube con Supabase URL: <code>${escapeHTML(estado.url || '')}</code>` : 'Sincronizando registros en la nube con la base de datos institucional.')}
                 </p>
             </div>
 
@@ -66,7 +67,7 @@ export function abrirModalConfigDB() {
             <form id="form-config-db" onsubmit="event.preventDefault(); window.guardarConfiguracionSupabaseDesdeUI();" class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">URL DE PROYECTO SUPABASE</label>
-                    <input type="url" id="config-db-url" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://tu-id-proyecto.supabase.co" value="${estado.isMock ? '' : (estado.url || '')}">
+                    <input type="url" id="config-db-url" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://tu-id-proyecto.supabase.co" value="${estado.isMock ? '' : escapeHTML(estado.url || '')}">
                     <p class="text-[10px] text-slate-400 mt-1">Formato: https://[id-proyecto].supabase.co</p>
                 </div>
 

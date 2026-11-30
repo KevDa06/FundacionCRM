@@ -7,7 +7,7 @@ import * as donantesService from '../../services/donantesService.js';
 import * as donacionesService from '../../services/donacionesService.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
-import { escaparHTML, normalizarDocumento, formatearMoneda, normalizarACOP } from '../../utils/formatters.js';
+import { escapeHTML, sanitizarUrlSegura, normalizarDocumento, formatearMoneda, normalizarACOP } from '../../utils/formatters.js';
 import { obtenerFechaActualLocal, esFechaValida, esFechaFutura, esCumpleSinAnio, formatearFechaCumple, formatearFechaNacimientoCompleta, normalizarFechaNacimiento } from '../../utils/dates.js';
 import { validarEmail, validarTelefono } from '../../utils/validation.js';
 import { tienePermiso } from '../../utils/permissions.js';
@@ -313,6 +313,19 @@ export function renderizarTablaDonantes() {
     const peri = selectPeri ? selectPeri.value : '';
     const tbody = document.getElementById('tbody-donantes');
     if (!tbody) return;
+    if (tbody.dataset.delegado !== '1') {
+        tbody.dataset.delegado = '1';
+        tbody.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-accion][data-donante-id]');
+            if (!btn) return;
+            const id = btn.getAttribute('data-donante-id');
+            const accion = btn.getAttribute('data-accion');
+            if (!id) return;
+            if (accion === 'ver') verDetalleDonante(id);
+            else if (accion === 'editar') abrirModalDonante(id);
+            else if (accion === 'eliminar') confirmarEliminarDonante(id);
+        });
+    }
     tbody.innerHTML = '';
 
     const filtrados = store.globalDonantes.filter(d => {
@@ -372,7 +385,7 @@ export function renderizarTablaDonantes() {
         else if (d.estado === 'Inactivo') badgeEstado = '<span class="ui-badge ui-badge-warn">Inactivo</span>';
         else badgeEstado = '<span class="ui-badge ui-badge-danger">Retirado</span>';
 
-        const idSeguro = escaparHTML(d.id);
+        const idSeguro = escapeHTML(d.id);
         let flagHtml = '';
         let botonContactoProximo = '';
 
@@ -382,10 +395,10 @@ export function renderizarTablaDonantes() {
                 ? '<span class="bg-amber-500 text-[#002347] px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider animate-pulse">¡Hoy!</span>'
                 : f.diasFaltantes === 1
                     ? '<span class="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full text-[10px] font-bold">Mañana</span>'
-                    : `<span class="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full text-[10px] font-bold">En ${f.diasFaltantes}d</span>`;
+                    : `<span class="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full text-[10px] font-bold">En ${escapeHTML(f.diasFaltantes)}d</span>`;
 
             flagHtml = `
-                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 mt-1 rounded-md bg-amber-50 border border-amber-300/80 text-[11px] font-bold text-amber-900 shadow-2xs" title="Próxima donación esperada el ${escaparHTML(f.fechaEsperadaStr)} (${escaparHTML(f.motivo)})">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 mt-1 rounded-md bg-amber-50 border border-amber-300/80 text-[11px] font-bold text-amber-900 shadow-2xs" title="Próxima donación esperada el ${escapeHTML(f.fechaEsperadaStr)} (${escapeHTML(f.motivo)})">
                     <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping shrink-0"></span>
                     <span class="truncate">⚡ Próxima donación:</span>
                     ${plazoBadge}
@@ -396,17 +409,19 @@ export function renderizarTablaDonantes() {
                 const msg = `Hola ${d.nombre}, te saludamos de FundaciónCRM para confirmar los detalles de tu próximo aporte programado para el ${f.fechaEsperadaStr}. ¡Muchas gracias por tu valioso apoyo!`;
                 let telLimpio = String(d.telefono).replace(/\D/g, '');
                 if (telLimpio.length === 10 && telLimpio.startsWith('3')) telLimpio = '57' + telLimpio;
-                const urlWa = `https://wa.me/${telLimpio}?text=${encodeURIComponent(msg)}`;
-                botonContactoProximo = `<a href="${urlWa}" target="_blank" rel="noopener noreferrer" class="ui-icon-btn text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50" title="Contactar por WhatsApp sobre próxima donación" aria-label="Contactar por WhatsApp"><i class="fa-brands fa-whatsapp text-sm"></i></a>`;
+                if (telLimpio) {
+                    const urlWa = sanitizarUrlSegura(`https://wa.me/${telLimpio}?text=${encodeURIComponent(msg)}`, ['https:']);
+                    botonContactoProximo = `<a href="${escapeHTML(urlWa)}" target="_blank" rel="noopener noreferrer" class="ui-icon-btn text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50" title="Contactar por WhatsApp sobre próxima donación" aria-label="Contactar por WhatsApp"><i class="fa-brands fa-whatsapp text-sm"></i></a>`;
+                }
             }
         }
 
-        let botonesAcciones = `${botonContactoProximo}<button type="button" onclick="verDetalleDonante('${idSeguro}')" class="ui-icon-btn" title="Ver Detalle" aria-label="Ver detalle"><i class="fa-solid fa-eye"></i></button>`;
+        let botonesAcciones = `${botonContactoProximo}<button type="button" data-accion="ver" data-donante-id="${idSeguro}" class="ui-icon-btn" title="Ver Detalle" aria-label="Ver detalle"><i class="fa-solid fa-eye"></i></button>`;
         if (tienePermiso('editar_donantes')) {
-            botonesAcciones += `<button type="button" onclick="abrirModalDonante('${idSeguro}')" class="ui-icon-btn" title="Editar" aria-label="Editar donante"><i class="fa-solid fa-pen"></i></button>`;
+            botonesAcciones += `<button type="button" data-accion="editar" data-donante-id="${idSeguro}" class="ui-icon-btn" title="Editar" aria-label="Editar donante"><i class="fa-solid fa-pen"></i></button>`;
         }
         if (tienePermiso('eliminar_donantes')) {
-            botonesAcciones += `<button type="button" onclick="confirmarEliminarDonante('${idSeguro}')" class="ui-icon-btn danger" title="Eliminar" aria-label="Eliminar donante"><i class="fa-solid fa-trash"></i></button>`;
+            botonesAcciones += `<button type="button" data-accion="eliminar" data-donante-id="${idSeguro}" class="ui-icon-btn danger" title="Eliminar" aria-label="Eliminar donante"><i class="fa-solid fa-trash"></i></button>`;
         }
 
         // Renderizado con destaque en rojo de campos faltantes (nombre interactivo hacia Ficha 360°)

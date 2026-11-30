@@ -5,7 +5,7 @@ import { store } from '../../state/store.js';
 import * as usuariosService from '../../services/usuariosService.js';
 import { getUsuarioActual, tienePermiso, puedeModificarUsuario, esUsuarioOcultoCRM } from '../../utils/permissions.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
-import { escaparHTML } from '../../utils/formatters.js';
+import { escapeHTML, escaparHTML } from '../../utils/formatters.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { cerrarModal } from '../../components/modal.js';
 
@@ -155,6 +155,24 @@ export async function cargarYRenderizarUsuarios() {
 export function filtrarTablaUsuarios() {
     const tbody = document.getElementById('tbody-usuarios');
     if (!tbody) return;
+    if (tbody.dataset.delegado !== '1') {
+        tbody.dataset.delegado = '1';
+        tbody.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-accion][data-user-id]');
+            if (!btn) return;
+            const userId = btn.getAttribute('data-user-id');
+            const accion = btn.getAttribute('data-accion');
+            const target = listaUsuariosGlobal.find(item => String(item.id) === String(userId));
+            if (!target) return;
+            if (accion === 'cambiar-rol') {
+                abrirModalCambiarRol(target.id, target.nombre || 'Sin nombre', target.documento || '-', target.rol);
+            } else if (accion === 'cambiar-password') {
+                abrirModalCambiarPassword(target.id, target.nombre || 'Sin nombre', target.documento || '-');
+            } else if (accion === 'toggle-estado') {
+                alternarEstadoUsuario(target.id, Boolean(target.activo), target.nombre || 'Sin nombre');
+            }
+        });
+    }
 
     const busquedaInput = document.getElementById('filtro-usuarios-busqueda');
     const rolSelect = document.getElementById('filtro-usuarios-rol');
@@ -234,19 +252,19 @@ export function filtrarTablaUsuarios() {
             `;
         } else {
             btnCambiarRol = `
-                <button type="button" onclick="abrirModalCambiarRol('${idSeguro}', '${nombreSeguro}', '${docSeguro}', '${u.rol}')" class="ui-icon-btn" title="Cambiar Rol" aria-label="Cambiar rol">
+                <button type="button" data-accion="cambiar-rol" data-user-id="${idSeguro}" class="ui-icon-btn" title="Cambiar Rol" aria-label="Cambiar rol">
                     <i class="fa-solid fa-shield-halved"></i>
                 </button>
             `;
             btnCambiarPassword = `
-                <button type="button" onclick="abrirModalCambiarPassword('${idSeguro}', '${nombreSeguro}', '${docSeguro}')" class="ui-icon-btn warn" title="Restablecer Contraseña" aria-label="Restablecer contraseña">
+                <button type="button" data-accion="cambiar-password" data-user-id="${idSeguro}" class="ui-icon-btn warn" title="Restablecer Contraseña" aria-label="Restablecer contraseña">
                     <i class="fa-solid fa-key"></i>
                 </button>
             `;
             if (u.activo) {
-                btnToggleEstado = `<button type="button" onclick="alternarEstadoUsuario('${idSeguro}', true, '${nombreSeguro}')" class="ui-icon-btn danger" title="Desactivar usuario" aria-label="Desactivar usuario"><i class="fa-solid fa-user-slash"></i></button>`;
+                btnToggleEstado = `<button type="button" data-accion="toggle-estado" data-user-id="${idSeguro}" class="ui-icon-btn danger" title="Desactivar usuario" aria-label="Desactivar usuario"><i class="fa-solid fa-user-slash"></i></button>`;
             } else {
-                btnToggleEstado = `<button type="button" onclick="alternarEstadoUsuario('${idSeguro}', false, '${nombreSeguro}')" class="ui-icon-btn" title="Activar usuario" aria-label="Activar usuario"><i class="fa-solid fa-user-check"></i></button>`;
+                btnToggleEstado = `<button type="button" data-accion="toggle-estado" data-user-id="${idSeguro}" class="ui-icon-btn" title="Activar usuario" aria-label="Activar usuario"><i class="fa-solid fa-user-check"></i></button>`;
             }
         }
 
@@ -259,7 +277,7 @@ export function filtrarTablaUsuarios() {
                 <td class="px-6 py-4 font-mono text-sm text-slate-600" data-label="Documento">${docSeguro}</td>
                 <td class="px-6 py-4" data-label="Rol">${badgeRol}</td>
                 <td class="px-6 py-4" data-label="Estado">${badgeEstado}</td>
-                <td class="px-6 py-4 text-xs text-slate-500" data-label="Registrado">${fechaReg}</td>
+                <td class="px-6 py-4 text-xs text-slate-500" data-label="Registrado">${escapeHTML(fechaReg)}</td>
                 <td class="px-6 py-4 text-right space-x-1" data-label="Acciones">
                     ${btnCambiarRol}
                     ${btnCambiarPassword}

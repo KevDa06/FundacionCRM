@@ -8,6 +8,23 @@ import { formatearMoneda, formatearMonedaEstatica, normalizarACOP } from '../../
 import { calcularDiasProximoCumple } from '../../utils/dates.js';
 import { evaluarAlertaRetencionDonante, calcularInfoPlazoRecordatorio } from '../retencion/index.js';
 
+function destruirGraficoExistente(storeKey, canvas) {
+    if (store[storeKey]) {
+        try {
+            store[storeKey].destroy();
+        } catch (_e) { /* noop */ }
+        store[storeKey] = null;
+    }
+    if (canvas && typeof Chart.getChart === 'function') {
+        const instanciaActiva = Chart.getChart(canvas);
+        if (instanciaActiva) {
+            try {
+                instanciaActiva.destroy();
+            } catch (_e) { /* noop */ }
+        }
+    }
+}
+
 export function actualizarControlesFiltro() {
     const selectAgrup = document.getElementById('select-agrupacion-grafico');
     if (!selectAgrup) return;
@@ -219,8 +236,8 @@ export function renderizarGraficos() {
     const datosConvertidos = datosRecaudacionCOP.map(m => m / tasaVisual);
 
     const ctxR = document.getElementById('chart-recaudacion');
+    destruirGraficoExistente('chartRecaudacionInstance', ctxR);
     if (ctxR) {
-        if (store.chartRecaudacionInstance) store.chartRecaudacionInstance.destroy();
         store.chartRecaudacionInstance = new Chart(ctxR.getContext('2d'), {
             type: tipoGrafico,
             data: {
@@ -305,8 +322,7 @@ export function renderizarGraficoAnillos() {
     const labels = Object.keys(medios);
     const data = Object.values(medios);
     const ctx = document.getElementById('chart-medios-pago');
-
-    if (store.chartMediosPagoInstance) store.chartMediosPagoInstance.destroy();
+    destruirGraficoExistente('chartMediosPagoInstance', ctx);
 
     if (!ctx) return;
 

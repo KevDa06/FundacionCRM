@@ -45,14 +45,27 @@ export function sanearDatosDonante(item) {
     return saneado;
 }
 
-export const listar = () => supabaseClient.from('donantes').select('*');
+const COLUMNAS_SELECT_DONANTES = 'id, nombre, documento, tipo, fecha_nac, telefono, correo, periodicidad, estado, nota, fecha_registro, created_at, updated_at';
+
+export const listar = ({ desde, hasta, orden = 'nombre', ascendente = true } = {}) => {
+    let query = supabaseClient
+        .from('donantes')
+        .select(COLUMNAS_SELECT_DONANTES)
+        .order(orden, { ascending: ascendente });
+
+    if (Number.isInteger(desde) && Number.isInteger(hasta) && desde >= 0 && hasta >= desde) {
+        query = query.range(desde, hasta);
+    }
+
+    return query;
+};
 
 export const insertar = async (payload) => {
     const esArray = Array.isArray(payload);
     const datosSaneados = esArray ? payload.map(sanearDatosDonante) : sanearDatosDonante(payload);
 
     if (!esArray) {
-        return supabaseClient.from('donantes').insert(datosSaneados).select();
+        return supabaseClient.from('donantes').insert(datosSaneados).select(COLUMNAS_SELECT_DONANTES);
     }
 
     if (datosSaneados.length === 0) {
@@ -60,7 +73,7 @@ export const insertar = async (payload) => {
     }
 
     // Intento 1: Inserción en lote directo
-    const resBatch = await supabaseClient.from('donantes').insert(datosSaneados).select();
+    const resBatch = await supabaseClient.from('donantes').insert(datosSaneados).select(COLUMNAS_SELECT_DONANTES);
     if (!resBatch.error) {
         return resBatch;
     }
@@ -76,7 +89,7 @@ export const insertar = async (payload) => {
 
         for (const item of datosSaneados) {
             try {
-                const resIndividual = await supabaseClient.from('donantes').insert(item).select();
+                const resIndividual = await supabaseClient.from('donantes').insert(item).select(COLUMNAS_SELECT_DONANTES);
                 if (!resIndividual.error && resIndividual.data) {
                     insertados.push(Array.isArray(resIndividual.data) ? resIndividual.data[0] : resIndividual.data);
                 } else if (resIndividual.error) {

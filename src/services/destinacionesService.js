@@ -1,12 +1,18 @@
 import { supabaseClient } from './supabase.js';
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 
-export async function listar() {
+export async function listar({ desde, hasta } = {}) {
     try {
-        const { data, error } = await supabaseClient
+        let query = supabaseClient
             .from('destinaciones')
             .select('id, nombre')
             .order('nombre', { ascending: true });
+
+        if (Number.isInteger(desde) && Number.isInteger(hasta) && desde >= 0 && hasta >= desde) {
+            query = query.range(desde, hasta);
+        }
+
+        const { data, error } = await query;
 
         return { data: data || [], error: error ? clasificarErrorSupabase(error) : null };
     } catch (error) {

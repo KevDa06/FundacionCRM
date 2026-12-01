@@ -162,7 +162,8 @@ describe('Módulo Seguimiento y Exportación de Informes', () => {
                 donantes: store.globalDonantes,
                 donaciones: store.globalDonaciones,
                 monedaActual: 'COP',
-                tasasCambio: store.tasasCambio
+                tasasCambio: store.tasasCambio,
+                xlsxLib: XLSX
             });
 
             assert.ok(libro);
@@ -189,7 +190,7 @@ describe('Módulo Seguimiento y Exportación de Informes', () => {
             assert.ok(buffer.byteLength > 1000);
         });
 
-        it('debe descargar correctamente en entorno con DOM y respetar permisos RBAC', () => {
+        it('debe descargar correctamente en entorno con DOM y respetar permisos RBAC', async () => {
             store.globalDonantes = [
                 { id: 1, nombre: 'Donante Activo', documento: '111', tipo: 'Natural', periodicidad: 'Mensual', estado: 'Activo' }
             ];
@@ -199,10 +200,10 @@ describe('Módulo Seguimiento y Exportación de Informes', () => {
 
             setUsuarioActual({ id: 'u-lector', documento: '999', rol: 'lector', activo: true });
             const metricas = calcularMetricasSeguimiento('mensual', 2026, 11);
-            assert.equal(generarInformeSeguimientoExcel(() => metricas.infoPeriodo, () => metricas), false);
+            assert.equal(await generarInformeSeguimientoExcel(() => metricas.infoPeriodo, () => metricas), false);
 
             setUsuarioActual({ id: 'u-admin', documento: '123456', rol: 'admin', activo: true });
-            assert.equal(generarInformeSeguimientoExcel(() => metricas.infoPeriodo, () => metricas), false);
+            assert.equal(await generarInformeSeguimientoExcel(() => metricas.infoPeriodo, () => metricas), false);
 
             let clickEjecutado = false;
             let archivoDescargado = '';
@@ -234,7 +235,7 @@ describe('Módulo Seguimiento y Exportación de Informes', () => {
             globalThis.URL.createObjectURL = () => 'blob:mock-excel';
             globalThis.URL.revokeObjectURL = () => {};
 
-            const okBrowser = generarInformeSeguimientoExcel(() => metricas.infoPeriodo, () => metricas);
+            const okBrowser = await generarInformeSeguimientoExcel(() => metricas.infoPeriodo, () => metricas);
             assert.equal(okBrowser, true);
             assert.equal(clickEjecutado, true);
             assert.equal(archivoDescargado, 'Informe_Seguimiento_Mes_11_2026.xlsx');

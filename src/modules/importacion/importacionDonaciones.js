@@ -1,6 +1,5 @@
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
-import * as XLSX from 'xlsx';
-import Papa from 'papaparse';
+import { cargarXLSX } from '../../utils/formatters.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { store } from '../../state/store.js';
 import { ejecutarVerificacionSegundoPlano } from '../../services/backgroundCheckService.js';
@@ -196,7 +195,7 @@ function rowToPayload(row, donantes, existing, seen, donantesNuevosPendientes) {
     return { payload, errors: [], warnings };
 }
 
-export function descargarPlantillaDonaciones() {
+export async function descargarPlantillaDonaciones() {
     if (!tienePermiso('importar_donaciones')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para descargar plantillas de importación.');
         return;
@@ -238,7 +237,7 @@ export function descargarPlantillaDonaciones() {
     ];
 
     try {
-        const x = window.XLSX || XLSX;
+        const x = await cargarXLSX();
         if (x && x.utils) {
             const ws = x.utils.json_to_sheet(filasEjemplo);
             ws['!cols'] = [
@@ -301,25 +300,34 @@ if (typeof window !== 'undefined') {
     window.descargarPlantillaDonaciones = descargarPlantillaDonaciones;
 }
 
-export function initImportacionDonaciones({ supabaseClient, getDonantes, getDonaciones, getDestinaciones, mostrarNotificacion, cargarDatosSupabase }) {
+let importacionDonacionesConfig = null;
+
+export function initImportacionDonaciones(config) {
+    importacionDonacionesConfig = config;
     const input = document.getElementById('input-importar-donaciones');
     if (!input) return;
 
+    if (input.dataset.inicializado === '1') {
+        return;
+    }
+    input.dataset.inicializado = '1';
+
     input.addEventListener('change', async (event) => {
+        const cfg = importacionDonacionesConfig || {};
         if (!tienePermiso('importar_donaciones')) {
             input.value = '';
-            mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para importar donaciones.');
+            cfg.mostrarNotificacion?.('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para importar donaciones.');
             return;
         }
         const file = event.target.files?.[0];
         if (!file) return;
         try {
             const rows = await readFile(file);
-            const { valid, errors, missing } = validateRows(rows, getDonantes(), getDonaciones());
+            const { valid, errors, missing } = validateRows(rows, cfg.getDonantes?.(), cfg.getDonaciones?.());
             if (missing.length) throw new Error(`Faltan columnas obligatorias: ${missing.join(', ')}`);
             renderPreview(valid, errors);
         } catch (error) {
-            mostrarNotificacion('peligro', 'Archivo inválido', error.message || 'No se pudo procesar el archivo.');
+            cfg.mostrarNotificacion?.('peligro', 'Archivo inválido', error.message || 'No se pudo procesar el archivo.');
         } finally {
             input.value = '';
         }
@@ -330,15 +338,22 @@ export function initImportacionDonaciones({ supabaseClient, getDonantes, getDona
     document.getElementById('btn-cancelar-importacion-donaciones-x')?.addEventListener('click', () => closeModal());
 
     document.getElementById('btn-confirmar-importacion-donaciones')?.addEventListener('click', async () => {
+        const cfg = importacionDonacionesConfig || {};
         if (!tienePermiso('importar_donaciones')) {
-            mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para importar donaciones.');
+            cfg.mostrarNotificacion?.('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para importar donaciones.');
             return;
         }
-        await importValidRows({ supabaseClient, getDonaciones, mostrarNotificacion, cargarDatosSupabase });
+        await importValidRows({
+            supabaseClient: cfg.supabaseClient,
+            getDonaciones: cfg.getDonaciones,
+            mostrarNotificacion: cfg.mostrarNotificacion,
+            cargarDatosSupabase: cfg.cargarDatosSupabase
+        });
     });
     document.getElementById('btn-seleccionar-importacion-donaciones')?.addEventListener('click', () => {
+        const cfg = importacionDonacionesConfig || {};
         if (!tienePermiso('importar_donaciones')) {
-            mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para importar donaciones.');
+            cfg.mostrarNotificacion?.('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para importar donaciones.');
             return;
         }
         input.click();
@@ -350,14 +365,21 @@ let current = { valid: [], errors: [] };
 async function readFile(file) {
     const ext = file.name.toLowerCase().split('.').pop();
     if (ext === 'csv') {
-        const parser = window.Papa || Papa;
+        let parser = typeof window !== 'undefined' && window.Papa ? window.Papa : null;
+        if (!parser || !parser.parse) {
+            const mod = await import('papaparse');
+            parser = mod?.default || mod;
+            if (typeof window !== 'undefined' && parser && !window.Papa) {
+                window.Papa = parser;
+            }
+        }
         return await new Promise((resolve, reject) => {
             parser.parse(file, { header: true, skipEmptyLines: true, complete: r => resolve(r.data), error: reject });
         });
     }
     if (['xlsx','xls'].includes(ext)) {
         const buffer = await file.arrayBuffer();
-        const x = window.XLSX || XLSX;
+        const x = await cargarXLSX();
         const book = x.read(buffer, { type: 'array', cellDates: true });
         const sheet = book.Sheets[book.SheetNames[0]];
         return x.utils.sheet_to_json(sheet, { defval: '' });

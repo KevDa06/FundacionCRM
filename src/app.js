@@ -201,6 +201,13 @@ import {
     manejarEscapeTutorial
 } from './modules/tutorial/index.js';
 
+let resizeListenerRegistrado = false;
+
+function manejarResizeGraficos() {
+    if (store.chartRecaudacionInstance) store.chartRecaudacionInstance.resize();
+    if (store.chartMediosPagoInstance) store.chartMediosPagoInstance.resize();
+}
+
 // ==================== INICIALIZACIÓN DE LA APLICACIÓN ====================
 export async function iniciarApp() {
     const hoy = new Date();
@@ -214,18 +221,18 @@ export async function iniciarApp() {
 
     actualizarControlesFiltro();
 
-    await cargarDestinaciones();
-    renderizarDestinaciones();
-
-    await cargarDatosSupabase();
+    await Promise.all([
+        cargarDestinaciones().then(() => renderizarDestinaciones()),
+        cargarDatosSupabase()
+    ]);
 
     // Iniciar sistema de verificación autónoma en segundo plano (chequea donantes cada 3 min y en cambios)
     iniciarSistemaVerificacionSegundoPlano();
 
-    window.addEventListener('resize', () => {
-        if (store.chartRecaudacionInstance) store.chartRecaudacionInstance.resize();
-        if (store.chartMediosPagoInstance) store.chartMediosPagoInstance.resize();
-    });
+    if (!resizeListenerRegistrado) {
+        resizeListenerRegistrado = true;
+        window.addEventListener('resize', manejarResizeGraficos);
+    }
 
     iniciarControlInactividad();
 
@@ -321,7 +328,8 @@ window.onload = async () => {
     });
 
     const inputPwd = document.getElementById('input-password');
-    if (inputPwd) {
+    if (inputPwd && inputPwd.dataset.enterInit !== '1') {
+        inputPwd.dataset.enterInit = '1';
         inputPwd.addEventListener('keypress', function (e) {
             if (e.key === 'Enter') verificarPassword();
         });

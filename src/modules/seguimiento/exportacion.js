@@ -8,24 +8,18 @@ import {
     normalizarACOP,
     sanitizarFilaExcel,
     descargarExcel,
+    cargarXLSX,
+    obtenerLibreriaXLSXSync,
     TASAS_CAMBIO_DEFAULT,
     LOC_MONEDA_DEFAULT
 } from '../../utils/formatters.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
-import * as XLSX from 'xlsx';
 
-function obtenerLibreriaXLSX() {
-    if (typeof window !== 'undefined' && window.XLSX && window.XLSX.utils) {
-        return window.XLSX;
-    }
-    if (XLSX && XLSX.utils) {
-        return XLSX;
-    }
-    if (XLSX && XLSX.default && XLSX.default.utils) {
-        return XLSX.default;
-    }
-    return null;
+function obtenerLibreriaXLSX(xlsxLib = null) {
+    if (xlsxLib && xlsxLib.utils) return xlsxLib;
+    if (xlsxLib && xlsxLib.default && xlsxLib.default.utils) return xlsxLib.default;
+    return obtenerLibreriaXLSXSync();
 }
 
 function extraerFechaISOSegura(fecha) {
@@ -59,9 +53,10 @@ export function construirLibroInformeSeguimiento({
     donaciones = store.globalDonaciones,
     monedaActual = store.monedaActual || 'COP',
     tasasCambio = store.tasasCambio || TASAS_CAMBIO_DEFAULT,
-    locMoneda = store.locMoneda || LOC_MONEDA_DEFAULT
+    locMoneda = store.locMoneda || LOC_MONEDA_DEFAULT,
+    xlsxLib = null
 }) {
-    const x = obtenerLibreriaXLSX();
+    const x = obtenerLibreriaXLSX(xlsxLib);
     if (!x || !x.utils) return null;
 
     const listaDonantes = Array.isArray(donantes) ? donantes : [];
@@ -168,13 +163,19 @@ export function construirLibroInformeSeguimiento({
  * @param {Function} calcularMetricasSeguimiento
  * @returns {boolean}
  */
-export function generarInformeSeguimientoExcel(obtenerInfoPeriodoSeguimiento, calcularMetricasSeguimiento) {
+export async function generarInformeSeguimientoExcel(obtenerInfoPeriodoSeguimiento, calcularMetricasSeguimiento) {
     if (!tienePermiso('exportar_excel')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para exportar informes de seguimiento.');
         return false;
     }
 
     try {
+        const x = await cargarXLSX();
+        if (!x || !x.utils) {
+            mostrarNotificacion('alerta', 'Exportación no disponible', 'La librería Excel (SheetJS) no está disponible en este momento.');
+            return false;
+        }
+
         const infoPeriodo = obtenerInfoPeriodoSeguimiento();
         const metricas = calcularMetricasSeguimiento();
 
@@ -185,7 +186,8 @@ export function generarInformeSeguimientoExcel(obtenerInfoPeriodoSeguimiento, ca
             donaciones: store.globalDonaciones,
             monedaActual: store.monedaActual || 'COP',
             tasasCambio: store.tasasCambio || TASAS_CAMBIO_DEFAULT,
-            locMoneda: store.locMoneda || LOC_MONEDA_DEFAULT
+            locMoneda: store.locMoneda || LOC_MONEDA_DEFAULT,
+            xlsxLib: x
         });
 
         if (!libro) {
@@ -194,7 +196,7 @@ export function generarInformeSeguimientoExcel(obtenerInfoPeriodoSeguimiento, ca
         }
 
         const nombreArchivo = generarNombreArchivoSeguimiento(infoPeriodo);
-        const descargado = descargarExcel(nombreArchivo, libro);
+        const descargado = descargarExcel(nombreArchivo, libro, x);
 
         if (!descargado) {
             mostrarNotificacion(

@@ -39,12 +39,20 @@ async function ejecutarGestionUsuarios(body) {
  * Solo disponible para administradores activos protegidos por RLS.
  * Retorna siempre { data, error } de manera estándar.
  */
-export async function listarUsuarios() {
+const COLUMNAS_PERFILES = 'id, email, documento, nombre, rol, activo, created_at, updated_at';
+
+export async function listarUsuarios({ desde, hasta } = {}) {
     try {
-        const { data, error } = await supabaseClient
+        let query = supabaseClient
             .from('profiles')
-            .select('id, email, documento, nombre, rol, activo, created_at, updated_at')
+            .select(COLUMNAS_PERFILES)
             .order('created_at', { ascending: false });
+
+        if (Number.isInteger(desde) && Number.isInteger(hasta) && desde >= 0 && hasta >= desde) {
+            query = query.range(desde, hasta);
+        }
+
+        const { data, error } = await query;
 
         if (error) {
             console.error('Error al listar usuarios:', error);
@@ -341,24 +349,35 @@ export async function cambiarPasswordUsuario(userId, nuevaPassword) {
  * Solo disponible para administradores protegidos por RLS.
  * Retorna { data, error }.
  */
-export async function listarAuditoria({ tabla, operacion, limite = 100 } = {}) {
+const COLUMNAS_AUDITORIA = 'id, tabla, operacion, registro_id, usuario_id, usuario_email, usuario_nombre, usuario_documento, datos_anteriores, datos_nuevos, fecha';
+const COLUMNAS_AUDITORIA_FALLBACK = 'id, tabla, operacion, registro_id, usuario_id, usuario_email, usuario_nombre, usuario_documento, datos_anteriores, datos_nuevos, created_at';
+
+export async function listarAuditoria({ tabla, operacion, limite = 100, desde, hasta } = {}) {
     try {
-        let query = supabaseClient
-            .from('auditoria_operaciones')
-            .select('*')
-            .limit(limite);
+        const construirQuery = (columnas, campoOrden) => {
+            let q = supabaseClient
+                .from('auditoria_operaciones')
+                .select(columnas)
+                .order(campoOrden, { ascending: false });
 
-        if (tabla && tabla !== 'todas') {
-            query = query.eq('tabla', tabla);
-        }
-        if (operacion && operacion !== 'todas') {
-            query = query.eq('operacion', operacion);
-        }
+            if (tabla && tabla !== 'todas') {
+                q = q.eq('tabla', tabla);
+            }
+            if (operacion && operacion !== 'todas') {
+                q = q.eq('operacion', operacion);
+            }
+            if (Number.isInteger(desde) && Number.isInteger(hasta) && desde >= 0 && hasta >= desde) {
+                q = q.range(desde, hasta);
+            } else {
+                q = q.limit(limite);
+            }
+            return q;
+        };
 
-        let { data, error } = await query.order('fecha', { ascending: false });
+        let { data, error } = await construirQuery(COLUMNAS_AUDITORIA, 'fecha');
 
         if (error && (error.code === '42703' || String(error.message || '').includes('fecha'))) {
-            const retry = await query.order('created_at', { ascending: false });
+            const retry = await construirQuery(COLUMNAS_AUDITORIA_FALLBACK, 'created_at');
             data = retry.data;
             error = retry.error;
         }

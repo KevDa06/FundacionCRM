@@ -313,6 +313,14 @@ export function obtenerDonantesFlaggedProximaDonacion() {
         .sort((a, b) => a.flagInfo.diasFaltantes - b.flagInfo.diasFaltantes);
 }
 
+let visibilityListenerRegistrado = false;
+
+function manejarCambioVisibilidadSegundoPlano() {
+    if (document.visibilityState === 'visible') {
+        ejecutarVerificacionSegundoPlano({ notificarToast: false });
+    }
+}
+
 /**
  * Inicializa el sistema de chequeo en segundo plano con temporizador autónomo
  * y detección de cambio de visibilidad de pestaña.
@@ -334,13 +342,10 @@ export function iniciarSistemaVerificacionSegundoPlano(intervaloMs = INTERVALO_C
         ejecutarVerificacionSegundoPlano({ notificarToast: true });
     }, intervaloMs);
 
-    // 3. Chequeo proactivo cuando el usuario vuelve a enfocar la aplicación
-    if (typeof document !== 'undefined') {
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') {
-                ejecutarVerificacionSegundoPlano({ notificarToast: false });
-            }
-        });
+    // 3. Chequeo proactivo cuando el usuario vuelve a enfocar la aplicación (sin duplicar listener)
+    if (typeof document !== 'undefined' && !visibilityListenerRegistrado) {
+        visibilityListenerRegistrado = true;
+        document.addEventListener('visibilitychange', manejarCambioVisibilidadSegundoPlano);
     }
 }
 
@@ -351,5 +356,9 @@ export function detenerSistemaVerificacionSegundoPlano() {
     if (timerVerificacionId) {
         clearInterval(timerVerificacionId);
         timerVerificacionId = null;
+    }
+    if (typeof document !== 'undefined' && visibilityListenerRegistrado) {
+        document.removeEventListener('visibilitychange', manejarCambioVisibilidadSegundoPlano);
+        visibilityListenerRegistrado = false;
     }
 }

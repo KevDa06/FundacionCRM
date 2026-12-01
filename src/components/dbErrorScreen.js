@@ -109,6 +109,7 @@ export function ocultarErrorConexionDB() {
  * - En modo Real: Oculta los badges de mock y mantiene el estado conectado de Supabase.
  */
 export function actualizarIndicadorMockUI(isMockActive) {
+    if (typeof document === 'undefined') return;
     const headerMockBadge = document.getElementById('badge-modo-mock');
     const lockMockBadge = document.getElementById('lockscreen-modo-mock');
     const sidebarMockBadge = document.getElementById('sidebar-modo-mock');

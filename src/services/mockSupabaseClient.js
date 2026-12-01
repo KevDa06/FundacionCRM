@@ -333,6 +333,7 @@ const INITIAL_AUDITORIA = [
     usuario_email: 'admin@fundacion.local',
     datos_anteriores: null,
     datos_nuevos: { monto: 180000, moneda_aporte: 'COP', donante_id: 'donante-004' },
+    fecha: '2026-09-04T09:40:00.000Z',
     created_at: '2026-09-04T09:40:00.000Z'
   },
   {
@@ -346,6 +347,7 @@ const INITIAL_AUDITORIA = [
     usuario_email: 'admin@fundacion.local',
     datos_anteriores: null,
     datos_nuevos: { nombre: 'María Camila Restrepo', documento: '1020304050' },
+    fecha: '2025-01-10T10:00:00.000Z',
     created_at: '2025-01-10T10:00:00.000Z'
   }
 ];
@@ -386,6 +388,7 @@ class MockQueryBuilder {
     this.filters = [];
     this.orderClause = null;
     this.limitCount = null;
+    this.rangeClause = null;
     this.isSingle = false;
   }
 
@@ -411,6 +414,11 @@ class MockQueryBuilder {
 
   limit(count) {
     this.limitCount = count;
+    return this;
+  }
+
+  range(desde, hasta) {
+    this.rangeClause = { desde, hasta };
     return this;
   }
 
@@ -459,7 +467,12 @@ class MockQueryBuilder {
         });
       }
 
-      if (this.limitCount !== null) {
+      if (this.rangeClause !== null) {
+        const { desde, hasta } = this.rangeClause;
+        if (Number.isInteger(desde) && Number.isInteger(hasta) && desde >= 0 && hasta >= desde) {
+          result = result.slice(desde, hasta + 1);
+        }
+      } else if (this.limitCount !== null) {
         result = result.slice(0, this.limitCount);
       }
 

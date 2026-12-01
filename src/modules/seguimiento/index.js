@@ -914,14 +914,14 @@ export function renderizarTablaOcasionales(infoPeriodoPrecalculada = null) {
     });
 }
 
-export function exportarInformeSeguimiento() {
+export async function exportarInformeSeguimiento() {
     if (typeof document !== 'undefined') {
         const selectAnio = document.getElementById('seguimiento-anio');
         if (!selectAnio || selectAnio.children.length === 0) {
             poblarSelectAnioSeguimiento();
         }
     }
-    return generarInformeSeguimientoExcel(obtenerInfoPeriodoSeguimiento, calcularMetricasSeguimiento);
+    return await generarInformeSeguimientoExcel(obtenerInfoPeriodoSeguimiento, calcularMetricasSeguimiento);
 }
 
 export const exportarInformeTrimestral = exportarInformeSeguimiento;

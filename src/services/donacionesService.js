@@ -22,7 +22,20 @@ function sanearDatosDonacion(item) {
     return saneado;
 }
 
-export const listar = () => supabaseClient.from('donaciones').select('*');
+const COLUMNAS_SELECT_DONACIONES = 'id, donante_id, monto, moneda_aporte, fecha, medio, comprobante, destinacion, nota, created_at, updated_at';
+
+export const listar = ({ desde, hasta, orden = 'fecha', ascendente = false } = {}) => {
+    let query = supabaseClient
+        .from('donaciones')
+        .select(COLUMNAS_SELECT_DONACIONES)
+        .order(orden, { ascending: ascendente });
+
+    if (Number.isInteger(desde) && Number.isInteger(hasta) && desde >= 0 && hasta >= desde) {
+        query = query.range(desde, hasta);
+    }
+
+    return query;
+};
 
 export const insertar = (payload) => {
     const datosSaneados = Array.isArray(payload) ? payload.map(sanearDatosDonacion) : sanearDatosDonacion(payload);

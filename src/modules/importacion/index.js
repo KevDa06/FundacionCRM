@@ -5,7 +5,7 @@ import { store } from '../../state/store.js';
 import * as donantesService from '../../services/donantesService.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
-import { escaparHTML, escapeHTML, construirLibroExcel, descargarExcel } from '../../utils/formatters.js';
+import { escaparHTML, escapeHTML, construirLibroExcel, descargarExcel, cargarXLSX } from '../../utils/formatters.js';
 import { obtenerFechaActualLocal, esFechaValida, esFechaFutura, normalizarFechaNacimiento } from '../../utils/dates.js';
 import {
     CAMPOS_VALIDOS_DONANTE,
@@ -22,12 +22,34 @@ import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { initImportacionDonaciones } from './importacionDonaciones.js';
 import { ejecutarVerificacionSegundoPlano } from '../../services/backgroundCheckService.js';
-import * as XLSX from 'xlsx';
-import Papa from 'papaparse';
 
-if (typeof window !== 'undefined') {
-    if (!window.XLSX) window.XLSX = XLSX;
-    if (!window.Papa) window.Papa = Papa;
+let papaCache = null;
+let papaLoadPromise = null;
+
+async function cargarPapaParse() {
+    if (papaCache && papaCache.parse) return papaCache;
+    if (typeof window !== 'undefined' && window.Papa && window.Papa.parse) {
+        papaCache = window.Papa;
+        return papaCache;
+    }
+    if (!papaLoadPromise) {
+        papaLoadPromise = import('papaparse')
+            .then((mod) => {
+                const parser = mod?.default || mod;
+                if (parser && parser.parse) {
+                    papaCache = parser;
+                    if (typeof window !== 'undefined' && !window.Papa) {
+                        window.Papa = parser;
+                    }
+                }
+                return parser;
+            })
+            .catch((err) => {
+                papaLoadPromise = null;
+                throw err;
+            });
+    }
+    return papaLoadPromise;
 }
 
 let erroresImportacionActuales = [];
@@ -36,7 +58,7 @@ export function getErroresImportacion() {
     return erroresImportacionActuales;
 }
 
-export function exportarExcel(tipo) {
+export async function exportarExcel(tipo) {
     if (!tienePermiso('exportar_excel')) {
         return mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para exportar información a Excel.');
     }
@@ -85,14 +107,20 @@ export function exportarExcel(tipo) {
         });
     }
 
-    const libro = construirLibroExcel(nombreHoja, filas, anchos);
-    if (!libro) {
-        mostrarNotificacion('peligro', 'Error de Exportación', 'No se pudo generar el libro de Excel.');
-        return;
-    }
-    const ok = descargarExcel(`Reporte_${tipo.toUpperCase()}_${obtenerFechaActualLocal()}.xlsx`, libro);
-    if (ok) {
-        mostrarNotificacion('exito', 'Exportación Completa', `Se exportaron ${filas.length} registros de ${tipo} correctamente.`);
+    try {
+        const x = await cargarXLSX();
+        const libro = construirLibroExcel(nombreHoja, filas, anchos, x);
+        if (!libro) {
+            mostrarNotificacion('peligro', 'Error de Exportación', 'No se pudo generar el libro de Excel.');
+            return;
+        }
+        const ok = descargarExcel(`Reporte_${tipo.toUpperCase()}_${obtenerFechaActualLocal()}.xlsx`, libro, x);
+        if (ok) {
+            mostrarNotificacion('exito', 'Exportación Completa', `Se exportaron ${filas.length} registros de ${tipo} correctamente.`);
+        }
+    } catch (err) {
+        console.error('Error al cargar librería Excel para exportar:', err);
+        mostrarNotificacion('peligro', 'Error de Exportación', 'No se pudo cargar la librería de exportación a Excel.');
     }
 }
 
@@ -128,7 +156,7 @@ export function descargarPlantillaCSV(nombre, filasEjemplo) {
     }
 }
 
-export function descargarPlantillaImportacion() {
+export async function descargarPlantillaImportacion() {
     if (!tienePermiso('importar_donaciones')) {
         return mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para descargar plantillas de importación.');
     }
@@ -169,10 +197,11 @@ export function descargarPlantillaImportacion() {
     ];
 
     try {
+        const x = await cargarXLSX();
         const anchos = [28, 18, 16, 26, 18, 28, 16, 14, 36];
-        const libro = construirLibroExcel('Plantilla Donantes', filasEjemplo, anchos);
+        const libro = construirLibroExcel('Plantilla Donantes', filasEjemplo, anchos, x);
         if (libro) {
-            const ok = descargarExcel('Plantilla_Importacion_Donantes.xlsx', libro);
+            const ok = descargarExcel('Plantilla_Importacion_Donantes.xlsx', libro, x);
             if (ok) {
                 mostrarNotificacion('exito', 'Plantilla Descargada', 'Se ha descargado la plantilla completa para importación de donantes (.xlsx).');
                 return;
@@ -185,7 +214,7 @@ export function descargarPlantillaImportacion() {
     }
 }
 
-export function descargarPlantillaDonaciones() {
+export async function descargarPlantillaDonaciones() {
     if (!tienePermiso('importar_donaciones')) {
         return mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para descargar plantillas de importación.');
     }
@@ -226,10 +255,11 @@ export function descargarPlantillaDonaciones() {
     ];
 
     try {
+        const x = await cargarXLSX();
         const anchos = [22, 28, 16, 14, 10, 18, 24, 18, 36];
-        const libro = construirLibroExcel('Plantilla Donaciones', filasEjemplo, anchos);
+        const libro = construirLibroExcel('Plantilla Donaciones', filasEjemplo, anchos, x);
         if (libro) {
-            const ok = descargarExcel('Plantilla_Importacion_Donaciones.xlsx', libro);
+            const ok = descargarExcel('Plantilla_Importacion_Donaciones.xlsx', libro, x);
             if (ok) {
                 mostrarNotificacion('exito', 'Plantilla Descargada', 'Se ha descargado la plantilla completa para importación de donaciones (.xlsx).');
                 return;
@@ -242,7 +272,7 @@ export function descargarPlantillaDonaciones() {
     }
 }
 
-export function procesarImportacionArchivo(event, onCompletado) {
+export async function procesarImportacionArchivo(event, onCompletado) {
     if (!tienePermiso('importar_donaciones')) {
         if (event?.target) event.target.value = '';
         return mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para importar donantes.');
@@ -264,37 +294,51 @@ export function procesarImportacionArchivo(event, onCompletado) {
     if (statusEl) statusEl.innerText = 'Importando...';
 
     if (esCSV) {
-        const parser = window.Papa || Papa;
-        if (!parser || !parser.parse) {
-            mostrarNotificacion('peligro', 'Error', 'La librería CSV (PapaParse) no está disponible.');
-            return;
-        }
-        parser.parse(archivo, {
-            header: true,
-            skipEmptyLines: true,
-            transformHeader: h => h.trim(),
-            complete: (resultados) => finalizarImportacionDonantes(resultados.data, event, onCompletado),
-            error: () => manejarErrorLecturaArchivo(event)
-        });
-    } else {
-        const x = window.XLSX || XLSX;
-        if (!x || !x.read) {
-            mostrarNotificacion('peligro', 'Error', 'La librería Excel no está disponible.');
-            return;
-        }
-        const lector = new FileReader();
-        lector.onload = (e) => {
-            try {
-                const libro = x.read(e.target.result, { type: 'array', cellDates: true });
-                const hoja = libro.Sheets[libro.SheetNames[0]];
-                const filas = x.utils.sheet_to_json(hoja, { defval: '', raw: false });
-                finalizarImportacionDonantes(filas, event, onCompletado);
-            } catch (err) {
-                manejarErrorLecturaArchivo(event);
+        try {
+            const parser = await cargarPapaParse();
+            if (!parser || !parser.parse) {
+                mostrarNotificacion('peligro', 'Error', 'La librería CSV (PapaParse) no está disponible.');
+                if (statusEl) statusEl.innerText = 'Sistema en línea';
+                event.target.value = '';
+                return;
             }
-        };
-        lector.onerror = () => manejarErrorLecturaArchivo(event);
-        lector.readAsArrayBuffer(archivo);
+            parser.parse(archivo, {
+                header: true,
+                skipEmptyLines: true,
+                transformHeader: h => h.trim(),
+                complete: (resultados) => finalizarImportacionDonantes(resultados.data, event, onCompletado),
+                error: () => manejarErrorLecturaArchivo(event)
+            });
+        } catch (err) {
+            console.error('Error cargando PapaParse:', err);
+            manejarErrorLecturaArchivo(event);
+        }
+    } else {
+        try {
+            const x = await cargarXLSX();
+            if (!x || !x.read) {
+                mostrarNotificacion('peligro', 'Error', 'La librería Excel no está disponible.');
+                if (statusEl) statusEl.innerText = 'Sistema en línea';
+                event.target.value = '';
+                return;
+            }
+            const lector = new FileReader();
+            lector.onload = (e) => {
+                try {
+                    const libro = x.read(e.target.result, { type: 'array', cellDates: true });
+                    const hoja = libro.Sheets[libro.SheetNames[0]];
+                    const filas = x.utils.sheet_to_json(hoja, { defval: '', raw: false });
+                    finalizarImportacionDonantes(filas, event, onCompletado);
+                } catch (_err) {
+                    manejarErrorLecturaArchivo(event);
+                }
+            };
+            lector.onerror = () => manejarErrorLecturaArchivo(event);
+            lector.readAsArrayBuffer(archivo);
+        } catch (err) {
+            console.error('Error cargando XLSX:', err);
+            manejarErrorLecturaArchivo(event);
+        }
     }
 }
 

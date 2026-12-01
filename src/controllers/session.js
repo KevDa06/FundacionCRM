@@ -12,6 +12,7 @@ import { actualizarUIPerfilUsuario, limpiarListaUsuarios } from '../modules/usua
 import { limpiarListaAuditoria } from '../modules/auditoria/index.js';
 import { limpiarEstadoTutorial } from '../modules/tutorial/index.js';
 import { resetearEstadoSeguimiento } from '../modules/seguimiento/index.js';
+import { detenerSistemaVerificacionSegundoPlano } from '../services/backgroundCheckService.js';
 import { renderView, setCurrentView, setSubTabAlertasActiva, toggleSidebar } from './navigation.js';
 
 let temporizadorInactividad = null;
@@ -187,6 +188,7 @@ export async function verificarPassword() {
 
 export function limpiarDatosSesion() {
     detenerControlInactividad();
+    detenerSistemaVerificacionSegundoPlano();
     limpiarEstadoTutorial();
     limpiarListaUsuarios();
     limpiarListaAuditoria();

@@ -39,20 +39,26 @@ export async function cargarDatosSupabase() {
 
         actualizarIndicadorMockUI(isMockActive);
 
-        const statusEl = document.getElementById('status-db');
+        const statusEl = typeof document !== 'undefined' ? document.getElementById('status-db') : null;
         if (!isMockActive && statusEl) {
             statusEl.innerText = 'Sincronizando DB...';
         }
 
-        const { data: donantes, error: errDonantes } = await donantesService.listar();
+        const [resDonantes, resDonaciones, resRecordatorios] = await Promise.all([
+            donantesService.listar(),
+            donacionesService.listar(),
+            recordatoriosService.obtenerRecordatorios()
+        ]);
+
+        const { data: donantes, error: errDonantes } = resDonantes || {};
         if (errDonantes) throw errDonantes;
         store.globalDonantes = donantes || [];
 
-        const { data: donaciones, error: errDonaciones } = await donacionesService.listar();
+        const { data: donaciones, error: errDonaciones } = resDonaciones || {};
         if (errDonaciones) throw errDonaciones;
         store.globalDonaciones = donaciones || [];
 
-        const { data: recordatorios, error: errRecordatorios } = await recordatoriosService.obtenerRecordatorios();
+        const { data: recordatorios, error: errRecordatorios } = resRecordatorios || {};
         if (errRecordatorios) {
             console.warn('Advertencia al cargar recordatorios:', errRecordatorios);
             store.globalRecordatorios = [];
@@ -85,27 +91,29 @@ export async function cargarDatosSupabase() {
         // Ejecutar verificación en segundo plano para marcar donantes y alertar al Centro de Notificaciones
         ejecutarVerificacionSegundoPlano({ notificarToast: false });
 
-        actualizarKPIs();
-        renderizarGraficos();
-        poblarSelectDonantes();
+        if (typeof document !== 'undefined') {
+            actualizarKPIs();
+            renderizarGraficos();
+            poblarSelectDonantes();
 
-        const tabDonantes = document.getElementById('tab-donantes');
-        const tabDonaciones = document.getElementById('tab-donaciones');
-        const tabSeguimiento = document.getElementById('tab-seguimiento');
-        const tabCumpleanos = document.getElementById('tab-cumpleanos');
-        const tabAlertas = document.getElementById('tab-alertas');
+            const tabDonantes = document.getElementById('tab-donantes');
+            const tabDonaciones = document.getElementById('tab-donaciones');
+            const tabSeguimiento = document.getElementById('tab-seguimiento');
+            const tabCumpleanos = document.getElementById('tab-cumpleanos');
+            const tabAlertas = document.getElementById('tab-alertas');
 
-        if (tabDonantes && !tabDonantes.classList.contains('hidden')) renderizarTablaDonantes();
-        if (tabDonaciones && !tabDonaciones.classList.contains('hidden')) renderizarTablaDonaciones();
-        if (tabSeguimiento && !tabSeguimiento.classList.contains('hidden')) renderizarModuloSeguimiento();
-        if (tabCumpleanos && !tabCumpleanos.classList.contains('hidden')) renderizarModuloCumpleanos();
-        if (tabAlertas && !tabAlertas.classList.contains('hidden')) {
-            const subtabActual = store.subTabAlertasActiva || localStorage.getItem(STORAGE_KEYS.SUBTAB_RETENCION) || getSubTabAlertasActiva() || 'alertas';
-            cambiarSubTabAlertas(subtabActual);
+            if (tabDonantes && !tabDonantes.classList.contains('hidden')) renderizarTablaDonantes();
+            if (tabDonaciones && !tabDonaciones.classList.contains('hidden')) renderizarTablaDonaciones();
+            if (tabSeguimiento && !tabSeguimiento.classList.contains('hidden')) renderizarModuloSeguimiento();
+            if (tabCumpleanos && !tabCumpleanos.classList.contains('hidden')) renderizarModuloCumpleanos();
+            if (tabAlertas && !tabAlertas.classList.contains('hidden')) {
+                const subtabActual = store.subTabAlertasActiva || localStorage.getItem(STORAGE_KEYS.SUBTAB_RETENCION) || getSubTabAlertasActiva() || 'alertas';
+                cambiarSubTabAlertas(subtabActual);
+            }
         }
     } catch (err) {
         console.error('Error al sincronizar Supabase:', err);
-        const statusEl = document.getElementById('status-db');
+        const statusEl = typeof document !== 'undefined' ? document.getElementById('status-db') : null;
         if (statusEl) {
             statusEl.innerText = 'Error Conexión';
             statusEl.className = 'text-xs font-semibold text-rose-700';

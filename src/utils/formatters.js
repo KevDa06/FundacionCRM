@@ -96,24 +96,51 @@ export function sanitizarValorExcel(valor) {
     return str;
 }
 
-import * as XLSX from 'xlsx';
+let xlsxCache = null;
+let xlsxLoadPromise = null;
 
-function obtenerLibreriaXLSX() {
+function resolverModuloXLSX(mod) {
+    if (mod && mod.utils) return mod;
+    if (mod && mod.default && mod.default.utils) return mod.default;
+    return null;
+}
+
+export function obtenerLibreriaXLSXSync() {
+    if (xlsxCache && xlsxCache.utils) return xlsxCache;
+    if (typeof globalThis !== 'undefined' && globalThis.XLSX && globalThis.XLSX.utils) {
+        xlsxCache = globalThis.XLSX;
+        return xlsxCache;
+    }
     if (typeof window !== 'undefined' && window.XLSX && window.XLSX.utils) {
-        return window.XLSX;
-    }
-    if (XLSX && XLSX.utils) {
-        return XLSX;
-    }
-    if (XLSX && XLSX.default && XLSX.default.utils) {
-        return XLSX.default;
+        xlsxCache = window.XLSX;
+        return xlsxCache;
     }
     return null;
 }
 
-if (typeof window !== 'undefined' && !window.XLSX) {
-    const xInit = obtenerLibreriaXLSX();
-    if (xInit) window.XLSX = xInit;
+export async function cargarXLSX() {
+    const existente = obtenerLibreriaXLSXSync();
+    if (existente) return existente;
+
+    if (!xlsxLoadPromise) {
+        xlsxLoadPromise = import('xlsx')
+            .then((mod) => {
+                const resuelto = resolverModuloXLSX(mod);
+                if (resuelto) {
+                    xlsxCache = resuelto;
+                    if (typeof window !== 'undefined' && !window.XLSX) {
+                        window.XLSX = resuelto;
+                    }
+                }
+                return resuelto;
+            })
+            .catch((err) => {
+                xlsxLoadPromise = null;
+                throw err;
+            });
+    }
+
+    return xlsxLoadPromise;
 }
 
 export function sanitizarFilaExcel(fila) {
@@ -128,8 +155,8 @@ export function sanitizarFilaExcel(fila) {
     return filaLimpia;
 }
 
-export function construirLibroExcel(nombreHoja, filas, anchos = []) {
-    const x = obtenerLibreriaXLSX();
+export function construirLibroExcel(nombreHoja, filas, anchos = [], xlsxLib = null) {
+    const x = resolverModuloXLSX(xlsxLib) || obtenerLibreriaXLSXSync();
     if (!x || !x.utils) return null;
     const filasSeguras = Array.isArray(filas) ? filas.map(sanitizarFilaExcel) : [];
     const hoja = x.utils.json_to_sheet(filasSeguras);
@@ -139,8 +166,8 @@ export function construirLibroExcel(nombreHoja, filas, anchos = []) {
     return libro;
 }
 
-export function descargarExcel(nombreArchivo, libro) {
-    const x = obtenerLibreriaXLSX();
+export function descargarExcel(nombreArchivo, libro, xlsxLib = null) {
+    const x = resolverModuloXLSX(xlsxLib) || obtenerLibreriaXLSXSync();
     if (!x || !libro || !nombreArchivo) {
         console.error('Librería XLSX o libro no disponible para descargar Excel:', nombreArchivo);
         return false;

@@ -5,48 +5,66 @@ import { supabaseClient } from './supabase.js';
  * Incluye relación con 'donantes(nombre, documento, telefono, correo)'.
  */
 
+const COLUMNAS_RECORDATORIOS = 'id, donante_id, fecha_recordatorio, estado_recordatorio, monto_recordatorio, nota_recordatorio, created_at, updated_at';
+const COLUMNAS_RECORDATORIOS_CON_DONANTE = `${COLUMNAS_RECORDATORIOS}, donantes(nombre, documento, telefono, correo)`;
+
 // 1. Obtener todos los recordatorios con los datos del donante asociado
-export const obtenerRecordatorios = async () => {
+export const obtenerRecordatorios = async ({ desde, hasta, orden = 'fecha_recordatorio', ascendente = true } = {}) => {
+    const aplicarPaginacion = (query) => {
+        if (Number.isInteger(desde) && Number.isInteger(hasta) && desde >= 0 && hasta >= desde) {
+            return query.range(desde, hasta);
+        }
+        return query;
+    };
+
     try {
-        // Intentar primero select con relación a donantes
-        const resConRelacion = await supabaseClient
-            .from('recordatorios_donacion')
-            .select('*, donantes(nombre, documento, telefono, correo)')
-            .order('fecha_recordatorio', { ascending: true });
+        // Intentar primero select explícito con relación a donantes
+        const queryRelacion = aplicarPaginacion(
+            supabaseClient
+                .from('recordatorios_donacion')
+                .select(COLUMNAS_RECORDATORIOS_CON_DONANTE)
+                .order(orden, { ascending: ascendente })
+        );
+        const resConRelacion = await queryRelacion;
 
         if (!resConRelacion.error && Array.isArray(resConRelacion.data)) {
             return resConRelacion;
         }
 
         // Si falló por falta de clave foránea en schema cache (código PGRST200) u otro error de join,
-        // realizar consulta directa garantizada a la tabla
+        // realizar consulta directa garantizada a la tabla con columnas explícitas
         console.warn('Consulta con relación a donantes falló o devolvió error. Reintentando consulta directa:', resConRelacion.error);
-        const resDirecta = await supabaseClient
-            .from('recordatorios_donacion')
-            .select('*')
-            .order('fecha_recordatorio', { ascending: true });
+        const resDirecta = await aplicarPaginacion(
+            supabaseClient
+                .from('recordatorios_donacion')
+                .select(COLUMNAS_RECORDATORIOS)
+                .order(orden, { ascending: ascendente })
+        );
 
         return resDirecta;
     } catch (e) {
         console.error('Excepción al obtener recordatorios:', e);
-        return await supabaseClient
-            .from('recordatorios_donacion')
-            .select('*');
+        return await aplicarPaginacion(
+            supabaseClient
+                .from('recordatorios_donacion')
+                .select(COLUMNAS_RECORDATORIOS)
+                .order(orden, { ascending: ascendente })
+        );
     }
 };
 
 // Alias para compatibilidad
-export const listar = () => obtenerRecordatorios();
+export const listar = (opciones = {}) => obtenerRecordatorios(opciones);
 
 // 2. Crear un nuevo recordatorio
 export const crearRecordatorio = async (payload) => {
     const data = Array.isArray(payload) ? payload : [payload];
     try {
-        // Usar select('*') directo para no depender de la relación en el schema cache de PostgREST
+        // Seleccionar columnas explícitas para no depender de la relación en el schema cache de PostgREST
         const res = await supabaseClient
             .from('recordatorios_donacion')
             .insert(data)
-            .select('*');
+            .select(COLUMNAS_RECORDATORIOS);
 
         return res;
     } catch (e) {

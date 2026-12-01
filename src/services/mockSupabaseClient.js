@@ -130,10 +130,12 @@ const INITIAL_DONANTES = [
     telefono: '3101234567',
     periodicidad: 'Mensual',
     estado: 'Activo',
+    vinculaciones: ['Padrino'],
     fecha_nac: '1990-05-14',
     fecha_registro: '2025-01-10',
     nota: 'Donante comprometida con el programa de becas.',
-    created_at: '2025-01-10T10:00:00.000Z'
+    created_at: '2025-01-10T10:00:00.000Z',
+    updated_at: '2026-09-01T10:00:00.000Z'
   },
   {
     id: 'donante-002',
@@ -144,10 +146,12 @@ const INITIAL_DONANTES = [
     telefono: '6012345678',
     periodicidad: 'Mensual',
     estado: 'Activo',
+    vinculaciones: ['Padrino'],
     fecha_nac: null,
     fecha_registro: '2025-02-01',
     nota: 'Donación corporativa para el comedor comunitario.',
-    created_at: '2025-02-01T12:00:00.000Z'
+    created_at: '2025-02-01T12:00:00.000Z',
+    updated_at: '2026-09-02T11:30:00.000Z'
   },
   {
     id: 'donante-003',
@@ -158,10 +162,12 @@ const INITIAL_DONANTES = [
     telefono: '3159876543',
     periodicidad: 'Ocasional',
     estado: 'Activo',
+    vinculaciones: ['Padrino', 'Beneficiario'],
     fecha_nac: '1985-09-12',
     fecha_registro: '2025-03-15',
     nota: 'Aporte para eventos de fin de año y emergencias.',
-    created_at: '2025-03-15T15:30:00.000Z'
+    created_at: '2025-03-15T15:30:00.000Z',
+    updated_at: '2026-09-03T14:15:00.000Z'
   },
   {
     id: 'donante-004',
@@ -172,10 +178,12 @@ const INITIAL_DONANTES = [
     telefono: '3004445566',
     periodicidad: 'Mensual',
     estado: 'Activo',
+    vinculaciones: ['Beneficiario'],
     fecha_nac: '1978-09-08',
     fecha_registro: '2024-11-20',
     nota: 'Donante activa de larga trayectoria.',
-    created_at: '2024-11-20T08:00:00.000Z'
+    created_at: '2024-11-20T08:00:00.000Z',
+    updated_at: '2026-09-04T09:40:00.000Z'
   },
   {
     id: 'donante-005',
@@ -186,10 +194,12 @@ const INITIAL_DONANTES = [
     telefono: '3128889900',
     periodicidad: 'Anual',
     estado: 'Inactivo',
+    vinculaciones: [],
     fecha_nac: '1965-03-22',
     fecha_registro: '2024-06-10',
     nota: 'Pendiente de llamada para renovación de suscripción anual.',
-    created_at: '2024-06-10T14:20:00.000Z'
+    created_at: '2024-06-10T14:20:00.000Z',
+    updated_at: '2025-06-10T14:20:00.000Z'
   }
 ];
 
@@ -500,11 +510,18 @@ class MockQueryBuilder {
 
     if (this.action === 'insert') {
       const itemsToInsert = Array.isArray(this.payload) ? this.payload : [this.payload];
-      const created = itemsToInsert.map(item => ({
-        id: item.id || `${this.tableName}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-        created_at: item.created_at || new Date().toISOString(),
-        ...item
-      }));
+      const created = itemsToInsert.map(item => {
+        const base = {
+          id: item.id || `${this.tableName}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+          created_at: item.created_at || new Date().toISOString(),
+          updated_at: item.updated_at || new Date().toISOString(),
+          ...item
+        };
+        if (this.tableName === 'donantes' && !Array.isArray(base.vinculaciones)) {
+          base.vinculaciones = [];
+        }
+        return base;
+      });
 
       const updatedList = [...list, ...created];
       setTableData(this.tableName, updatedList);

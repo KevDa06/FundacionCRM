@@ -21,6 +21,7 @@ import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { initImportacionDonaciones } from './importacionDonaciones.js';
 import { ejecutarVerificacionSegundoPlano } from '../../services/backgroundCheckService.js';
+import { normalizarVinculaciones, formatearVinculacionesTexto } from '../../utils/vinculaciones.js';
 
 let papaCache = null;
 let papaLoadPromise = null;
@@ -70,10 +71,11 @@ export async function exportarExcel(tipo) {
 
     if (tipo === 'donantes') {
         nombreHoja = 'Donantes';
-        anchos = [28, 18, 16, 26, 18, 28, 16, 14, 18, 32, 18, 32];
+        anchos = [28, 18, 22, 16, 26, 18, 28, 16, 14, 18, 32];
         filas = datos.map(d => ({
             'Nombre_Razon_Social': d.nombre || '',
             'Documento': d.documento || '',
+            'Vinculacion': formatearVinculacionesTexto(d),
             'Tipo_Persona': d.tipo || 'Natural',
             'Fecha_Nacimiento_YYYY_MM_DD': d.fecha_nac || '',
             'Telefono': d.telefono || '',
@@ -159,6 +161,7 @@ export async function descargarPlantillaImportacion() {
         {
             'Nombre_Razon_Social': 'Juan Pérez Restrepo',
             'Documento': '100200300',
+            'Vinculacion': 'Padrino',
             'Tipo_Persona': 'Natural',
             'Fecha_Nacimiento_YYYY_MM_DD': '1990-05-15',
             'Telefono': '+57 3001234567',
@@ -170,6 +173,7 @@ export async function descargarPlantillaImportacion() {
         {
             'Nombre_Razon_Social': 'Inversiones y Alimentos SAS',
             'Documento': '900555444-1',
+            'Vinculacion': 'Padrino',
             'Tipo_Persona': 'Juridica',
             'Fecha_Nacimiento_YYYY_MM_DD': '',
             'Telefono': '6012345678',
@@ -181,19 +185,20 @@ export async function descargarPlantillaImportacion() {
         {
             'Nombre_Razon_Social': 'Carlos Eduardo Gómez',
             'Documento': '1088776655',
+            'Vinculacion': 'Padrino, Beneficiario',
             'Tipo_Persona': 'Natural',
             'Fecha_Nacimiento_YYYY_MM_DD': '----01-18',
             'Telefono': '+57 3119876543',
             'Correo': 'carlos.gomez@ejemplo.com',
             'Periodicidad': 'Ocasional',
             'Estado': 'Activo',
-            'Notas': 'Ejemplo con cumpleaños sin año (18 de Enero)'
+            'Notas': 'Ejemplo con doble vinculación y cumpleaños sin año (18 de Enero)'
         }
     ];
 
     try {
         const x = await cargarXLSX();
-        const anchos = [28, 18, 16, 26, 18, 28, 16, 14, 36];
+        const anchos = [28, 18, 22, 16, 26, 18, 28, 16, 14, 36];
         const libro = construirLibroExcel('Plantilla Donantes', filasEjemplo, anchos, x);
         if (libro) {
             const ok = descargarExcel('Plantilla_Importacion_Donantes.xlsx', libro, x);
@@ -438,6 +443,10 @@ export function validarYPrepararImportacionDonantes(filas, documentosExistentes 
             obtenerValor(fila, ['Estado', 'Estado_Donante', 'Estado_Activo_Inactivo_Retirado', 'estado']),
             { neutralizarFormula: true }
         );
+        const rawVinculacion = sanitizarTextoImportado(
+            obtenerValor(fila, ['Vinculacion', 'Vinculación', 'vinculacion', 'vinculaciones', 'Vinculaciones', 'Clasificacion', 'Clasificación', 'Rol_Vinculacion']),
+            { neutralizarFormula: true }
+        );
         const fechaNacRaw = sanitizarTextoImportado(
             obtenerValor(fila, ['Fecha_Nacimiento_YYYY_MM_DD', 'Fecha de Nacimiento', 'fecha_nac', 'Fecha_Nacimiento']),
             { neutralizarFormula: false }
@@ -546,6 +555,7 @@ export function validarYPrepararImportacionDonantes(filas, documentosExistentes 
             tipo: rawTipo ? normalizarTipoPersona(rawTipo) : '',
             periodicidad: rawPeriodicidad ? normalizarPeriodicidad(rawPeriodicidad) : '',
             estado: rawEstado ? normalizarEstado(rawEstado) : 'Activo',
+            vinculaciones: rawVinculacion ? normalizarVinculaciones(rawVinculacion) : [],
             nota: notas || '',
             fecha_registro: obtenerFechaActualLocal()
         };

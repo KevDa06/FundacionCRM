@@ -15,6 +15,16 @@ import { mostrarNotificacion } from '../../components/toast.js';
 import { cerrarModal, capturarEstadoInicialFormulario } from '../../components/modal.js';
 import { crearBotonNombreDonanteHTML } from '../../utils/ui.js';
 import {
+    obtenerVinculacionesPersona,
+    renderizarBadgesVinculacionHTML
+} from '../../utils/vinculaciones.js';
+import {
+    filtrarDonantes,
+    ordenarDonantes,
+    construirChipsDonantes,
+    renderizarChipsFiltros
+} from '../../utils/filtros.js';
+import {
     verDetalleDonante,
     actualizarMetricasDetalle,
     editarDonanteDesdeDetalle,
@@ -40,6 +50,9 @@ export function abrirModalDonante(id = null) {
     const tituloModal = document.getElementById('titulo-modal-donante');
     const btnGuardar = document.getElementById('btn-guardar-donante');
 
+    const chkPadrino = document.getElementById('donante-vinculacion-padrino');
+    const chkBeneficiario = document.getElementById('donante-vinculacion-beneficiario');
+
     if (id) {
         if (tituloModal) tituloModal.innerText = 'Editar Donante';
         if (btnGuardar) btnGuardar.innerText = 'Guardar Cambios';
@@ -55,6 +68,10 @@ export function abrirModalDonante(id = null) {
             document.getElementById('donante-estado').value = d.estado || 'Activo';
             document.getElementById('donante-nota').value = d.nota || '';
 
+            const roles = obtenerVinculacionesPersona(d);
+            if (chkPadrino) chkPadrino.checked = roles.includes('Padrino');
+            if (chkBeneficiario) chkBeneficiario.checked = roles.includes('Beneficiario');
+
             const recExistente = store.globalRecordatorios.find(r => r.donante_id === id && r.estado_recordatorio !== 'Gestionado') ||
                 store.globalRecordatorios.find(r => r.donante_id === id);
             const recFechaInput = document.getElementById('donante-fecha-recordatorio');
@@ -67,6 +84,8 @@ export function abrirModalDonante(id = null) {
     } else {
         if (tituloModal) tituloModal.innerText = 'Nuevo Donante';
         if (btnGuardar) btnGuardar.innerText = 'Guardar Datos';
+        if (chkPadrino) chkPadrino.checked = false;
+        if (chkBeneficiario) chkBeneficiario.checked = false;
         const recFechaInput = document.getElementById('donante-fecha-recordatorio');
         if (recFechaInput) recFechaInput.value = '';
         const recEstadoSelect = document.getElementById('donante-estado-recordatorio');
@@ -194,6 +213,14 @@ export async function guardarDonante() {
         btnGuardar.innerText = 'Guardando...';
     }
 
+    const vinculaciones = [];
+    if (document.getElementById('donante-vinculacion-padrino')?.checked) {
+        vinculaciones.push('Padrino');
+    }
+    if (document.getElementById('donante-vinculacion-beneficiario')?.checked) {
+        vinculaciones.push('Beneficiario');
+    }
+
     const payload = {
         nombre: nombreTrimmed || 'Sin nombre registrado',
         documento: docNorm !== '' ? documentoTrimmed : null,
@@ -203,6 +230,7 @@ export async function guardarDonante() {
         tipo: document.getElementById('donante-tipo').value,
         periodicidad: document.getElementById('donante-periodicidad').value,
         estado: document.getElementById('donante-estado').value,
+        vinculaciones,
         nota: (document.getElementById('donante-nota').value || '').trim()
     };
 
@@ -303,20 +331,46 @@ export function confirmarEliminarDonante(id) {
     });
 }
 
+export function restablecerFiltrosDonantes() {
+    if (typeof document === 'undefined') return;
+    const inputBuscar = document.getElementById('buscar-donante');
+    const selectVinc = document.getElementById('filtro-vinculacion-donante');
+    const selectTipo = document.getElementById('filtro-tipo-donante');
+    const selectPeri = document.getElementById('filtro-periodicidad-donante');
+    const selectEstado = document.getElementById('filtro-estado-donante');
+    const selectOrden = document.getElementById('orden-donantes');
+
+    if (inputBuscar) inputBuscar.value = '';
+    if (selectVinc) selectVinc.value = '';
+    if (selectTipo) selectTipo.value = '';
+    if (selectPeri) selectPeri.value = '';
+    if (selectEstado) selectEstado.value = '';
+    if (selectOrden) selectOrden.value = 'nombre_asc';
+
+    renderizarTablaDonantes();
+}
+
 export function filtrarTablaDonantes() {
     renderizarTablaDonantes();
 }
 
 export function renderizarTablaDonantes() {
     const inputBuscar = document.getElementById('buscar-donante');
+    const selectVinc = document.getElementById('filtro-vinculacion-donante');
     const selectEstado = document.getElementById('filtro-estado-donante');
     const selectTipo = document.getElementById('filtro-tipo-donante');
     const selectPeri = document.getElementById('filtro-periodicidad-donante');
+    const selectOrden = document.getElementById('orden-donantes');
 
-    const termino = inputBuscar ? inputBuscar.value.toLowerCase().trim() : '';
-    const estado = selectEstado ? selectEstado.value : '';
-    const tipoP = selectTipo ? selectTipo.value : '';
-    const peri = selectPeri ? selectPeri.value : '';
+    const criterios = {
+        termino: inputBuscar ? inputBuscar.value : '',
+        vinculacion: selectVinc ? selectVinc.value : '',
+        estado: selectEstado ? selectEstado.value : '',
+        tipo: selectTipo ? selectTipo.value : '',
+        periodicidad: selectPeri ? selectPeri.value : ''
+    };
+    const orden = selectOrden ? selectOrden.value : 'nombre_asc';
+
     const tbody = document.getElementById('tbody-donantes');
     if (!tbody) return;
     if (tbody.dataset.delegado !== '1') {
@@ -334,35 +388,37 @@ export function renderizarTablaDonantes() {
     }
     tbody.innerHTML = '';
 
-    const filtrados = store.globalDonantes.filter(d => {
-        if (!d) return false;
-        const coincideNombreODoc = (d.nombre && d.nombre.toLowerCase().includes(termino)) ||
-            (d.documento && String(d.documento).includes(termino)) ||
-            ((!d.nombre || !d.documento) && (termino.includes('incomplet') || termino.includes('sin') || termino.includes('falt')));
-        
-        let coincidePeri;
-        if (peri === '') {
-            coincidePeri = true;
-        } else if (peri === 'proximas3dias') {
-            coincidePeri = !!(d._flagProximaDonacion && d._flagProximaDonacion.activa);
-        } else {
-            coincidePeri = d.periodicidad === peri;
-        }
+    const totalBase = Array.isArray(store.globalDonantes) ? store.globalDonantes.length : 0;
+    const filtrados = ordenarDonantes(filtrarDonantes(store.globalDonantes, criterios), orden);
 
-        const tieneCamposFaltantes = !d.nombre || d.nombre === 'Sin nombre registrado' || !d.documento || !d.telefono || !d.correo;
-        let coincideEstado;
-        if (estado === '') coincideEstado = true;
-        else if (estado === 'incompletos') coincideEstado = tieneCamposFaltantes;
-        else coincideEstado = d.estado === estado;
+    const chips = construirChipsDonantes(criterios, orden);
+    const btnLimpiar = document.getElementById('btn-limpiar-filtros-donantes');
+    if (btnLimpiar) btnLimpiar.classList.toggle('hidden', chips.length === 0);
 
-        return coincideNombreODoc &&
-            coincideEstado &&
-            (tipoP === '' || d.tipo === tipoP) &&
-            coincidePeri;
-    });
+    const chipsEl = document.getElementById('donantes-filtros-activos');
+    renderizarChipsFiltros(
+        chipsEl,
+        chips,
+        (key) => {
+            if (key === 'termino' && inputBuscar) inputBuscar.value = '';
+            else if (key === 'vinculacion' && selectVinc) selectVinc.value = '';
+            else if (key === 'tipo' && selectTipo) selectTipo.value = '';
+            else if (key === 'periodicidad' && selectPeri) selectPeri.value = '';
+            else if (key === 'estado' && selectEstado) selectEstado.value = '';
+            else if (key === 'orden' && selectOrden) selectOrden.value = 'nombre_asc';
+            renderizarTablaDonantes();
+        },
+        restablecerFiltrosDonantes
+    );
+
+    const resumenEl = document.getElementById('donantes-resumen-resultados');
+    if (resumenEl) {
+        const sufijo = filtrados.length === 1 ? 'registro' : 'registros';
+        resumenEl.textContent = `Mostrando ${filtrados.length} de ${totalBase} ${sufijo}`;
+    }
 
     if (filtrados.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-12 text-center"><div class="flex flex-col items-center justify-center max-w-sm mx-auto"><div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-3"><i class="fa-solid fa-users-slash text-xl"></i></div><p class="font-bold text-slate-700 text-sm mb-1">No se encontraron donantes</p><p class="text-xs text-slate-400">Verifica los filtros o el término de búsqueda ingresado.</p></div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-12 text-center"><div class="flex flex-col items-center justify-center max-w-sm mx-auto"><div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-3"><i class="fa-solid fa-users-slash text-xl"></i></div><p class="font-bold text-slate-700 text-sm mb-1">No se encontraron personas</p><p class="text-xs text-slate-400">Verifica los filtros o el término de búsqueda ingresado.</p></div></td></tr>`;
         return;
     }
 
@@ -465,6 +521,8 @@ export function renderizarTablaDonantes() {
             ? `<div class="text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded text-xs font-semibold inline-block mt-0.5">Sin periodicidad</div>`
             : `<div class="text-xs font-bold text-blue-600">${escaparHTML(d.periodicidad)}</div>`;
 
+        const vinculacionHtml = renderizarBadgesVinculacionHTML(d);
+
         tr.innerHTML = `
             <td class="px-6 py-4">
                 ${nombreHtml}
@@ -473,6 +531,7 @@ export function renderizarTablaDonantes() {
                 ${flagHtml}
             </td>
             <td class="px-6 py-4">${docHtml}</td>
+            <td class="px-6 py-4">${vinculacionHtml}</td>
             <td class="px-6 py-4">
                 ${telHtml}
                 ${correoHtml}

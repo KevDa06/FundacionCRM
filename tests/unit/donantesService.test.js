@@ -54,4 +54,30 @@ describe('Sanitización de Datos de Donantes (src/services/donantesService.js)',
         assert.equal(saneado.monto_habitual, undefined);
         assert.equal(saneado.nombre, 'Carlos');
     });
+
+    it('debe normalizar vinculaciones multi-rol (Padrino, Beneficiario, Ambos, vacío) y omitirlas cuando no se envían', () => {
+        const sinVinc = sanearDatosDonante({ nombre: 'Legado', documento: '111' });
+        assert.equal(sinVinc.vinculaciones, undefined);
+
+        const ambos = sanearDatosDonante({
+            nombre: 'Dual',
+            documento: '222',
+            vinculaciones: ['Beneficiario', 'padrino', 'Padrino']
+        });
+        assert.deepEqual(ambos.vinculaciones, ['Padrino', 'Beneficiario']);
+
+        const textoAmbos = sanearDatosDonante({
+            nombre: 'Dual Texto',
+            documento: '333',
+            vinculaciones: 'Ambos'
+        });
+        assert.deepEqual(textoAmbos.vinculaciones, ['Padrino', 'Beneficiario']);
+
+        const vacio = sanearDatosDonante({
+            nombre: 'Sin Clasificación',
+            documento: '444',
+            vinculaciones: null
+        });
+        assert.deepEqual(vacio.vinculaciones, []);
+    });
 });

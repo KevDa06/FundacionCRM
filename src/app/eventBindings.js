@@ -60,6 +60,7 @@ import {
     guardarDonante,
     confirmarEliminarDonante,
     filtrarTablaDonantes,
+    restablecerFiltrosDonantes,
     verDetalleDonante,
     actualizarMetricasDetalle,
     editarDonanteDesdeDetalle,
@@ -71,6 +72,7 @@ import {
     guardarDonacion,
     confirmarEliminarDonacion,
     filtrarTablaDonaciones,
+    restablecerFiltrosDonaciones,
     imprimirRecibo
 } from '../modules/donaciones/index.js';
 
@@ -318,7 +320,9 @@ export function registrarPuenteWindow() {
 
         // Filtros y Renderizado de Tablas
         filtrarTablaDonantes,
+        restablecerFiltrosDonantes,
         filtrarTablaDonaciones,
+        restablecerFiltrosDonaciones,
         filtrarTablaDonantesDebounced,
         filtrarTablaDonacionesDebounced,
         renderizarTablaSeguimientoDonaronDebounced,

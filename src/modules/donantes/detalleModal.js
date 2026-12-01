@@ -8,6 +8,7 @@ import { esCumpleSinAnio, formatearFechaCumple } from '../../utils/dates.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { cerrarModal } from '../../components/modal.js';
+import { renderizarBadgesVinculacionHTML } from '../../utils/vinculaciones.js';
 
 export function verDetalleDonante(id) {
     const d = store.globalDonantes.find(x => x && (x.id === id || String(x.id) === String(id)));
@@ -63,6 +64,11 @@ export function verDetalleDonante(id) {
         } else {
             badgeEstado.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-rose-500/20 text-rose-300 border border-rose-400/30';
         }
+    }
+
+    const vincBadgesHeader = document.getElementById('detalle-vinculaciones-badges');
+    if (vincBadgesHeader) {
+        vincBadgesHeader.innerHTML = renderizarBadgesVinculacionHTML(d, { varianteOscura: true });
     }
 
     const fechaRegEl = document.getElementById('detalle-fecha-registro');
@@ -162,10 +168,15 @@ export function verDetalleDonante(id) {
         }
     }
 
-    // 4. Tarjeta 2: Perfil (Tipo persona y Fecha de nacimiento con cálculo de edad)
+    // 4. Tarjeta 2: Perfil (Tipo persona, Vinculación y Fecha de nacimiento con cálculo de edad)
     const tipoPersonaEl = document.getElementById('detalle-tipo-persona');
     if (tipoPersonaEl) {
         tipoPersonaEl.innerText = d.tipo === 'Juridica' ? 'Persona Jurídica (Empresa/Entidad)' : (d.tipo === 'Natural' ? 'Persona Natural' : 'Sin especificar');
+    }
+
+    const vincCont = document.getElementById('detalle-vinculaciones-contenedor');
+    if (vincCont) {
+        vincCont.innerHTML = renderizarBadgesVinculacionHTML(d);
     }
 
     const fechaNacCont = document.getElementById('detalle-fecha-nac-contenedor');
@@ -339,17 +350,25 @@ export function actualizarMetricasDetalle() {
     }
 
     // Contador historial
-    const conteoHistorialEl = document.getElementById('detalle-conteo-historial');
+    const conteoHistorialEl = document.getElementById('detalle-contador-historial') || document.getElementById('detalle-conteo-historial');
     if (conteoHistorialEl) {
-        conteoHistorialEl.innerText = `${donacionesDonante.length} registro(s)`;
+        const sufijo = donacionesDonante.length === 1 ? 'aporte' : 'aportes';
+        conteoHistorialEl.innerText = `${donacionesDonante.length} ${sufijo}`;
+    }
+
+    const sinDonacionesEl = document.getElementById('detalle-sin-donaciones');
+    if (sinDonacionesEl) {
+        sinDonacionesEl.classList.toggle('hidden', donacionesDonante.length > 0);
     }
 
     // Renderizar tabla
-    const tbody = document.getElementById('tbody-detalle-donaciones');
+    const tbody = document.getElementById('detalle-tabla-donaciones-body') || document.getElementById('tbody-detalle-donaciones');
     if (tbody) {
         tbody.innerHTML = '';
         if (donacionesDonante.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 italic">No hay donaciones registradas para este donante.</td></tr>';
+            if (!sinDonacionesEl) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 italic">No hay donaciones registradas para este donante.</td></tr>';
+            }
         } else {
             const ordenadas = [...donacionesDonante].sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
             ordenadas.forEach(d => {

@@ -61,6 +61,7 @@ export function renderizarDestinaciones() {
         });
     }
     if (selT) {
+        const valorPrevio = selT.value || '';
         selT.innerHTML = '<option value="">Cualquier Destinación</option><option value="incompletas">⚠️ Con campos faltantes</option>';
         store.globalDestinaciones.forEach(d => {
             const opt = document.createElement('option');
@@ -68,6 +69,9 @@ export function renderizarDestinaciones() {
             opt.textContent = d;
             selT.appendChild(opt);
         });
+        if (valorPrevio && Array.from(selT.options).some(opt => opt.value === valorPrevio)) {
+            selT.value = valorPrevio;
+        }
     }
 }
 

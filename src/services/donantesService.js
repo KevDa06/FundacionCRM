@@ -1,4 +1,5 @@
 import { supabaseClient } from './supabase.js';
+import { normalizarVinculaciones } from '../utils/vinculaciones.js';
 
 const COLUMNAS_PERMITIDAS_DONANTES = [
     'id',
@@ -10,6 +11,7 @@ const COLUMNAS_PERMITIDAS_DONANTES = [
     'correo',
     'periodicidad',
     'estado',
+    'vinculaciones',
     'nota',
     'fecha_registro',
     'created_at'
@@ -42,10 +44,14 @@ export function sanearDatosDonante(item) {
         saneado.correo = String(saneado.correo).trim();
     }
 
+    if (saneado.vinculaciones !== undefined) {
+        saneado.vinculaciones = normalizarVinculaciones(saneado.vinculaciones);
+    }
+
     return saneado;
 }
 
-const COLUMNAS_SELECT_DONANTES = 'id, nombre, documento, tipo, fecha_nac, telefono, correo, periodicidad, estado, nota, fecha_registro, created_at, updated_at';
+const COLUMNAS_SELECT_DONANTES = 'id, nombre, documento, tipo, fecha_nac, telefono, correo, periodicidad, estado, vinculaciones, nota, fecha_registro, created_at, updated_at';
 
 export const listar = ({ desde, hasta, orden = 'nombre', ascendente = true } = {}) => {
     let query = supabaseClient

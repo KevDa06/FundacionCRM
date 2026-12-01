@@ -8,6 +8,11 @@ import { generarEnlaceWhatsApp } from '../retencion/index.js';
 import { generarInformeSeguimientoExcel } from './exportacion.js';
 import { crearBotonNombreDonanteHTML } from '../../utils/ui.js';
 import { verDetalleDonante } from '../donantes/detalleModal.js';
+import {
+    obtenerVinculacionesPersona,
+    formatearVinculacionesTexto,
+    renderizarBadgesVinculacionHTML
+} from '../../utils/vinculaciones.js';
 
 let estadoVistaSeguimiento = 'donaron';
 let subTabSeguimientoActiva = 'periodicos';
@@ -46,6 +51,66 @@ export function normalizarTextoBusqueda(texto) {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .trim();
+}
+
+/**
+ * Agrupa las destinaciones de las donaciones recibidas por una persona dentro de un período
+ * sin duplicar filas ni perder destinaciones cuando hay múltiples aportes.
+ */
+export function agruparDestinacionesPeriodo(donacionesEnPeriodo = [], tasasCambio = store.tasasCambio) {
+    const lista = Array.isArray(donacionesEnPeriodo) ? donacionesEnPeriodo : [];
+    const mapa = new Map();
+
+    for (const don of lista) {
+        if (!don) continue;
+        const rawDest = String(don.destinacion || '').trim();
+        const nombre = (!rawDest || rawDest.toLowerCase() === 'no especificada')
+            ? 'Sin destinación'
+            : rawDest;
+        const clave = normalizarTextoBusqueda(nombre) || 'sin destinacion';
+        const montoCOP = normalizarACOP(don.monto, don.moneda_aporte, tasasCambio);
+
+        const actual = mapa.get(clave);
+        if (actual) {
+            actual.cantidad += 1;
+            actual.montoCOP += montoCOP;
+        } else {
+            mapa.set(clave, { nombre, cantidad: 1, montoCOP });
+        }
+    }
+
+    return Array.from(mapa.values()).sort((a, b) => {
+        if (b.montoCOP !== a.montoCOP) return b.montoCOP - a.montoCOP;
+        return a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' });
+    });
+}
+
+export function formatearDestinacionesPeriodoTexto(destinacionesPeriodo = []) {
+    if (!Array.isArray(destinacionesPeriodo) || destinacionesPeriodo.length === 0) return '-';
+    return destinacionesPeriodo
+        .map(d => (d.cantidad > 1 ? `${d.nombre} (×${d.cantidad})` : d.nombre))
+        .join(', ');
+}
+
+function renderizarDestinacionesBadgesHTML(destinacionesPeriodo = [], tuvoAporte = false) {
+    if (!Array.isArray(destinacionesPeriodo) || destinacionesPeriodo.length === 0) {
+        return tuvoAporte
+            ? '<span class="ui-badge ui-badge-neutral">Sin destinación</span>'
+            : '<span class="text-xs text-slate-400 italic">-</span>';
+    }
+
+    const badges = destinacionesPeriodo.map(dest => {
+        const nombreSeguro = escaparHTML(dest.nombre);
+        const sufijo = dest.cantidad > 1 ? ` <span class="opacity-75 font-mono text-[10px]">×${escaparHTML(dest.cantidad)}</span>` : '';
+        const montoTooltip = formatearMoneda(dest.montoCOP, store.monedaActual, store.tasasCambio, store.locMoneda);
+        const esSinDest = dest.nombre === 'Sin destinación';
+        const clase = esSinDest
+            ? 'ui-badge ui-badge-warn'
+            : 'ui-badge bg-blue-50 text-[#003B73] border border-blue-200';
+        return `<span class="${clase}" title="${nombreSeguro}: ${escaparHTML(montoTooltip)} (${escaparHTML(dest.cantidad)} aporte${dest.cantidad > 1 ? 's' : ''})">${nombreSeguro}${sufijo}</span>`;
+    });
+
+    return `<div class="inline-flex flex-wrap items-center gap-1 max-w-[260px]">${badges.join('')}</div>`;
 }
 
 function construirInfoPeriodoDesdeParametros(tipoRaw, anioParam, valorParam, mesParam) {
@@ -455,11 +520,20 @@ export function calcularMetricasSeguimiento(tipoPeriodo, anio, valorPeriodo, mes
         );
         totalMontoRecaudadoCOP += montoPeriodoCOP;
 
+        const vinculaciones = obtenerVinculacionesPersona(donante);
+        const vinculacionTexto = formatearVinculacionesTexto(vinculaciones);
+        const destinacionesPeriodo = agruparDestinacionesPeriodo(donacionesEnPeriodo, store.tasasCambio);
+        const destinacionesPeriodoTexto = formatearDestinacionesPeriodoTexto(destinacionesPeriodo);
+
         listaDonadores.push({
             ...donante,
+            vinculaciones,
+            vinculacionTexto,
             dono,
             donacionesPeriodo: donacionesEnPeriodo,
             donacionesTrimestre: donacionesEnPeriodo,
+            destinacionesPeriodo,
+            destinacionesPeriodoTexto,
             totalMontoPeriodoCOP: montoPeriodoCOP,
             totalMontoTrimestreCOP: montoPeriodoCOP,
             cantidadDonaciones: donacionesEnPeriodo.length
@@ -655,13 +729,15 @@ export function renderizarTablaSeguimientoDonaron(metricasPrecalculadas = null, 
             normalizarTextoBusqueda(d.nombre).includes(termino) ||
             normalizarTextoBusqueda(d.documento).includes(termino) ||
             normalizarTextoBusqueda(d.periodicidad).includes(termino) ||
-            normalizarTextoBusqueda(d.correo).includes(termino)
+            normalizarTextoBusqueda(d.correo).includes(termino) ||
+            normalizarTextoBusqueda(d.vinculacionTexto || formatearVinculacionesTexto(d)).includes(termino) ||
+            normalizarTextoBusqueda(d.destinacionesPeriodoTexto || '').includes(termino)
         );
     }
 
     tbody.innerHTML = '';
     if (filtrados.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium">No se encontraron donantes en esta categoría para ${escaparHTML(infoPeriodo.enPeriodoTexto)}.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="px-6 py-10 text-center text-slate-400 font-medium">No se encontraron donantes en esta categoría para ${escaparHTML(infoPeriodo.enPeriodoTexto)}.</td></tr>`;
         return;
     }
 
@@ -670,6 +746,8 @@ export function renderizarTablaSeguimientoDonaron(metricasPrecalculadas = null, 
         tr.className = 'border-b border-slate-100 hover:bg-slate-50 transition-colors';
 
         const badgePer = `<span class="bg-blue-50 text-blue-700 border border-blue-100 px-2.5 py-1 rounded-md text-xs font-semibold">${escaparHTML(d.periodicidad)}</span>`;
+        const badgesVinculacion = renderizarBadgesVinculacionHTML(d.vinculaciones ?? d);
+        const badgesDestinaciones = renderizarDestinacionesBadgesHTML(d.destinacionesPeriodo, d.dono);
 
         let aporteInfo;
         let fechasInfo;
@@ -705,8 +783,10 @@ export function renderizarTablaSeguimientoDonaron(metricasPrecalculadas = null, 
                 <div class="text-xs text-slate-400 font-medium">${d.tipo === 'Juridica' ? 'Persona Jurídica' : 'Persona Natural'}</div>
             </td>
             <td class="px-6 py-4 font-mono text-xs text-slate-600 font-medium">${escaparHTML(d.documento || '-')}</td>
+            <td class="px-6 py-4">${badgesVinculacion}</td>
             <td class="px-6 py-4">${badgePer}</td>
             <td class="px-6 py-4">${aporteInfo}</td>
+            <td class="px-6 py-4">${badgesDestinaciones}</td>
             <td class="px-6 py-4">${fechasInfo}</td>
             <td class="px-6 py-4 text-right space-x-2">
                 ${linkWhatsApp !== '#' ? `
@@ -826,9 +906,18 @@ export function renderizarTablaOcasionales(infoPeriodoPrecalculada = null) {
             ? (extraerFechaISO(todasDonaciones[0].fecha) || todasDonaciones[0].fecha || 'Ninguna')
             : 'Ninguna';
 
+        const vinculaciones = obtenerVinculacionesPersona(donante);
+        const vinculacionTexto = formatearVinculacionesTexto(vinculaciones);
+        const destinacionesPeriodo = agruparDestinacionesPeriodo(donacionesPeriodo, store.tasasCambio);
+        const destinacionesPeriodoTexto = formatearDestinacionesPeriodoTexto(destinacionesPeriodo);
+
         listaOcasionales.push({
             ...donante,
+            vinculaciones,
+            vinculacionTexto,
             donacionesPeriodo,
+            destinacionesPeriodo,
+            destinacionesPeriodoTexto,
             montoPeriodoCOP,
             totalAportesPeriodo: donacionesPeriodo.length,
             ultimaDonacion: fechaUltima
@@ -857,7 +946,9 @@ export function renderizarTablaOcasionales(infoPeriodoPrecalculada = null) {
             normalizarTextoBusqueda(d.nombre).includes(buscarTermino) ||
             normalizarTextoBusqueda(d.documento).includes(buscarTermino) ||
             normalizarTextoBusqueda(d.correo).includes(buscarTermino) ||
-            normalizarTextoBusqueda(d.telefono).includes(buscarTermino)
+            normalizarTextoBusqueda(d.telefono).includes(buscarTermino) ||
+            normalizarTextoBusqueda(d.vinculacionTexto).includes(buscarTermino) ||
+            normalizarTextoBusqueda(d.destinacionesPeriodoTexto).includes(buscarTermino)
         );
     }
 
@@ -865,7 +956,7 @@ export function renderizarTablaOcasionales(infoPeriodoPrecalculada = null) {
 
     tbody.innerHTML = '';
     if (filtrados.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-10 text-center text-slate-400 font-medium">No hay donantes ocasionales registrados o coincidentes con la búsqueda.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="px-6 py-10 text-center text-slate-400 font-medium">No hay donantes ocasionales registrados o coincidentes con la búsqueda.</td></tr>';
         return;
     }
 
@@ -880,6 +971,8 @@ export function renderizarTablaOcasionales(infoPeriodoPrecalculada = null) {
         const estadoBadge = d.estado && d.estado !== 'Activo'
             ? ` <span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">${escaparHTML(d.estado)}</span>`
             : '';
+        const badgesVinculacion = renderizarBadgesVinculacionHTML(d.vinculaciones ?? d);
+        const badgesDestinaciones = renderizarDestinacionesBadgesHTML(d.destinacionesPeriodo, d.totalAportesPeriodo > 0);
 
         tr.innerHTML = `
             <td class="px-6 py-4">
@@ -890,6 +983,7 @@ export function renderizarTablaOcasionales(infoPeriodoPrecalculada = null) {
                 <div class="text-xs text-slate-400 font-medium">${d.tipo === 'Juridica' ? 'Empresa' : 'Persona Natural'}</div>
             </td>
             <td class="px-6 py-4 font-mono text-xs text-slate-600 font-medium">${escaparHTML(d.documento || '-')}</td>
+            <td class="px-6 py-4">${badgesVinculacion}</td>
             <td class="px-6 py-4 text-xs text-slate-600">
                 <div>${d.telefono ? escaparHTML(d.telefono) : '<span class="text-slate-400 italic">Sin tel</span>'}</div>
                 <div class="text-slate-400 truncate max-w-[150px] font-medium">${escaparHTML(d.correo || '')}</div>
@@ -898,6 +992,7 @@ export function renderizarTablaOcasionales(infoPeriodoPrecalculada = null) {
                 <span class="font-bold ${d.totalAportesPeriodo > 0 ? 'text-blue-600' : 'text-slate-400'}">${escaparHTML(d.totalAportesPeriodo)} aporte${d.totalAportesPeriodo !== 1 ? 's' : ''}</span>
             </td>
             <td class="px-6 py-4 font-bold text-slate-700">${escapeHTML(formatearMoneda(d.montoPeriodoCOP, store.monedaActual, store.tasasCambio, store.locMoneda))}</td>
+            <td class="px-6 py-4">${badgesDestinaciones}</td>
             <td class="px-6 py-4 text-xs font-medium text-slate-600">${escaparHTML(d.ultimaDonacion)}</td>
             <td class="px-6 py-4 text-right space-x-2">
                 ${linkWhatsApp !== '#' ? `

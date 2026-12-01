@@ -186,26 +186,26 @@ export const TUTORIAL_SECCIONES = [
                 permiso: 'crear_donantes',
                 target: '#btn-nuevo-donante',
                 placement: 'bottom',
-                titulo: 'Crear un nuevo donante',
-                queEs: 'Abre el formulario para inscribir una persona natural o jurídica con sus datos de contacto, cumpleaños y periodicidad de aporte.',
+                titulo: 'Crear una persona o donante',
+                queEs: 'Abre el formulario para inscribir una persona natural o jurídica con sus datos de contacto, cumpleaños, periodicidad y su vinculación (Padrino, Beneficiario, ambos o sin clasificación).',
                 comoUsar: [
                     'Haz clic en "Nuevo donante" y selecciona si es Persona natural o Persona jurídica.',
-                    'Completa el nombre o razón social, documento o NIT, teléfono, periodicidad y estado.'
+                    'Marca si la persona es Padrino, Beneficiario o ambos a la vez (sin duplicar el registro) y completa su documento, contacto y estado.'
                 ],
-                ejemplo: 'Si María Fernanda aporta $80.000 cada mes, guárdala como Persona natural con periodicidad "Mensual" y estado "Activo".'
+                ejemplo: 'Si Andrés aporta a la fundación y también participa en un programa de apoyo, márcalo con ambas casillas en un único registro.'
             },
             {
                 id: 'donantes-filtros',
                 vista: VISTAS.DONANTES,
                 target: '#donantes-filtros-barra',
                 placement: 'bottom',
-                titulo: 'Buscar y segmentar el directorio',
-                queEs: 'Combina búsqueda por texto con filtros de tipo, periodicidad y estado para encontrar donantes en segundos.',
+                titulo: 'Buscar, filtrar y ordenar el directorio',
+                queEs: 'Combina búsqueda general (nombre, documento, teléfono, correo o notas) con filtros de vinculación, tipo, periodicidad y estado, además de ordenamiento independiente y chips removibles.',
                 comoUsar: [
-                    'Escribe un nombre, documento o NIT en el buscador.',
-                    'Usa "Toda periodicidad" -> "Próximas (≤ 3 días)" para ver aportes esperados muy pronto, o filtra "Con campos faltantes" para completar fichas incompletas.'
+                    'Escribe cualquier dato en el buscador y combínalo con los filtros de Vinculación (Padrino, Beneficiario, Ambos o Sin clasificación), Tipo, Periodicidad o Estado.',
+                    'Cambia el selector "Ordenar" (A → Z, Z → A, más recientes, más antiguos o última actualización) y usa "Restablecer" o la × de cada chip activo para limpiar filtros.'
                 ],
-                ejemplo: 'Elige "Con campos faltantes" en el filtro de estado si quieres revisar a qué donantes les falta correo, teléfono o fecha de nacimiento.'
+                ejemplo: 'Filtra por Vinculación "Padrino y Beneficiario" y ordena por "Creación: más recientes" para auditar rápidamente los registros multi-rol ingresados.'
             },
             {
                 id: 'donantes-tabla-crud',
@@ -213,13 +213,13 @@ export const TUTORIAL_SECCIONES = [
                 permisosAny: ['editar_donantes', 'eliminar_donantes'],
                 target: '#tabla-donantes-wrap',
                 placement: 'top',
-                titulo: 'Ficha 360° y acciones por fila',
-                queEs: 'Muestra cada donante con su documento, contacto, periodicidad, estado y botones para consultar, editar o eliminar.',
+                titulo: 'Vinculación, ficha 360° y acciones por fila',
+                queEs: 'Muestra cada persona con su documento, badges de vinculación, contacto, periodicidad, estado y botones para consultar, editar o eliminar.',
                 comoUsar: [
-                    'Haz clic en el nombre o en el ícono de detalle (ojo) para abrir la ficha 360° con su historial y total aportado.',
-                    'Usa el ícono de editar para actualizar teléfono o periodicidad, o el de eliminar si necesitas retirar un registro erróneo.'
+                    'Identifica de un vistazo en la columna Vinculación si la persona es Padrino, Beneficiario, ambos o figura Sin clasificación.',
+                    'Haz clic en el nombre o en el ícono de detalle (ojo) para abrir la ficha 360° con su historial y total aportado, o usa el lápiz para actualizar sus datos.'
                 ],
-                ejemplo: 'Antes de llamar a un benefactor, abre su ficha 360° para ver cuándo fue su última donación y si tiene notas guardadas.'
+                ejemplo: 'Antes de llamar a un benefactor, abre su ficha 360° para revisar su vinculación, cuándo fue su última donación y sus notas guardadas.'
             },
             {
                 id: 'donantes-tabla-lector',
@@ -227,20 +227,20 @@ export const TUTORIAL_SECCIONES = [
                 roles: ['lector'],
                 target: '#tabla-donantes-wrap',
                 placement: 'top',
-                titulo: 'Consulta de donantes y ficha 360°',
-                queEs: 'Presenta el directorio en modo solo lectura para verificar datos de contacto, periodicidad y trayectoria de cada benefactor.',
+                titulo: 'Consulta de directorio, vinculación y ficha 360°',
+                queEs: 'Presenta el directorio en modo solo lectura para verificar vinculación, datos de contacto, periodicidad y trayectoria de cada persona.',
                 comoUsar: [
-                    'Revisa la columna de contacto, periodicidad y estado directamente en la tabla.',
-                    'Pulsa el ícono de detalle (ojo) en la columna Acciones para abrir la ficha completa del donante y consultar su historial.'
+                    'Revisa la columna de Vinculación, contacto, periodicidad y estado directamente en la tabla.',
+                    'Pulsa el ícono de detalle (ojo) en la columna Acciones para abrir la ficha completa y consultar su historial.'
                 ],
-                ejemplo: 'Si necesitas confirmar el historial anual de un donante para un informe, abre su ficha 360° y filtra sus aportes por año.'
+                ejemplo: 'Si necesitas confirmar el historial anual de un padrino para un informe, abre su ficha 360° y filtra sus aportes por año.'
             }
         ]
     },
     {
         id: 'donaciones',
         titulo: 'Registro de donaciones',
-        subtitulo: 'Historial de aportes, filtros por destinación o mes y emisión de recibos.',
+        subtitulo: 'Historial de aportes, filtros combinados por vinculación/medio/moneda/fechas y emisión de recibos.',
         icono: 'fa-receipt',
         categoria: 'operacion',
         vista: VISTAS.DONACIONES,
@@ -265,13 +265,13 @@ export const TUTORIAL_SECCIONES = [
                 vista: VISTAS.DONACIONES,
                 target: '#donaciones-filtros-barra',
                 placement: 'bottom',
-                titulo: 'Filtrar aportes por comprobante, causa o mes',
-                queEs: 'Facilita ubicar donaciones específicas sin recorrer todo el historial.',
+                titulo: 'Filtrar y ordenar donaciones de forma combinada',
+                queEs: 'Permite buscar por donante, documento, comprobante, monto, destinación o notas, y combinar filtros por destinación, vinculación, medio, moneda, mes o rango de fechas.',
                 comoUsar: [
-                    'Escribe un número de comprobante o palabra clave de notas en el buscador.',
-                    'Filtra por una destinación específica o selecciona un mes en el selector de fecha (usa la X para limpiar el mes).'
+                    'Usa los selectores combinables (Destinación, Vinculación, Medio, Moneda, Mes o Desde/Hasta) y el selector "Ordenar" (por fecha, mayor/menor monto o nombre).',
+                    'Revisa los chips de filtros activos debajo de la barra para quitar criterios individuales con × o restablecer todo en un clic.'
                 ],
-                ejemplo: 'Para cuadrar caja de octubre, selecciona octubre en el filtro "Mes" y revisa solo los aportes de ese período.'
+                ejemplo: 'Filtra por Moneda "USD" + Vinculación "Padrino" y ordena por "Monto: mayor a menor" para revisar aportes internacionales.'
             },
             {
                 id: 'donaciones-tabla-crud',
@@ -347,12 +347,12 @@ export const TUTORIAL_SECCIONES = [
                 target: '#seguimiento-filtro-vista-donaron',
                 placement: 'bottom',
                 titulo: 'Alternar entre Donaron y No donaron',
-                queEs: 'Te permite cambiar la tabla entre los donantes que ya aportaron en el período y los que faltan por aportar.',
+                queEs: 'Cambia la tabla entre quienes aportaron en el período y quienes están pendientes, mostrando ahora su Vinculación y las Destinación(es) agrupadas del período consultado.',
                 comoUsar: [
-                    'Haz clic en "No donaron" para ver la lista exacta de donantes pendientes en ese corte.',
-                    'Usa el buscador de la derecha para localizar rápidamente a un donante específico.'
+                    'Haz clic en "Donaron" o "No donaron" para alternar la lista y revisar en las columnas la Vinculación y las Destinación(es) de ese corte.',
+                    'Usa el buscador de la derecha para localizar personas por nombre, documento, vinculación o destinación.'
                 ],
-                ejemplo: 'Al cierre de mes, pulsa "No donaron" para enviar un recordatorio cordial por WhatsApp desde la columna Acción.'
+                ejemplo: 'Si un padrino realizó dos aportes en el mes para distintas causas, verás todas sus destinaciones agrupadas en una sola fila sin duplicar la persona.'
             },
             {
                 id: 'seg-ocasionales',
@@ -361,12 +361,12 @@ export const TUTORIAL_SECCIONES = [
                 target: '#btn-subtab-ocasionales',
                 placement: 'bottom',
                 titulo: 'Informe de donantes ocasionales',
-                queEs: 'Separa a los benefactores sin compromiso fijo para consultar sus aportes eventuales sin afectar las métricas de cumplimiento periódico.',
+                queEs: 'Separa a los benefactores sin compromiso fijo para consultar su vinculación, sus aportes eventuales y las destinaciones de sus donaciones en el rango seleccionado.',
                 comoUsar: [
                     'Haz clic en la pestaña "Donantes Ocasionales".',
-                    'Filtra por período activo, trimestre, año o histórico completo para ver cuántas donaciones ha hecho cada uno.'
+                    'Filtra por período activo, trimestre, año o histórico completo, o busca por nombre, documento, vinculación o destinación.'
                 ],
-                ejemplo: 'Úsalo para identificar donantes ocasionales frecuentes a quienes podrías invitar a un plan mensual.'
+                ejemplo: 'Úsalo para identificar donantes ocasionales que apoyaron una campaña específica y evaluar invitarlos a un plan mensual.'
             },
             {
                 id: 'seg-exportar',
@@ -376,7 +376,7 @@ export const TUTORIAL_SECCIONES = [
                 target: '#btn-exportar-seguimiento',
                 placement: 'bottom',
                 titulo: 'Descargar informe en Excel',
-                queEs: 'Genera un archivo .xlsx con el resumen de cumplimiento, la lista de quienes donaron y no donaron, y los ocasionales.',
+                queEs: 'Genera un archivo .xlsx con el resumen de cumplimiento, la lista de quienes donaron y no donaron, y los ocasionales, incluyendo Vinculación y Destinaciones del período.',
                 comoUsar: [
                     'Configura primero el año y período que deseas reportar.',
                     'Haz clic en "Descargar Informe" para guardar el archivo listo para compartir en reuniones.'

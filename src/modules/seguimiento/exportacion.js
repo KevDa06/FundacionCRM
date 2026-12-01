@@ -15,6 +15,7 @@ import {
 } from '../../utils/formatters.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
+import { formatearVinculacionesTexto } from '../../utils/vinculaciones.js';
 
 function obtenerLibreriaXLSX(xlsxLib = null) {
     if (xlsxLib && xlsxLib.utils) return xlsxLib;
@@ -28,6 +29,21 @@ function extraerFechaISOSegura(fecha) {
     const match = limpia.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
     if (!match) return '';
     return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+}
+
+function resumirDestinacionesPeriodoTexto(donacionesPeriodo = []) {
+    const lista = Array.isArray(donacionesPeriodo) ? donacionesPeriodo : [];
+    if (lista.length === 0) return '';
+    const conteo = new Map();
+    for (const don of lista) {
+        if (!don) continue;
+        const raw = String(don.destinacion || '').trim();
+        const nombre = (!raw || raw.toLowerCase() === 'no especificada') ? 'Sin destinación' : raw;
+        conteo.set(nombre, (conteo.get(nombre) || 0) + 1);
+    }
+    return Array.from(conteo.entries())
+        .map(([nombre, qty]) => (qty > 1 ? `${nombre} (×${qty})` : nombre))
+        .join('; ');
 }
 
 export function generarNombreArchivoSeguimiento(infoPeriodo) {
@@ -84,10 +100,14 @@ export function construirLibroInformeSeguimiento({
         Nombre: d.nombre || '',
         Documento: d.documento || '',
         Tipo: d.tipo || '',
+        Vinculacion: d.vinculacionTexto || formatearVinculacionesTexto(d),
         Periodicidad: d.periodicidad || '',
         Telefono: d.telefono || '',
         Correo: d.correo || '',
         Cantidad_Aportes: d.cantidadDonaciones || 0,
+        Destinaciones_Periodo: d.destinacionesPeriodoTexto && d.destinacionesPeriodoTexto !== '-'
+            ? d.destinacionesPeriodoTexto
+            : resumirDestinacionesPeriodoTexto(d.donacionesPeriodo),
         Fechas_Donacion: (Array.isArray(d.donacionesPeriodo) ? d.donacionesPeriodo : [])
             .map(don => extraerFechaISOSegura(don?.fecha) || don?.fecha || '')
             .filter(Boolean)
@@ -99,6 +119,7 @@ export function construirLibroInformeSeguimiento({
         Nombre: d.nombre || '',
         Documento: d.documento || '',
         Tipo: d.tipo || '',
+        Vinculacion: d.vinculacionTexto || formatearVinculacionesTexto(d),
         Periodicidad: d.periodicidad || '',
         Telefono: d.telefono || '',
         Correo: d.correo || '',
@@ -121,10 +142,12 @@ export function construirLibroInformeSeguimiento({
             return {
                 Nombre: d.nombre || '',
                 Documento: d.documento || '',
+                Vinculacion: formatearVinculacionesTexto(d),
                 Estado: d.estado || 'Activo',
                 Telefono: d.telefono || '',
                 Correo: d.correo || '',
                 Aportes_En_Periodo: donacionesEnRango.length,
+                Destinaciones_Periodo: resumirDestinacionesPeriodoTexto(donacionesEnRango) || '-',
                 Monto_Periodo_COP: montoCOP
             };
         });
@@ -138,19 +161,19 @@ export function construirLibroInformeSeguimiento({
     const hoja2 = x.utils.json_to_sheet(
         (hojaDonaronData.length > 0 ? hojaDonaronData : [{ Mensaje: 'Sin donantes que donaron' }]).map(sanitizarFilaExcel)
     );
-    hoja2['!cols'] = [{ wch: 30 }, { wch: 15 }, { wch: 12 }, { wch: 15 }, { wch: 15 }, { wch: 25 }, { wch: 18 }, { wch: 25 }, { wch: 20 }];
+    hoja2['!cols'] = [{ wch: 30 }, { wch: 15 }, { wch: 12 }, { wch: 22 }, { wch: 15 }, { wch: 15 }, { wch: 25 }, { wch: 18 }, { wch: 30 }, { wch: 25 }, { wch: 20 }];
     x.utils.book_append_sheet(libro, hoja2, 'Donaron');
 
     const hoja3 = x.utils.json_to_sheet(
         (hojaNoDonaronData.length > 0 ? hojaNoDonaronData : [{ Mensaje: 'Sin donantes pendientes' }]).map(sanitizarFilaExcel)
     );
-    hoja3['!cols'] = [{ wch: 30 }, { wch: 15 }, { wch: 12 }, { wch: 15 }, { wch: 15 }, { wch: 25 }, { wch: 15 }];
+    hoja3['!cols'] = [{ wch: 30 }, { wch: 15 }, { wch: 12 }, { wch: 22 }, { wch: 15 }, { wch: 15 }, { wch: 25 }, { wch: 15 }];
     x.utils.book_append_sheet(libro, hoja3, 'Pendientes');
 
     const hoja4 = x.utils.json_to_sheet(
         (ocasionales.length > 0 ? ocasionales : [{ Mensaje: 'Sin ocasionales' }]).map(sanitizarFilaExcel)
     );
-    hoja4['!cols'] = [{ wch: 30 }, { wch: 15 }, { wch: 12 }, { wch: 15 }, { wch: 25 }, { wch: 20 }, { wch: 20 }];
+    hoja4['!cols'] = [{ wch: 30 }, { wch: 15 }, { wch: 22 }, { wch: 12 }, { wch: 15 }, { wch: 25 }, { wch: 20 }, { wch: 30 }, { wch: 20 }];
     x.utils.book_append_sheet(libro, hoja4, 'Ocasionales');
 
     return libro;

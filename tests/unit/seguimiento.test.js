@@ -8,6 +8,7 @@ import {
     normalizarTextoBusqueda,
     obtenerSemanasDelMes,
     esDonacionEnTrimestre,
+    agruparDestinacionesPeriodo,
     calcularMetricasSeguimiento
 } from '../../src/modules/seguimiento/index.js';
 import {
@@ -188,6 +189,84 @@ describe('Módulo Seguimiento y Exportación de Informes', () => {
 
             const buffer = XLSX.write(libro, { bookType: 'xlsx', type: 'array', compression: true });
             assert.ok(buffer.byteLength > 1000);
+        });
+
+        it('debe agrupar múltiples destinaciones del período sin duplicar personas, excluir otros períodos y exportar Vinculacion y Destinaciones_Periodo', () => {
+            store.globalDonantes = [
+                {
+                    id: 10,
+                    nombre: 'Laura Dual',
+                    documento: '555',
+                    tipo: 'Natural',
+                    periodicidad: 'Mensual',
+                    estado: 'Activo',
+                    vinculaciones: ['Padrino', 'Beneficiario']
+                },
+                {
+                    id: 11,
+                    nombre: 'Pedro Pendiente',
+                    documento: '666',
+                    tipo: 'Natural',
+                    periodicidad: 'Mensual',
+                    estado: 'Activo',
+                    vinculaciones: []
+                },
+                {
+                    id: 12,
+                    nombre: 'Sofía Ocasional',
+                    documento: '777',
+                    tipo: 'Natural',
+                    periodicidad: 'Ocasional',
+                    estado: 'Activo',
+                    vinculaciones: ['Beneficiario']
+                }
+            ];
+            store.globalDonaciones = [
+                { id: 101, donante_id: 10, fecha: '2026-11-05', monto: 100000, moneda_aporte: 'COP', destinacion: 'Educación' },
+                { id: 102, donante_id: 10, fecha: '2026-11-18', monto: 200000, moneda_aporte: 'COP', destinacion: 'Educación' },
+                { id: 103, donante_id: 10, fecha: '2026-11-22', monto: 50000, moneda_aporte: 'COP', destinacion: 'Alimentación' },
+                // Donación de otro mes que NO debe mezclarse en noviembre 2026
+                { id: 104, donante_id: 10, fecha: '2026-10-15', monto: 999999, moneda_aporte: 'COP', destinacion: 'Salud Octubre' },
+                // Ocasional dentro del período
+                { id: 105, donante_id: 12, fecha: '2026-11-12', monto: 80000, moneda_aporte: 'COP', destinacion: 'Becas' }
+            ];
+
+            const agrupadas = agruparDestinacionesPeriodo(store.globalDonaciones.slice(0, 3));
+            assert.equal(agrupadas.length, 2);
+            assert.equal(agrupadas[0].nombre, 'Educación');
+            assert.equal(agrupadas[0].cantidad, 2);
+            assert.equal(agrupadas[1].nombre, 'Alimentación');
+
+            const metricas = calcularMetricasSeguimiento('mensual', 2026, 11);
+            assert.equal(metricas.totalDonaron, 1);
+            assert.equal(metricas.donantesQueDonaron[0].vinculacionTexto, 'Padrino y Beneficiario');
+            assert.equal(metricas.donantesQueDonaron[0].destinacionesPeriodoTexto, 'Educación (×2), Alimentación');
+            assert.equal(metricas.donantesQueDonaron[0].destinacionesPeriodoTexto.includes('Salud Octubre'), false);
+            assert.equal(metricas.donantesNoDonaron[0].vinculacionTexto, 'Sin clasificación');
+
+            const libro = construirLibroInformeSeguimiento({
+                infoPeriodo: metricas.infoPeriodo,
+                metricas,
+                donantes: store.globalDonantes,
+                donaciones: store.globalDonaciones,
+                monedaActual: 'COP',
+                tasasCambio: store.tasasCambio,
+                xlsxLib: XLSX
+            });
+
+            const donaronRows = XLSX.utils.sheet_to_json(libro.Sheets.Donaron);
+            assert.equal(donaronRows.length, 1);
+            assert.equal(donaronRows[0].Vinculacion, 'Padrino y Beneficiario');
+            assert.equal(donaronRows[0].Destinaciones_Periodo, 'Educación (×2), Alimentación');
+
+            const pendientesRows = XLSX.utils.sheet_to_json(libro.Sheets.Pendientes);
+            assert.equal(pendientesRows.length, 1);
+            assert.equal(pendientesRows[0].Vinculacion, 'Sin clasificación');
+
+            const ocasionalesRows = XLSX.utils.sheet_to_json(libro.Sheets.Ocasionales);
+            assert.equal(ocasionalesRows.length, 1);
+            assert.equal(ocasionalesRows[0].Vinculacion, 'Beneficiario');
+            assert.equal(ocasionalesRows[0].Destinaciones_Periodo, 'Becas');
         });
 
         it('debe descargar correctamente en entorno con DOM y respetar permisos RBAC', async () => {

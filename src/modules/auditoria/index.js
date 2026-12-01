@@ -38,7 +38,9 @@ export const DICCIONARIO_CAMPOS_AUDITORIA = {
     direccion: 'Dirección',
     ciudad: 'Ciudad',
     periodicidad: 'Periodicidad de Donación',
+    vinculaciones: 'Vinculación / Clasificación',
     notas: 'Notas / Observaciones',
+    nota: 'Notas / Observaciones',
     rol: 'Rol de Acceso',
     activo: 'Estado Activo',
     fecha: 'Fecha Registrada',
@@ -110,6 +112,13 @@ export function formatearValorAuditoria(campo, valor) {
 
     if (typeof valor === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(valor)) {
         return `<span class="font-mono text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200" title="${escaparHTML(valor)}">${escapeHTML(valor.substring(0, 8))}...</span>`;
+    }
+
+    if (cMinus === 'vinculaciones' && Array.isArray(valor)) {
+        if (valor.length === 0) {
+            return '<span class="text-slate-500 italic text-xs">Sin clasificación</span>';
+        }
+        return `<span class="text-indigo-800 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded text-xs font-semibold">${escaparHTML(valor.join(' y '))}</span>`;
     }
 
     if (typeof valor === 'object') {

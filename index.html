@@ -392,37 +392,71 @@
                 </div>
 
                 <div class="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden flex flex-col min-w-0">
-                    <div id="donantes-filtros-barra" class="p-4 border-b border-slate-200 flex flex-wrap gap-3 bg-slate-50">
-                        <div class="relative flex-1 min-w-[260px] flex items-center">
-                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none z-10 flex items-center justify-center w-4 h-4" aria-hidden="true">
-                                <i class="fa-solid fa-magnifying-glass"></i>
-                            </span>
-                            <input type="text" id="buscar-donante" placeholder="Buscar por nombre, documento o NIT..." oninput="filtrarTablaDonantesDebounced()" class="ui-input has-icon-left w-full pl-11 pr-3 text-xs">
+                    <div id="donantes-filtros-barra" class="p-4 border-b border-slate-200 flex flex-col gap-3 bg-slate-50">
+                        <div class="flex flex-wrap gap-3 items-center">
+                            <div class="relative flex-1 min-w-[240px] flex items-center">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none z-10 flex items-center justify-center w-4 h-4" aria-hidden="true">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                </span>
+                                <input type="text" id="buscar-donante" placeholder="Buscar por nombre, documento, teléfono, correo o notas..." oninput="filtrarTablaDonantesDebounced()" class="ui-input has-icon-left w-full pl-11 pr-3 text-xs">
+                            </div>
+
+                            <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-md px-2.5 py-1 shadow-2xs">
+                                <label for="orden-donantes" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1 whitespace-nowrap">
+                                    <i class="fa-solid fa-arrow-down-a-z text-blue-700"></i> Ordenar:
+                                </label>
+                                <select id="orden-donantes" onchange="filtrarTablaDonantes()" class="text-xs font-semibold text-slate-800 bg-transparent border-none outline-none cursor-pointer pr-1">
+                                    <option value="nombre_asc" selected>Nombre A → Z</option>
+                                    <option value="nombre_desc">Nombre Z → A</option>
+                                    <option value="creacion_desc">Creación: más recientes</option>
+                                    <option value="creacion_asc">Creación: más antiguos</option>
+                                    <option value="actualizacion_desc">Actualización reciente</option>
+                                </select>
+                            </div>
+
+                            <button type="button" id="btn-limpiar-filtros-donantes" onclick="restablecerFiltrosDonantes()" class="hidden px-3 py-2 text-xs font-semibold text-slate-600 hover:text-rose-700 bg-white hover:bg-rose-50 border border-slate-200 rounded-md transition-colors inline-flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-rotate-left text-[11px]"></i>
+                                <span>Restablecer</span>
+                            </button>
                         </div>
 
-                        <select id="filtro-tipo-donante" onchange="filtrarTablaDonantes()" class="ui-select text-xs font-medium">
-                            <option value="">Todos los tipos</option>
-                            <option value="Natural">Persona natural</option>
-                            <option value="Juridica">Persona jurídica</option>
-                        </select>
+                        <div class="flex flex-wrap gap-2.5 items-center">
+                            <select id="filtro-vinculacion-donante" onchange="filtrarTablaDonantes()" aria-label="Filtrar por vinculación" class="ui-select text-xs font-medium">
+                                <option value="">Todas las vinculaciones</option>
+                                <option value="padrino">Padrino</option>
+                                <option value="beneficiario">Beneficiario</option>
+                                <option value="ambos">Padrino y Beneficiario</option>
+                                <option value="sin_clasificacion">Sin clasificación</option>
+                            </select>
 
-                        <select id="filtro-periodicidad-donante" onchange="filtrarTablaDonantes()" class="ui-select text-xs font-medium">
-                            <option value="">Toda periodicidad</option>
-                            <option value="proximas3dias" class="font-bold text-amber-800 bg-amber-50">Próximas (≤ 3 días)</option>
-                            <option value="Mensual">Mensual</option>
-                            <option value="Trimestral">Trimestral</option>
-                            <option value="Semestral">Semestral</option>
-                            <option value="Anual">Anual</option>
-                            <option value="Ocasional">Ocasional</option>
-                        </select>
+                            <select id="filtro-tipo-donante" onchange="filtrarTablaDonantes()" aria-label="Filtrar por tipo de persona" class="ui-select text-xs font-medium">
+                                <option value="">Todos los tipos</option>
+                                <option value="Natural">Persona natural</option>
+                                <option value="Juridica">Persona jurídica</option>
+                            </select>
 
-                        <select id="filtro-estado-donante" onchange="filtrarTablaDonantes()" class="ui-select text-xs font-medium">
-                            <option value="">Todos los estados</option>
-                            <option value="incompletos">Con campos faltantes</option>
-                            <option value="Activo">Activos</option>
-                            <option value="Inactivo">Inactivos</option>
-                            <option value="Retirado">Retirados</option>
-                        </select>
+                            <select id="filtro-periodicidad-donante" onchange="filtrarTablaDonantes()" aria-label="Filtrar por periodicidad" class="ui-select text-xs font-medium">
+                                <option value="">Toda periodicidad</option>
+                                <option value="proximas3dias" class="font-bold text-amber-800 bg-amber-50">Próximas (≤ 3 días)</option>
+                                <option value="Mensual">Mensual</option>
+                                <option value="Trimestral">Trimestral</option>
+                                <option value="Semestral">Semestral</option>
+                                <option value="Anual">Anual</option>
+                                <option value="Ocasional">Ocasional</option>
+                            </select>
+
+                            <select id="filtro-estado-donante" onchange="filtrarTablaDonantes()" aria-label="Filtrar por estado" class="ui-select text-xs font-medium">
+                                <option value="">Todos los estados</option>
+                                <option value="incompletos">Con campos faltantes</option>
+                                <option value="Activo">Activos</option>
+                                <option value="Inactivo">Inactivos</option>
+                                <option value="Retirado">Retirados</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="donantes-filtros-activos" class="hidden px-4 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center gap-2"></div>
+                    <div id="donantes-resumen-resultados" class="px-4 py-2 bg-white border-b border-slate-100 text-[11px] font-semibold text-slate-500 flex items-center justify-between">
+                        <span>Mostrando 0 registros</span>
                     </div>
                     <div id="tabla-donantes-wrap" class="overflow-x-auto ui-table-wrap">
                         <table class="w-full text-left text-xs text-slate-800 whitespace-nowrap">
@@ -430,6 +464,7 @@
                                 <tr>
                                     <th>Nombre o razón social</th>
                                     <th>Documento</th>
+                                    <th>Vinculación</th>
                                     <th>Contacto</th>
                                     <th>Tipo y periodicidad</th>
                                     <th>Estado</th>
@@ -458,26 +493,80 @@
                 </div>
 
                 <div class="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden flex flex-col min-w-0">
-                    <div id="donaciones-filtros-barra" class="p-4 border-b border-slate-200 flex flex-wrap gap-3 bg-slate-50 items-center">
-                        <div class="relative flex-1 min-w-[260px] flex items-center">
-                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none z-10 flex items-center justify-center w-4 h-4" aria-hidden="true">
-                                <i class="fa-solid fa-magnifying-glass"></i>
-                            </span>
-                            <input type="text" id="buscar-donacion" placeholder="Buscar por comprobante o notas..." oninput="filtrarTablaDonacionesDebounced()" class="ui-input has-icon-left w-full pl-11 pr-3 text-xs">
-                        </div>
+                    <div id="donaciones-filtros-barra" class="p-4 border-b border-slate-200 flex flex-col gap-3 bg-slate-50">
+                        <div class="flex flex-wrap gap-3 items-center">
+                            <div class="relative flex-1 min-w-[240px] flex items-center">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none z-10 flex items-center justify-center w-4 h-4" aria-hidden="true">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                </span>
+                                <input type="text" id="buscar-donacion" placeholder="Buscar por donante, documento, comprobante, monto, destinación o notas..." oninput="filtrarTablaDonacionesDebounced()" class="ui-input has-icon-left w-full pl-11 pr-3 text-xs">
+                            </div>
 
-                        <select id="filtro-destinacion-donacion" onchange="filtrarTablaDonaciones()" class="ui-select text-xs font-medium min-w-[180px]">
-                        </select>
+                            <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-md px-2.5 py-1 shadow-2xs">
+                                <label for="orden-donaciones" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1 whitespace-nowrap">
+                                    <i class="fa-solid fa-arrow-down-wide-short text-blue-700"></i> Ordenar:
+                                </label>
+                                <select id="orden-donaciones" onchange="filtrarTablaDonaciones()" class="text-xs font-semibold text-slate-800 bg-transparent border-none outline-none cursor-pointer pr-1">
+                                    <option value="fecha_desc" selected>Fecha: más recientes</option>
+                                    <option value="fecha_asc">Fecha: más antiguas</option>
+                                    <option value="monto_desc">Monto: mayor a menor</option>
+                                    <option value="monto_asc">Monto: menor a mayor</option>
+                                    <option value="donante_asc">Donante A → Z</option>
+                                    <option value="donante_desc">Donante Z → A</option>
+                                </select>
+                            </div>
 
-                        <div class="flex items-center bg-white border border-slate-200 rounded-md px-3 py-1.5 shadow-2xs">
-                            <label class="text-slate-500 font-medium mr-2 text-xs flex items-center">
-                                <i class="fa-solid fa-filter text-emerald-700 mr-1.5 text-xs"></i> Mes:
-                            </label>
-                            <input type="month" id="filtro-mes-tabla-donaciones" onchange="filtrarTablaDonaciones()" class="text-slate-900 font-medium bg-transparent border-none p-0 outline-none cursor-pointer text-xs">
-                            <button type="button" onclick="document.getElementById('filtro-mes-tabla-donaciones').value=''; filtrarTablaDonaciones()" class="ml-2.5 text-slate-400 hover:text-rose-600 transition-colors p-0.5" title="Limpiar filtro">
-                                <i class="fa-solid fa-times-circle text-xs"></i>
+                            <button type="button" id="btn-limpiar-filtros-donaciones" onclick="restablecerFiltrosDonaciones()" class="hidden px-3 py-2 text-xs font-semibold text-slate-600 hover:text-rose-700 bg-white hover:bg-rose-50 border border-slate-200 rounded-md transition-colors inline-flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-rotate-left text-[11px]"></i>
+                                <span>Restablecer</span>
                             </button>
                         </div>
+
+                        <div class="flex flex-wrap gap-2.5 items-center">
+                            <select id="filtro-destinacion-donacion" onchange="filtrarTablaDonaciones()" aria-label="Filtrar por destinación" class="ui-select text-xs font-medium min-w-[170px]">
+                            </select>
+
+                            <select id="filtro-vinculacion-donacion" onchange="filtrarTablaDonaciones()" aria-label="Filtrar por vinculación de la persona" class="ui-select text-xs font-medium">
+                                <option value="">Todas las vinculaciones</option>
+                                <option value="padrino">Padrino</option>
+                                <option value="beneficiario">Beneficiario</option>
+                                <option value="ambos">Padrino y Beneficiario</option>
+                                <option value="sin_clasificacion">Sin clasificación</option>
+                            </select>
+
+                            <select id="filtro-medio-donacion" onchange="filtrarTablaDonaciones()" aria-label="Filtrar por medio de pago" class="ui-select text-xs font-medium">
+                                <option value="">Todos los medios</option>
+                            </select>
+
+                            <select id="filtro-moneda-donacion" onchange="filtrarTablaDonaciones()" aria-label="Filtrar por moneda de aporte" class="ui-select text-xs font-medium">
+                                <option value="">Todas las monedas</option>
+                                <option value="COP">COP</option>
+                                <option value="USD">USD</option>
+                                <option value="EUR">EUR</option>
+                            </select>
+
+                            <div class="flex items-center bg-white border border-slate-200 rounded-md px-3 py-1.5 shadow-2xs">
+                                <label for="filtro-mes-tabla-donaciones" class="text-slate-500 font-medium mr-2 text-xs flex items-center">
+                                    <i class="fa-solid fa-calendar text-emerald-700 mr-1.5 text-xs"></i> Mes:
+                                </label>
+                                <input type="month" id="filtro-mes-tabla-donaciones" onchange="filtrarTablaDonaciones()" class="text-slate-900 font-medium bg-transparent border-none p-0 outline-none cursor-pointer text-xs">
+                                <button type="button" onclick="document.getElementById('filtro-mes-tabla-donaciones').value=''; filtrarTablaDonaciones()" class="ml-2 text-slate-400 hover:text-rose-600 transition-colors p-0.5 cursor-pointer" title="Limpiar filtro de mes" aria-label="Limpiar filtro de mes">
+                                    <i class="fa-solid fa-times-circle text-xs"></i>
+                                </button>
+                            </div>
+
+                            <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-md px-2.5 py-1.5 shadow-2xs text-xs">
+                                <label for="filtro-fecha-desde-donaciones" class="text-slate-500 font-medium">Desde:</label>
+                                <input type="date" id="filtro-fecha-desde-donaciones" onchange="filtrarTablaDonaciones()" class="text-slate-900 font-medium bg-transparent border-none p-0 outline-none cursor-pointer text-xs">
+                                <span class="text-slate-300">|</span>
+                                <label for="filtro-fecha-hasta-donaciones" class="text-slate-500 font-medium">Hasta:</label>
+                                <input type="date" id="filtro-fecha-hasta-donaciones" onchange="filtrarTablaDonaciones()" class="text-slate-900 font-medium bg-transparent border-none p-0 outline-none cursor-pointer text-xs">
+                            </div>
+                        </div>
+                    </div>
+                    <div id="donaciones-filtros-activos" class="hidden px-4 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center gap-2"></div>
+                    <div id="donaciones-resumen-resultados" class="px-4 py-2 bg-white border-b border-slate-100 text-[11px] font-semibold text-slate-500 flex items-center justify-between">
+                        <span>Mostrando 0 registros</span>
                     </div>
                     <div id="tabla-donaciones-wrap" class="overflow-x-auto ui-table-wrap">
                         <table class="w-full text-left text-xs text-slate-800 whitespace-nowrap">
@@ -764,7 +853,7 @@
                             </div>
                             <div class="relative min-w-[260px]">
                                 <i class="fa-solid fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-400"></i>
-                                <input type="text" id="buscar-donante-seguimiento" placeholder="Buscar por nombre o documento..." oninput="renderizarTablaSeguimientoDonaronDebounced()" class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all shadow-sm">
+                                <input type="text" id="buscar-donante-seguimiento" placeholder="Buscar por nombre, documento, vinculación o destinación..." oninput="renderizarTablaSeguimientoDonaronDebounced()" class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all shadow-sm">
                             </div>
                         </div>
                         <div class="overflow-x-auto ui-table-wrap">
@@ -773,8 +862,10 @@
                                     <tr>
                                         <th class="px-6 py-4">Donante / Razón Social</th>
                                         <th class="px-6 py-4">Documento</th>
+                                        <th class="px-6 py-4">Vinculación</th>
                                         <th class="px-6 py-4">Periodicidad</th>
                                         <th class="px-6 py-4" id="th-aporte-periodo">Aporte Período</th>
+                                        <th class="px-6 py-4">Destinación(es)</th>
                                         <th class="px-6 py-4">Fecha(s) Donación</th>
                                         <th class="px-6 py-4 text-right">Acción</th>
                                     </tr>
@@ -822,7 +913,7 @@
                                 </select>
                                 <div class="relative min-w-[220px]">
                                     <i class="fa-solid fa-search absolute left-3.5 top-1/2 transform -translate-y-1/2 text-slate-400 text-xs"></i>
-                                    <input type="text" id="buscar-donante-ocasional" placeholder="Buscar por nombre..." oninput="renderizarTablaOcasionalesDebounced()" class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm">
+                                    <input type="text" id="buscar-donante-ocasional" placeholder="Buscar por nombre, documento o destinación..." oninput="renderizarTablaOcasionalesDebounced()" class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm">
                                 </div>
                             </div>
                         </div>
@@ -832,9 +923,11 @@
                                     <tr>
                                         <th class="px-6 py-4">Donante</th>
                                         <th class="px-6 py-4">Documento</th>
+                                        <th class="px-6 py-4">Vinculación</th>
                                         <th class="px-6 py-4">Contacto</th>
                                         <th class="px-6 py-4">Donaciones Realizadas</th>
                                         <th class="px-6 py-4">Total Aportado</th>
+                                        <th class="px-6 py-4">Destinación(es)</th>
                                         <th class="px-6 py-4">Última Donación</th>
                                         <th class="px-6 py-4 text-right">Contacto</th>
                                     </tr>
@@ -1433,6 +1526,28 @@
                                 </select>
                             </div>
                         </div>
+                        <div id="donante-vinculaciones-grupo" class="p-4 bg-slate-50 rounded-xl border border-slate-100 md:col-span-2 space-y-2.5">
+                            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wide">Vinculación en la Fundación (Opcional)</label>
+                                <span class="text-[11px] text-slate-500">Puedes marcar uno, ambos o dejar sin clasificación</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <label for="donante-vinculacion-padrino" class="flex items-start gap-3 p-3 bg-white rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer transition-colors">
+                                    <input type="checkbox" id="donante-vinculacion-padrino" value="Padrino" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                                    <div class="min-w-0">
+                                        <span class="block text-xs font-bold text-slate-800">Padrino</span>
+                                        <span class="block text-[11px] text-slate-500">Persona o entidad que apadrina o realiza aportes.</span>
+                                    </div>
+                                </label>
+                                <label for="donante-vinculacion-beneficiario" class="flex items-start gap-3 p-3 bg-white rounded-xl border border-slate-200 hover:border-teal-300 cursor-pointer transition-colors">
+                                    <input type="checkbox" id="donante-vinculacion-beneficiario" value="Beneficiario" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer">
+                                    <div class="min-w-0">
+                                        <span class="block text-xs font-bold text-slate-800">Beneficiario</span>
+                                        <span class="block text-[11px] text-slate-500">Persona que recibe programas o apoyo de la fundación.</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
                         <div class="md:col-span-2">
                             <label class="block text-xs font-bold text-slate-600 mb-2 uppercase tracking-wide">Notas Adicionales</label>
                             <textarea id="donante-nota" rows="2" placeholder="Observaciones de contacto..." class="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none shadow-sm"></textarea>
@@ -1592,6 +1707,7 @@
                             <h3 id="detalle-nombre" class="font-bold text-lg sm:text-xl leading-tight truncate text-white">Nombre</h3>
                             <span id="detalle-badge-tipo" class="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-white/15 text-blue-100 border border-white/20">Natural</span>
                             <span id="detalle-badge-estado" class="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Activo</span>
+                            <span id="detalle-vinculaciones-badges" class="inline-flex flex-wrap items-center gap-1"></span>
                         </div>
                         <div class="flex items-center flex-wrap gap-2 text-xs text-slate-300 font-medium mt-1">
                             <span id="detalle-doc" class="inline-flex items-center gap-1 font-mono">ID: -</span>
@@ -1669,6 +1785,12 @@
                             <div>
                                 <span class="text-[10px] uppercase font-bold text-slate-400 block">Tipo de Persona</span>
                                 <span id="detalle-tipo-persona" class="text-sm font-semibold text-slate-700 block mt-1">-</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] uppercase font-bold text-slate-400 block">Vinculación en la Fundación</span>
+                                <div id="detalle-vinculaciones-contenedor" class="mt-1">
+                                    <span class="ui-badge ui-badge-neutral">Sin clasificación</span>
+                                </div>
                             </div>
                             <div>
                                 <span class="text-[10px] uppercase font-bold text-slate-400 block">Fecha de Nacimiento / Edad</span>

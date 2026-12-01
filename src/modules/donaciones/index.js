@@ -11,6 +11,12 @@ import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { cerrarModal, capturarEstadoInicialFormulario } from '../../components/modal.js';
 import { crearBotonNombreDonanteHTML } from '../../utils/ui.js';
+import {
+    filtrarDonaciones,
+    ordenarDonaciones,
+    construirChipsDonaciones,
+    renderizarChipsFiltros
+} from '../../utils/filtros.js';
 import { actualizarKPIs, renderizarGraficos } from '../dashboard/index.js';
 
 let comboboxOpcionesActuales = [];
@@ -624,18 +630,87 @@ export function confirmarEliminarDonacion(id) {
     });
 }
 
+function sincronizarOpcionesFiltroMedioDonaciones(listaDonaciones = []) {
+    if (typeof document === 'undefined') return;
+    const selectMedio = document.getElementById('filtro-medio-donacion');
+    if (!selectMedio) return;
+
+    const valorActual = selectMedio.value || '';
+    const mediosSet = new Set(['Transferencia', 'PSE', 'Tarjeta', 'Efectivo', 'Cheque']);
+    listaDonaciones.forEach(d => {
+        const m = String(d?.medio || '').trim();
+        if (m && m !== 'No especificado') mediosSet.add(m);
+    });
+
+    const mediosOrdenados = Array.from(mediosSet).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+    selectMedio.innerHTML = '<option value="">Todos los medios</option>';
+    mediosOrdenados.forEach(medio => {
+        const opt = document.createElement('option');
+        opt.value = medio;
+        opt.textContent = medio;
+        selectMedio.appendChild(opt);
+    });
+
+    if (valorActual && mediosSet.has(valorActual)) {
+        selectMedio.value = valorActual;
+    }
+}
+
+export function restablecerFiltrosDonaciones() {
+    if (typeof document === 'undefined') return;
+    const buscarInput = document.getElementById('buscar-donacion');
+    const filtroDestInput = document.getElementById('filtro-destinacion-donacion');
+    const filtroVincInput = document.getElementById('filtro-vinculacion-donacion');
+    const filtroMedioInput = document.getElementById('filtro-medio-donacion');
+    const filtroMonedaInput = document.getElementById('filtro-moneda-donacion');
+    const filtroMesInput = document.getElementById('filtro-mes-tabla-donaciones');
+    const filtroDesdeInput = document.getElementById('filtro-fecha-desde-donaciones');
+    const filtroHastaInput = document.getElementById('filtro-fecha-hasta-donaciones');
+    const ordenInput = document.getElementById('orden-donaciones');
+
+    if (buscarInput) buscarInput.value = '';
+    if (filtroDestInput) filtroDestInput.value = '';
+    if (filtroVincInput) filtroVincInput.value = '';
+    if (filtroMedioInput) filtroMedioInput.value = '';
+    if (filtroMonedaInput) filtroMonedaInput.value = '';
+    if (filtroMesInput) filtroMesInput.value = '';
+    if (filtroDesdeInput) filtroDesdeInput.value = '';
+    if (filtroHastaInput) filtroHastaInput.value = '';
+    if (ordenInput) ordenInput.value = 'fecha_desc';
+
+    renderizarTablaDonaciones();
+}
+
 export function filtrarTablaDonaciones() {
     renderizarTablaDonaciones();
 }
 
 export function renderizarTablaDonaciones() {
+    const listaDonaciones = Array.isArray(store.globalDonaciones) ? store.globalDonaciones : [];
+    sincronizarOpcionesFiltroMedioDonaciones(listaDonaciones);
+
     const buscarInput = document.getElementById('buscar-donacion');
     const filtroMesInput = document.getElementById('filtro-mes-tabla-donaciones');
     const filtroDestInput = document.getElementById('filtro-destinacion-donacion');
+    const filtroVincInput = document.getElementById('filtro-vinculacion-donacion');
+    const filtroMedioInput = document.getElementById('filtro-medio-donacion');
+    const filtroMonedaInput = document.getElementById('filtro-moneda-donacion');
+    const filtroDesdeInput = document.getElementById('filtro-fecha-desde-donaciones');
+    const filtroHastaInput = document.getElementById('filtro-fecha-hasta-donaciones');
+    const ordenInput = document.getElementById('orden-donaciones');
 
-    const termino = (buscarInput?.value || '').trim().toLowerCase();
-    const filtroMes = (filtroMesInput?.value || '').trim();
-    const filtroDest = (filtroDestInput?.value || '').trim();
+    const criterios = {
+        termino: buscarInput?.value || '',
+        destinacion: filtroDestInput?.value || '',
+        vinculacion: filtroVincInput?.value || '',
+        medio: filtroMedioInput?.value || '',
+        moneda: filtroMonedaInput?.value || '',
+        mes: filtroMesInput?.value || '',
+        fechaDesde: filtroDesdeInput?.value || '',
+        fechaHasta: filtroHastaInput?.value || ''
+    };
+    const orden = ordenInput?.value || 'fecha_desc';
+
     const tbody = document.getElementById('tbody-donaciones');
     if (!tbody) return;
     if (tbody.dataset.delegado !== '1') {
@@ -653,40 +728,42 @@ export function renderizarTablaDonaciones() {
     }
     tbody.innerHTML = '';
 
-    const listaDonaciones = Array.isArray(store.globalDonaciones) ? store.globalDonaciones : [];
+    const donantesLista = Array.isArray(store.globalDonantes) ? store.globalDonantes : [];
+    const filtrados = ordenarDonaciones(
+        filtrarDonaciones(listaDonaciones, donantesLista, criterios),
+        donantesLista,
+        orden,
+        store.tasasCambio
+    );
 
-    const filtrados = listaDonaciones.filter(d => {
-        if (!d) return false;
-        const donante = Array.isArray(store.globalDonantes) ? store.globalDonantes.find(x => x && x.id === d.donante_id) : null;
-        const nombreDonante = donante && donante.nombre ? donante.nombre.toLowerCase() : '';
-        const comp = (d.comprobante || '').toLowerCase();
-        
-        const fechaVacia = !d.fecha || String(d.fecha).trim() === '' || d.fecha === 'Sin fecha';
-        const donanteIncompleto = !donante || !d.donante_id || !donante.nombre || donante.nombre.toLowerCase().includes('sin vincular') || donante.nombre.toLowerCase().includes('sin registrar') || !donante.documento;
-        const montoIncompleto = !d.monto || Number(d.monto) <= 0;
-        const medioIncompleto = !d.medio || String(d.medio).trim() === '' || d.medio === 'No especificado';
-        const destIncompleta = !d.destinacion || String(d.destinacion).trim() === '' || d.destinacion === 'No especificada';
-        const compIncompleto = !d.comprobante || String(d.comprobante).trim() === '' || d.comprobante === 'S/N' || d.comprobante === 'N/A';
-        const esIncompleta = fechaVacia || donanteIncompleto || montoIncompleto || medioIncompleto || destIncompleta || compIncompleto;
+    const chips = construirChipsDonaciones(criterios, orden);
+    const btnLimpiar = document.getElementById('btn-limpiar-filtros-donaciones');
+    if (btnLimpiar) btnLimpiar.classList.toggle('hidden', chips.length === 0);
 
-        const matchBusqueda = termino === '' || 
-            comp.includes(termino) || 
-            nombreDonante.includes(termino) ||
-            (esIncompleta && (termino.includes('incomplet') || termino.includes('sin') || termino.includes('falt')));
+    const chipsEl = document.getElementById('donaciones-filtros-activos');
+    renderizarChipsFiltros(
+        chipsEl,
+        chips,
+        (key) => {
+            if (key === 'termino' && buscarInput) buscarInput.value = '';
+            else if (key === 'destinacion' && filtroDestInput) filtroDestInput.value = '';
+            else if (key === 'vinculacion' && filtroVincInput) filtroVincInput.value = '';
+            else if (key === 'medio' && filtroMedioInput) filtroMedioInput.value = '';
+            else if (key === 'moneda' && filtroMonedaInput) filtroMonedaInput.value = '';
+            else if (key === 'mes' && filtroMesInput) filtroMesInput.value = '';
+            else if (key === 'fechaDesde' && filtroDesdeInput) filtroDesdeInput.value = '';
+            else if (key === 'fechaHasta' && filtroHastaInput) filtroHastaInput.value = '';
+            else if (key === 'orden' && ordenInput) ordenInput.value = 'fecha_desc';
+            renderizarTablaDonaciones();
+        },
+        restablecerFiltrosDonaciones
+    );
 
-        const matchMes = filtroMes === '' || (d.fecha && String(d.fecha).startsWith(filtroMes));
-
-        let matchDest;
-        if (filtroDest === '') {
-            matchDest = true;
-        } else if (filtroDest === 'incompletas') {
-            matchDest = esIncompleta;
-        } else {
-            matchDest = d.destinacion && String(d.destinacion) === filtroDest;
-        }
-
-        return matchBusqueda && matchMes && matchDest;
-    });
+    const resumenEl = document.getElementById('donaciones-resumen-resultados');
+    if (resumenEl) {
+        const sufijo = filtrados.length === 1 ? 'registro' : 'registros';
+        resumenEl.textContent = `Mostrando ${filtrados.length} de ${listaDonaciones.length} ${sufijo}`;
+    }
 
     if (filtrados.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-12 text-center"><div class="flex flex-col items-center justify-center max-w-sm mx-auto"><div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-3"><i class="fa-solid fa-receipt text-xl"></i></div><p class="font-bold text-slate-700 text-sm mb-1">No hay donaciones registradas</p><p class="text-xs text-slate-400">No se encontraron aportes que coincidan con los filtros aplicados.</p></div></td></tr>`;

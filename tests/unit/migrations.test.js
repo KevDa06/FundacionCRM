@@ -20,14 +20,15 @@ function loadMigrations() {
 describe('Integridad y orden de migraciones Supabase consolidadas (supabase/migrations)', () => {
     const migrations = loadMigrations();
 
-    it('debe tener exactamente las 4 migraciones consolidadas en orden cronológico estricto', () => {
+    it('debe tener exactamente las 5 migraciones consolidadas en orden cronológico estricto', () => {
         assert.deepEqual(
             migrations.map((m) => m.file),
             [
                 '20260905_esquema_base_crm.sql',
                 '20260906_seguridad_rbac_auditoria_y_usuarios.sql',
                 '20260907_funciones_rpc_crm.sql',
-                '20260908_endurecimiento_auth_rls_y_constraints.sql'
+                '20260908_endurecimiento_auth_rls_y_constraints.sql',
+                '20261201_vinculaciones_personas_y_filtros.sql'
             ]
         );
     });
@@ -194,5 +195,17 @@ describe('Integridad y orden de migraciones Supabase consolidadas (supabase/migr
         const crearUsr = hardSql.match(/CREATE OR REPLACE FUNCTION public\.admin_crear_usuario[\s\S]*?\$\$;/i);
         assert.ok(crearUsr);
         assert.match(crearUsr[0], /Ya existe una cuenta de autenticación registrada/i);
+    });
+
+    it('debe agregar vinculaciones multi-rol, normalización automática, CHECK, índices GIN/ordenamiento y refuerzo RLS en la migración 5', () => {
+        const vincSql = migrations[4].sql;
+        assert.match(vincSql, /ADD COLUMN IF NOT EXISTS vinculaciones TEXT\[\] NOT NULL DEFAULT ARRAY\[\]::TEXT\[\]/i);
+        assert.match(vincSql, /CREATE OR REPLACE FUNCTION public\.normalizar_vinculaciones_persona/i);
+        assert.match(vincSql, /CREATE TRIGGER trg_normalizar_vinculaciones_donante/i);
+        assert.match(vincSql, /ADD CONSTRAINT chk_donantes_vinculaciones_validas/i);
+        assert.match(vincSql, /USING GIN \(vinculaciones\)/i);
+        assert.match(vincSql, /CREATE INDEX IF NOT EXISTS idx_donantes_created_at_desc/i);
+        assert.match(vincSql, /CREATE INDEX IF NOT EXISTS idx_donaciones_donante_fecha/i);
+        assert.match(vincSql, /NOTIFY pgrst,\s*'reload schema';/i);
     });
 });

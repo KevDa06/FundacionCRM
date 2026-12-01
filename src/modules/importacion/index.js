@@ -5,10 +5,9 @@ import { store } from '../../state/store.js';
 import * as donantesService from '../../services/donantesService.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
-import { escaparHTML, escapeHTML, construirLibroExcel, descargarExcel, cargarXLSX } from '../../utils/formatters.js';
-import { obtenerFechaActualLocal, esFechaValida, esFechaFutura, normalizarFechaNacimiento } from '../../utils/dates.js';
+import { escaparHTML, construirLibroExcel, descargarExcel, cargarXLSX } from '../../utils/formatters.js';
+import { obtenerFechaActualLocal, normalizarFechaNacimiento } from '../../utils/dates.js';
 import {
-    CAMPOS_VALIDOS_DONANTE,
     validarEmail,
     validarTelefono,
     MAX_FILAS_IMPORTACION,
@@ -72,22 +71,18 @@ export async function exportarExcel(tipo) {
     if (tipo === 'donantes') {
         nombreHoja = 'Donantes';
         anchos = [28, 18, 16, 26, 18, 28, 16, 14, 18, 32, 18, 32];
-        filas = datos.map(d => {
-            const rec = store.globalRecordatorios.find(r => r.donante_id === d.id && r.estado_recordatorio !== 'Gestionado') ||
-                store.globalRecordatorios.find(r => r.donante_id === d.id);
-            return {
-                'Nombre_Razon_Social': d.nombre || '',
-                'Documento': d.documento || '',
-                'Tipo_Persona': d.tipo || 'Natural',
-                'Fecha_Nacimiento_YYYY_MM_DD': d.fecha_nac || '',
-                'Telefono': d.telefono || '',
-                'Correo': d.correo || '',
-                'Periodicidad': d.periodicidad || 'Ocasional',
-                'Estado': d.estado || 'Activo',
-                'Fecha_Registro': d.fecha_registro || '',
-                'Notas': d.nota || ''
-            };
-        });
+        filas = datos.map(d => ({
+            'Nombre_Razon_Social': d.nombre || '',
+            'Documento': d.documento || '',
+            'Tipo_Persona': d.tipo || 'Natural',
+            'Fecha_Nacimiento_YYYY_MM_DD': d.fecha_nac || '',
+            'Telefono': d.telefono || '',
+            'Correo': d.correo || '',
+            'Periodicidad': d.periodicidad || 'Ocasional',
+            'Estado': d.estado || 'Activo',
+            'Fecha_Registro': d.fecha_registro || '',
+            'Notas': d.nota || ''
+        }));
     } else {
         nombreHoja = 'Donaciones';
         anchos = [20, 28, 16, 14, 10, 18, 24, 18, 32];

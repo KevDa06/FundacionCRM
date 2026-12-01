@@ -19,7 +19,7 @@ import { renderizarTablaDonantes } from '../modules/donantes/index.js';
 import { renderizarTablaDonaciones, poblarSelectDonantes } from '../modules/donaciones/index.js';
 import { renderizarModuloSeguimiento, renderizarTablaOcasionales } from '../modules/seguimiento/index.js';
 import { renderizarModuloCumpleanos } from '../modules/cumpleanos/index.js';
-import { renderizarTablaAlertas, cambiarSubTabAlertas } from '../modules/retencion/index.js';
+import { cambiarSubTabAlertas } from '../modules/retencion/index.js';
 import { getSubTabAlertasActiva } from './navigation.js';
 
 /**

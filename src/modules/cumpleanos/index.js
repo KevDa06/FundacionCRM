@@ -103,7 +103,7 @@ export function renderizarModuloCumpleanos() {
         const tr = document.createElement('tr');
         tr.className = 'border-b border-slate-100 hover:bg-amber-50/40 transition-colors';
 
-        let badgeProximidad = '';
+        let badgeProximidad;
         if (d.diasFaltantes === 0) {
             badgeProximidad = '<span class="px-3 py-1 bg-amber-500 text-[#002347] rounded-full text-xs font-extrabold shadow-sm animate-pulse">¡Hoy! 🎂</span>';
         } else if (d.diasFaltantes === 1) {

@@ -37,7 +37,7 @@ export function esFechaValida(fecha) {
 // Determina si una fecha dada es estrictamente posterior a hoy
 export function esFechaFutura(fecha) {
     if (!fecha) return false;
-    let str = '';
+    let str;
     if (fecha instanceof Date) {
         if (isNaN(fecha.getTime())) return false;
         const y = fecha.getFullYear();
@@ -269,7 +269,6 @@ export function formatearFechaNacimientoCompleta(fechaNacStr) {
 // Divide un mes calendario en rangos de semanas
 export function obtenerSemanasDelMes(anio, mes) {
     const semanas = [];
-    const primerDia = new Date(anio, mes - 1, 1);
     const ultimoDia = new Date(anio, mes, 0);
     const totalDias = ultimoDia.getDate();
 

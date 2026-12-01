@@ -12,7 +12,7 @@ import { renderizarTablaDonantes } from '../modules/donantes/index.js';
 import { renderizarTablaDonaciones } from '../modules/donaciones/index.js';
 import { renderizarModuloSeguimiento } from '../modules/seguimiento/index.js';
 import { renderizarModuloCumpleanos } from '../modules/cumpleanos/index.js';
-import { renderizarTablaAlertas, cambiarSubTabAlertas } from '../modules/retencion/index.js';
+import { cambiarSubTabAlertas } from '../modules/retencion/index.js';
 import { renderizarDestinaciones } from '../modules/destinaciones/index.js';
 import { cargarYRenderizarUsuarios } from '../modules/usuarios/index.js';
 import { cargarYRenderizarAuditoria } from '../modules/auditoria/index.js';

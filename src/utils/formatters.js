@@ -29,7 +29,13 @@ export function escaparAtributoJS(valor) {
 // Valida que una URL dinámica use un protocolo permitido (bloquea javascript:, data:, vbscript:, etc.)
 export function sanitizarUrlSegura(url, protocolosPermitidos = ['https:', 'http:', 'mailto:', 'tel:']) {
     if (url === null || url === undefined) return '#';
-    const raw = String(url).replace(/[\x00-\x1F\x7F]/g, '').trim();
+    const raw = Array.from(String(url))
+        .filter(ch => {
+            const code = ch.charCodeAt(0);
+            return code > 31 && code !== 127;
+        })
+        .join('')
+        .trim();
     if (!raw || raw === '#') return '#';
     const lower = raw.toLowerCase();
     const protocoloMatch = lower.match(/^([a-z][a-z0-9+.-]*:)/);

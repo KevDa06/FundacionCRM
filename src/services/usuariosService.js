@@ -272,7 +272,7 @@ export async function cambiarRolUsuario(userId, nuevoRol) {
                 return { data: null, error: { titulo: 'Acceso Denegado', mensaje: check.motivo || 'No tienes permisos para modificar este usuario.' } };
             }
         }
-    } catch (error) {
+    } catch (_error) {
         return { data: null, error: { titulo: 'Validación No Disponible', mensaje: 'No fue posible validar la jerarquía de administradores. Inténtalo de nuevo.' } };
     }
 
@@ -303,7 +303,7 @@ export async function cambiarEstadoUsuario(userId, activo) {
                 return { data: null, error: { titulo: 'Acceso Denegado', mensaje: check.motivo || 'No tienes permisos para modificar este usuario.' } };
             }
         }
-    } catch (error) {
+    } catch (_error) {
         return { data: null, error: { titulo: 'Validación No Disponible', mensaje: 'No fue posible validar la jerarquía de administradores. Inténtalo de nuevo.' } };
     }
 
@@ -337,7 +337,7 @@ export async function cambiarPasswordUsuario(userId, nuevaPassword) {
                 return { data: null, error: { titulo: 'Acceso Denegado', mensaje: check.motivo || 'No tienes permisos para modificar este usuario.' } };
             }
         }
-    } catch (error) {
+    } catch (_error) {
         return { data: null, error: { titulo: 'Validación No Disponible', mensaje: 'No fue posible validar la jerarquía de administradores. Inténtalo de nuevo.' } };
     }
 

@@ -2,10 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     esFechaValida,
-    esFechaFutura,
-    calcularDiasDesdeFecha,
     sumarMesesCalendario,
-    calcularDiasProximoCumple,
     ANIO_CENTINELA_SIN_ANIO,
     esCumpleSinAnio,
     normalizarFechaNacimiento,

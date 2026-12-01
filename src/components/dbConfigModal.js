@@ -6,8 +6,7 @@
 import {
     obtenerEstadoConexionActual,
     guardarCredencialesSupabase,
-    activarModoLocalMock,
-    restablecerConfiguracionDB
+    activarModoLocalMock
 } from '../services/supabase.js';
 import { getUsuarioActual, tienePermiso } from '../utils/permissions.js';
 import { escapeHTML } from '../utils/formatters.js';
@@ -160,7 +159,7 @@ export function restablecerDatosLocalesDesdeUI() {
         localStorage.removeItem('fundacion_mock_auditoria_operaciones');
         localStorage.removeItem('fundacion_mock_session');
         window.location.reload();
-    } catch (e) {
+    } catch (_e) {
         window.location.reload();
     }
 }

@@ -1,7 +1,6 @@
 /**
  * Módulo de Gestión de Usuarios y Roles (Panel de Administrador)
  */
-import { store } from '../../state/store.js';
 import * as usuariosService from '../../services/usuariosService.js';
 import { getUsuarioActual, tienePermiso, puedeModificarUsuario, esUsuarioOcultoCRM } from '../../utils/permissions.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
@@ -210,7 +209,7 @@ export function filtrarTablaUsuarios() {
         const docSeguro = escaparHTML(u.documento || '-');
         const fechaReg = u.created_at ? new Date(u.created_at).toLocaleDateString() : '-';
 
-        let badgeRol = '';
+        let badgeRol;
         if (u.rol === 'admin') {
             badgeRol = '<span class="bg-purple-100 text-purple-700 px-2.5 py-1 rounded-full text-xs font-bold shadow-sm">Administrador</span>';
         } else if (u.rol === 'operador') {
@@ -219,7 +218,7 @@ export function filtrarTablaUsuarios() {
             badgeRol = '<span class="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full text-xs font-bold shadow-sm">Lector</span>';
         }
 
-        let badgeEstado = '';
+        let badgeEstado;
         if (u.activo) {
             badgeEstado = '<span class="inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full text-xs font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Activo</span>';
         } else {
@@ -230,9 +229,9 @@ export function filtrarTablaUsuarios() {
         const checkJerarquia = puedeModificarUsuario(usuarioSesion, u);
         const jerarquiaPermitida = checkJerarquia.permitido;
 
-        let btnCambiarRol = '';
-        let btnCambiarPassword = '';
-        let btnToggleEstado = '';
+        let btnCambiarRol;
+        let btnCambiarPassword;
+        let btnToggleEstado;
 
         if (!jerarquiaPermitida) {
             btnCambiarRol = `
@@ -344,7 +343,7 @@ export async function guardarUsuario() {
     }
 
     try {
-        const { data, error } = await usuariosService.crearUsuario({ nombre, documento, password, rol });
+        const { error } = await usuariosService.crearUsuario({ nombre, documento, password, rol });
         if (error) {
             const errInfo = clasificarErrorSupabase(error);
             mostrarNotificacion('peligro', errInfo.titulo || 'Error al crear', errInfo.mensaje);

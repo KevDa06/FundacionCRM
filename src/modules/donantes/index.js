@@ -7,13 +7,19 @@ import * as donantesService from '../../services/donantesService.js';
 import * as donacionesService from '../../services/donacionesService.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
-import { escapeHTML, sanitizarUrlSegura, normalizarDocumento, formatearMoneda, normalizarACOP } from '../../utils/formatters.js';
-import { obtenerFechaActualLocal, esFechaValida, esFechaFutura, esCumpleSinAnio, formatearFechaCumple, formatearFechaNacimientoCompleta, normalizarFechaNacimiento } from '../../utils/dates.js';
+import { escapeHTML, escaparHTML, sanitizarUrlSegura, normalizarDocumento } from '../../utils/formatters.js';
+import { obtenerFechaActualLocal, esFechaValida, normalizarFechaNacimiento } from '../../utils/dates.js';
 import { validarEmail, validarTelefono } from '../../utils/validation.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { cerrarModal, capturarEstadoInicialFormulario } from '../../components/modal.js';
 import { crearBotonNombreDonanteHTML } from '../../utils/ui.js';
+import {
+    verDetalleDonante,
+    actualizarMetricasDetalle,
+    editarDonanteDesdeDetalle,
+    registrarDonacionDesdeDetalle
+} from './detalleModal.js';
 
 export function abrirModalDonante(id = null) {
     if (id ? !tienePermiso('editar_donantes') : !tienePermiso('crear_donantes')) {
@@ -334,7 +340,7 @@ export function renderizarTablaDonantes() {
             (d.documento && String(d.documento).includes(termino)) ||
             ((!d.nombre || !d.documento) && (termino.includes('incomplet') || termino.includes('sin') || termino.includes('falt')));
         
-        let coincidePeri = false;
+        let coincidePeri;
         if (peri === '') {
             coincidePeri = true;
         } else if (peri === 'proximas3dias') {
@@ -344,7 +350,7 @@ export function renderizarTablaDonantes() {
         }
 
         const tieneCamposFaltantes = !d.nombre || d.nombre === 'Sin nombre registrado' || !d.documento || !d.telefono || !d.correo;
-        let coincideEstado = false;
+        let coincideEstado;
         if (estado === '') coincideEstado = true;
         else if (estado === 'incompletos') coincideEstado = tieneCamposFaltantes;
         else coincideEstado = d.estado === estado;
@@ -379,7 +385,7 @@ export function renderizarTablaDonantes() {
             tr.className = 'border-b border-[#EEF3F8] hover:bg-[#F4F8FC] transition-colors';
         }
 
-        let badgeEstado = '';
+        let badgeEstado;
         if (estadoVacio) badgeEstado = '<span class="ui-badge ui-badge-danger">Sin estado</span>';
         else if (d.estado === 'Activo') badgeEstado = '<span class="ui-badge ui-badge-success">Activo</span>';
         else if (d.estado === 'Inactivo') badgeEstado = '<span class="ui-badge ui-badge-warn">Inactivo</span>';
@@ -490,7 +496,7 @@ export {
     actualizarMetricasDetalle,
     editarDonanteDesdeDetalle,
     registrarDonacionDesdeDetalle
-} from './detalleModal.js';
+};
 
 
 export { poblarSelectDonantes } from '../donaciones/index.js';

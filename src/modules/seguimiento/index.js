@@ -671,8 +671,8 @@ export function renderizarTablaSeguimientoDonaron(metricasPrecalculadas = null, 
 
         const badgePer = `<span class="bg-blue-50 text-blue-700 border border-blue-100 px-2.5 py-1 rounded-md text-xs font-semibold">${escaparHTML(d.periodicidad)}</span>`;
 
-        let aporteInfo = '';
-        let fechasInfo = '';
+        let aporteInfo;
+        let fechasInfo;
 
         if (d.dono) {
             aporteInfo = `

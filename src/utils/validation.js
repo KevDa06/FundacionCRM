@@ -94,8 +94,12 @@ export function sanitizarTextoImportado(valor, opciones = {}) {
     if (valor === null || valor === undefined) return '';
     const { neutralizarFormula = true, permitirSaltosLinea = false } = opciones;
 
-    let limpio = String(valor)
-        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    let limpio = Array.from(String(valor))
+        .filter(ch => {
+            const code = ch.charCodeAt(0);
+            return code === 9 || code === 10 || code === 13 || (code >= 32 && code !== 127);
+        })
+        .join('')
         .replace(/[<>]/g, '');
 
     if (!permitirSaltosLinea) {
@@ -194,7 +198,7 @@ export function validarFechaImportacion(valor) {
         if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
             iso = raw;
         } else {
-            const matchLatam = raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+            const matchLatam = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
             if (matchLatam) {
                 iso = `${matchLatam[3]}-${matchLatam[2].padStart(2, '0')}-${matchLatam[1].padStart(2, '0')}`;
             } else {

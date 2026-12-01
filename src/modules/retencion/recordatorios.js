@@ -283,7 +283,7 @@ export function renderizarTablaRecordatorios() {
             <span class="inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded border ${badgeEstadoClass}">${iconoEstadoTexto}</span>
         `;
 
-        let plazoTexto = '';
+        let plazoTexto;
         if (infoPlazo.categoria === 'hoy') plazoTexto = 'programado para el día de hoy';
         else if (infoPlazo.categoria === 'vencidos') plazoTexto = `que teníamos previsto para el ${r.fecha_recordatorio}`;
         else plazoTexto = `programado para el ${r.fecha_recordatorio}`;

@@ -14,7 +14,7 @@ export function mostrarModalResumenInicio() {
     const modal = document.getElementById('modal-resumen-inicio');
     if (!modal) return;
 
-    const { globalDonantes, globalDonaciones, globalRecordatorios, notificacionesRecientes } = store;
+    const { globalDonantes, globalDonaciones, globalRecordatorios } = store;
 
     // 1. DONANTES QUE NO HAN DONADO (Evaluación predictiva y ciclo vencido)
     const idsConDonaciones = new Set(
@@ -131,19 +131,12 @@ export function mostrarModalResumenInicio() {
 
     // 4. PRÓXIMAS DONACIONES ESPERADAS (≤ 3 Días - Background Check)
     let totalProximos3D = 0;
-    let proxHoy = 0;
-    let prox1a3 = 0;
     const listaProximosPrioritarios = [];
 
     (globalDonantes || []).filter(d => d && d.estado === 'Activo').forEach(donante => {
         const info = donante._flagProximaDonacion || calcularProximaDonacionEsperada(donante, globalDonaciones, globalRecordatorios);
         if (info && info.diasFaltantes >= 0 && info.diasFaltantes <= 3) {
             totalProximos3D++;
-            if (info.diasFaltantes === 0) {
-                proxHoy++;
-            } else {
-                prox1a3++;
-            }
 
             if (listaProximosPrioritarios.length < 3) {
                 listaProximosPrioritarios.push({

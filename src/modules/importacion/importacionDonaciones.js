@@ -4,9 +4,7 @@ import { mostrarNotificacion } from '../../components/toast.js';
 import { store } from '../../state/store.js';
 import { ejecutarVerificacionSegundoPlano } from '../../services/backgroundCheckService.js';
 import * as donantesService from '../../services/donantesService.js';
-import { supabaseClient } from '../../services/supabase.js';
 import { tienePermiso } from '../../utils/permissions.js';
-import { cargarDatosSupabase } from '../../controllers/dataSync.js';
 import {
     MAX_FILAS_IMPORTACION,
     LIMITES_LONGITUD_IMPORTACION,
@@ -505,7 +503,7 @@ function renderPreview(valid, errors) {
     document.getElementById('modal-importar-donaciones').classList.remove('hidden');
 }
 
-async function importValidRows({ supabaseClient, getDonaciones, mostrarNotificacion, cargarDatosSupabase }) {
+async function importValidRows({ supabaseClient, getDonaciones: _getDonaciones, mostrarNotificacion, cargarDatosSupabase }) {
     if (!tienePermiso('importar_donaciones')) {
         return mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para importar donaciones.');
     }

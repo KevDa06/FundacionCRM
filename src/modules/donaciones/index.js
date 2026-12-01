@@ -676,7 +676,7 @@ export function renderizarTablaDonaciones() {
 
         const matchMes = filtroMes === '' || (d.fecha && String(d.fecha).startsWith(filtroMes));
 
-        let matchDest = false;
+        let matchDest;
         if (filtroDest === '') {
             matchDest = true;
         } else if (filtroDest === 'incompletas') {
@@ -725,7 +725,7 @@ export function renderizarTablaDonaciones() {
             ? `<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md text-xs font-semibold"><i class="fa-solid fa-calendar-xmark text-[10px]"></i> Sin fecha</span>`
             : `<span class="font-medium text-slate-700">${escaparHTML(d.fecha)}</span>`;
 
-        let donanteHtml = '';
+        let donanteHtml;
         if (donanteIncompleto) {
             if (donante && donante.id) {
                 const nombreMostrar = donante.nombre && !donante.nombre.toLowerCase().includes('sin vincular') && !donante.nombre.toLowerCase().includes('sin registrar')

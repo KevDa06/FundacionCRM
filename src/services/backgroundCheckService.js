@@ -5,7 +5,7 @@
  */
 
 import { store, agregarNotificacionHistorial } from '../state/store.js';
-import { sumarMesesCalendario, obtenerFechaActualLocal, esFechaValida } from '../utils/dates.js';
+import { sumarMesesCalendario, esFechaValida } from '../utils/dates.js';
 import { formatearMonedaEstatica } from '../utils/formatters.js';
 import { mostrarNotificacion } from '../components/toast.js';
 

@@ -168,7 +168,7 @@ export function cambiarSubTabAlertas(subtab) {
     store.subTabAlertasActiva = subtab;
     try {
         localStorage.setItem('crm_subtab_retencion', subtab);
-    } catch (_e) {}
+    } catch (_e) { /* noop */ }
     const btnAlertas = document.getElementById('btn-subtab-alertas-retencion');
     const btnRec = document.getElementById('btn-subtab-alertas-recordatorios');
     const secAlertas = document.getElementById('subseccion-alertas-retencion');

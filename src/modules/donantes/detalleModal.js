@@ -143,7 +143,12 @@ export function verDetalleDonante(id) {
         correoCont.innerHTML = '';
         if (d.correo && String(d.correo).trim() !== '') {
             const correoLimpio = String(d.correo).trim();
-            const correoSeguroHref = correoLimpio.replace(/[\x00-\x1F\x7F\s"<>\\]/g, '');
+            const correoSeguroHref = Array.from(correoLimpio)
+                .filter(ch => {
+                    const code = ch.charCodeAt(0);
+                    return code > 31 && code !== 127 && !/[\s"<>\\]/.test(ch);
+                })
+                .join('');
             const aMail = document.createElement('a');
             aMail.href = sanitizarUrlSegura(`mailto:${correoSeguroHref}`, ['mailto:']);
             aMail.className = 'text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center gap-1.5 break-all';

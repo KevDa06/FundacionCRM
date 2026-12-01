@@ -391,7 +391,7 @@ export function filtrarTablaAuditoria() {
     tbody.innerHTML = filtrados.map((a, idx) => {
         const fecha = formatearFechaAuditoria(obtenerFechaAuditoria(a));
 
-        let badgeOp = '';
+        let badgeOp;
         if (a.operacion === 'INSERT') {
             badgeOp = '<span class="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-bold">INSERT</span>';
         } else if (a.operacion === 'UPDATE') {
@@ -450,7 +450,7 @@ export function verDetalleAuditoria(indice) {
     if (tabEl) tabEl.innerText = a.tabla || '-';
 
     if (opEl) {
-        let badgeOp = '';
+        let badgeOp;
         if (a.operacion === 'INSERT') {
             badgeOp = '<span class="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-bold">INSERT</span>';
         } else if (a.operacion === 'UPDATE') {

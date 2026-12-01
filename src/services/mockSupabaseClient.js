@@ -564,7 +564,7 @@ export function createMockSupabaseClient() {
   return {
     from(tableName) {
       return {
-        select(cols = '*') {
+        select(_cols = '*') {
           return new MockQueryBuilder(tableName, 'select');
         },
         insert(payload) {
@@ -596,7 +596,7 @@ export function createMockSupabaseClient() {
         return { data: { session }, error: null };
       },
 
-      async signInWithPassword({ email, password }) {
+      async signInWithPassword({ email, password: _password }) {
         const profiles = getTableData('profiles');
         const cleanEmail = String(email || '').trim().toLowerCase();
 

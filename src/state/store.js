@@ -117,11 +117,11 @@ export function limpiarEstadoSesion() {
     store.editandoRecordatorioId = null;
 
     if (store.chartRecaudacionInstance) {
-        try { store.chartRecaudacionInstance.destroy(); } catch (_) {}
+        try { store.chartRecaudacionInstance.destroy(); } catch (_e) { /* noop */ }
         store.chartRecaudacionInstance = null;
     }
     if (store.chartMediosPagoInstance) {
-        try { store.chartMediosPagoInstance.destroy(); } catch (_) {}
+        try { store.chartMediosPagoInstance.destroy(); } catch (_e) { /* noop */ }
         store.chartMediosPagoInstance = null;
     }
 }

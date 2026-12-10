@@ -14,13 +14,14 @@
 
 ### 🔐 Autenticación Individual, Fail-Closed y RBAC + RLS
 - **Separación estricta producción vs. Mock local:** En compilaciones de producción (`import.meta.env.PROD === true`), el sistema bloquea la activación automática del cliente Mock e ignora overrides manuales de `localStorage`, operando en modo fail-closed salvo que `VITE_ENABLE_MOCK=true` esté configurado explícitamente. Las llaves privilegiadas (`service_role` / `sb_secret_`) son rechazadas en el navegador.
+- **Autenticación con epoch y cancelación de carreras:** El flujo de inicio de sesión y carga de perfil (`auth.js`, `session.js`, `lifecycle.js`) asigna identificadores monotónicos de intento y épocas de sesión (`sesionEpoch`), evitando que promesas tardías o timeouts cierren o sobreescriban una sesión válida más reciente.
 - **Cuenta individual por usuario:** Cada integrante inicia sesión con su documento y contraseña exacta (sin recorte `.trim()`) contra **Supabase Auth**, recibiendo su propio `auth.uid()` y JWT.
-- **Control de acceso por roles:** Roles `admin`, `operador` y `lector` (más soporte técnico con rol `desarrollador` aislado mediante RBAC/RLS sin credenciales ni documentos hardcodeados en el código fuente), validados tanto en la UI como en políticas **Row-Level Security (RLS)** de PostgreSQL y con revocación completa del rol `anon`.
-- **Auditoría detallada:** Registro automático en `auditoria_operaciones` (solo lectura vía RLS para `admin`/`desarrollador`) con comparativa de cambios antes/después (incluyendo `vinculaciones`) y paginación en tabla.
+- **Control de acceso por roles:** Roles `admin`, `operador` y `lector` (más soporte técnico con rol `desarrollador` aislado mediante RBAC/RLS sin credenciales ni documentos hardcodeados en el código fuente), validados tanto en la UI como en políticas **Row-Level Security (RLS)** de PostgreSQL, incluyendo aislamiento estricto de `auditoria_operaciones` vía `SECURITY DEFINER` (`es_usuario_desarrollador`) y revocación completa del rol `anon`.
+- **Auditoría detallada:** Registro automático en `auditoria_operaciones` (solo lectura vía RLS para `admin`/`desarrollador`) con comparativa de cambios antes/después (incluyendo `vinculaciones`) y paginación en servidor mediante `.range(desde, hasta)` con conteo exacto.
 
 ### 👥 Directorio de Personas, Vinculación Multi-Rol y Búsqueda Avanzada
 - **Clasificación flexible sin duplicar personas:** Una persona en `public.donantes` puede clasificarse como **Padrino**, **Beneficiario**, **ambos simultáneamente (`['Padrino', 'Beneficiario']`)** o mantenerse como **Sin clasificación (`[]`)** para compatibilidad total con registros heredados e importaciones previas.
-- **Búsqueda, filtros combinables y paginación:** Búsqueda insensible a tildes/mayúsculas por nombre, documento/NIT, teléfono, correo, notas y vinculación, combinable con filtros de **Vinculación**, **Tipo**, **Periodicidad** (incluyendo próximas ≤ 3 días) y **Estado** (incluyendo registros con campos faltantes), paginación de 25 registros por página, contador de resultados y chips removibles (`×`).
+- **Búsqueda, filtros combinables y paginación real en servidor:** Búsqueda insensible a tildes/mayúsculas por nombre, documento/NIT, teléfono, correo, notas y vinculación, combinable con filtros de **Vinculación**, **Tipo**, **Periodicidad** (incluyendo próximas ≤ 3 días) y **Estado** (incluyendo registros con campos faltantes), paginación real contra Supabase (`.range(desde, hasta)` + `{ count: 'exact' }` + RPCs paginadas + ordenamiento determinístico con desempate `id`), carga completa por lotes de 1.000 para analítica/KPIs, exportación Excel completa de todos los resultados filtrados y cancelación de respuestas tardías.
 - **Ordenamiento independiente:** Ordenamiento dedicado (`Nombre A → Z`, `Nombre Z → A`, `Creación: más recientes`, `Creación: más antiguos`, `Actualización reciente`) y botón **Restablecer**.
 - **Ficha 360°:** Visualización completa del perfil, badges de vinculación, recordatorios, métricas por mes/año e historial detallado de aportes.
 
@@ -72,16 +73,18 @@ FundacionCRM/
 │       ├── 20260907_funciones_rpc_crm.sql
 │       ├── 20260908_endurecimiento_auth_rls_y_constraints.sql
 │       ├── 20261201_vinculaciones_personas_y_filtros.sql
-│       └── 20261210_auditoria_integridad_auth_y_hardening.sql
+│       ├── 20261210_auditoria_integridad_auth_y_hardening.sql
+│       └── 20261211_estabilizacion_rls_paginacion_y_metricas.sql
 ├── tests/
-│   ├── integration/          # rls.test.js (pruebas RLS contra proyecto Supabase de pruebas)
+│   ├── integration/          # rls.test.js (suite aislada obligatoria con npm run test:integration)
 │   ├── unit/                 # Pruebas node:test (migraciones, servicios, seguimiento, seguridad, rendimiento, tutorial)
-│   └── vitest/               # Pruebas Vitest (arquitectura, validaciones, moneda/KPIs, importaciones, filtros/vinculaciones, regresiones de hardening)
+│   └── vitest/               # Pruebas Vitest (arquitectura, validaciones, moneda/KPIs, paginación servidor, auth races, regresiones)
 ├── eslint.config.js
 ├── index.html
 ├── package.json
 ├── vite.config.js
-└── vitest.config.js
+├── vitest.config.js
+└── vitest.integration.config.js
 ```
 
 ---
@@ -95,24 +98,25 @@ Las migraciones en `supabase/migrations/` deben ejecutarse en orden cronológico
 4. `20260908_endurecimiento_auth_rls_y_constraints.sql`: Endurecimiento de RLS, revocación de `anon`, `CHECK` constraints de integridad (`monto > 0`, monedas válidas) y `NOT NULL`.
 5. `20261201_vinculaciones_personas_y_filtros.sql`: Columna `vinculaciones TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]` en `public.donantes`, función/trigger de normalización (`normalizar_vinculaciones_persona`), constraint `CHECK (vinculaciones <@ ARRAY['Padrino', 'Beneficiario']::TEXT[])`, índice GIN e índices de ordenamiento/consulta para Donantes y Donaciones.
 6. `20261210_auditoria_integridad_auth_y_hardening.sql`: Eliminación de documentos personales hardcodeados en políticas/RPCs (basando la protección exclusivamente en `rol = 'desarrollador'`), preservación exacta de contraseñas sin `.trim()`, restricción `CHECK` de longitud en `destinaciones`, validación de longitudes en `importar_donaciones_batch`, refuerzo de privilegios en `auditoria_operaciones` e índices de rendimiento para paginación (`idx_donaciones_fecha_desc`, `idx_donantes_nombre_asc`, `idx_recordatorios_fecha_estado`).
+7. `20261211_estabilizacion_rls_paginacion_y_metricas.sql`: Función `public.es_usuario_desarrollador(uuid)` (`SECURITY DEFINER`) para corregir la política `auditoria_select_admin_only` (evitando fuga de logs de `desarrollador` hacia `admin`), índices compuestos determinísticos con desempate `id` (`idx_donantes_nombre_id_asc`, `idx_donantes_created_id_desc`, `idx_donantes_updated_id_desc`, `idx_donaciones_fecha_id_desc`, `idx_donaciones_monto_id_desc`, `idx_auditoria_fecha_id_desc`) y RPCs paginadas/analíticas (`buscar_donantes_paginados`, `buscar_donaciones_paginadas`, `obtener_resumen_dashboard_crm`).
 
 ---
 
 ## ⚙️ 6. Comandos de Desarrollo, Pruebas y Calidad
 
 ```bash
-npm ci              # Instalar dependencias exactas del lockfile
-npm run dev         # Servidor de desarrollo (puerto 3000)
-npm run lint        # ESLint Flat Config + validación de sintaxis y ciclos ESM
-npm test            # Suite completa (Vitest + node:test)
-npm run test:vitest # Ejecutar únicamente suites Vitest
-npm run test:rls    # Ejecutar pruebas de integración RLS (requiere TEST_SUPABASE_URL y TEST_SUPABASE_ANON_KEY)
-npm run build       # Compilación de producción (dist/)
+npm ci                    # Instalar dependencias exactas del lockfile
+npm run dev               # Servidor de desarrollo (puerto 3000)
+npm run lint              # ESLint Flat Config + validación de sintaxis y ciclos ESM
+npm test                  # Suites unitarias y Vitest (excluye tests/integration)
+npm run test:vitest       # Ejecutar únicamente suites unitarias Vitest
+npm run test:integration  # Pruebas RLS reales contra Supabase aislado (falla explícitamente si faltan variables TEST_*)
+npm run build             # Compilación de producción (dist/)
 ```
 
 ---
 
-## 🌐 7. Variables de Entorno
+## 🌐 7. Variables de Entorno e Integración RLS
 
 Configurar `.env` a partir de `.env.example`:
 
@@ -121,6 +125,22 @@ Configurar `.env` a partir de `.env.example`:
 | `VITE_SUPABASE_URL` | URL base del proyecto en Supabase (obligatoria en producción). |
 | `VITE_SUPABASE_ANON_KEY` | Clave pública (`anon`) para el cliente Supabase (jamás usar `service_role` ni `sb_secret_`). |
 | `VITE_ENABLE_MOCK` | Habilita el cliente local demostrativo (`true`/`false`); en producción permanece deshabilitado por defecto salvo opt-in explícito. |
+| `TEST_SUPABASE_URL` / `TEST_SUPABASE_ANON_KEY` | URL y clave pública de un **proyecto aislado de pruebas** para `npm run test:integration` (bloqueado si coincide con `VITE_SUPABASE_URL`). |
+| `TEST_ADMIN_*`, `TEST_OPERADOR_*`, `TEST_LECTOR_*`, `TEST_INACTIVO_*`, `TEST_DESARROLLADOR_*` | Credenciales (`_EMAIL` y `_PASSWORD`) obligatorias en la instancia aislada para validar permisos reales `SELECT`/`INSERT`/`UPDATE`/`DELETE` por rol y aislamiento de auditoría. |
 
-Para ejecutar `tests/integration/rls.test.js` contra una instancia real de pruebas de Supabase, define además `TEST_SUPABASE_URL`, `TEST_SUPABASE_ANON_KEY` y las credenciales de prueba `TEST_ADMIN_EMAIL`/`TEST_ADMIN_PASSWORD`, `TEST_OPERADOR_EMAIL`/`TEST_OPERADOR_PASSWORD`, `TEST_LECTOR_EMAIL`/`TEST_LECTOR_PASSWORD`.
+---
+
+## 🛡️ 8. Privacidad e Higiene del Repositorio Git
+
+- El árbol actual del proyecto y `public/` no almacenan credenciales reales, documentos personales ni archivos de prueba sensibles.
+- Si en tu repositorio Git remoto existieron commits históricos previos a la fase de endurecimiento con datos personales o pruebas temporales en el historial, limpia la historia antes de publicar o compartir el repositorio usando `git filter-repo` (o `BFG Repo-Cleaner`), fuerza el push de ramas limpias y rota cualquier secreto expuesto:
+
+```bash
+# Ejemplo de limpieza histórica en el repositorio upstream (hacer backup previo)
+pip install git-filter-repo
+git filter-repo --invert-paths --path ruta/al/archivo-con-pii-o-secreto
+git push --force --all
+git push --force --tags
+```
+
 

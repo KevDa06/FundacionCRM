@@ -10,7 +10,8 @@
     "lint": "eslint . && node scripts/lint.js",
     "test": "vitest run && node --test tests/unit/*.test.js",
     "test:vitest": "vitest run",
-    "test:rls": "vitest run tests/integration/rls.test.js",
+    "test:integration": "vitest run --config vitest.integration.config.js",
+    "test:rls": "vitest run --config vitest.integration.config.js",
     "test:watch": "vitest"
   },
   "dependencies": {

@@ -45,7 +45,8 @@ export async function listarUsuarios({ desde, hasta } = {}) {
         let query = supabaseClient
             .from('profiles')
             .select(COLUMNAS_PERFILES)
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: true });
 
         if (Number.isInteger(desde) && Number.isInteger(hasta) && desde >= 0 && hasta >= desde) {
             query = query.range(desde, hasta);
@@ -348,13 +349,14 @@ export async function cambiarPasswordUsuario(userId, nuevaPassword) {
 const COLUMNAS_AUDITORIA = 'id, tabla, operacion, registro_id, usuario_id, usuario_email, usuario_nombre, usuario_documento, datos_anteriores, datos_nuevos, fecha';
 const COLUMNAS_AUDITORIA_FALLBACK = 'id, tabla, operacion, registro_id, usuario_id, usuario_email, usuario_nombre, usuario_documento, datos_anteriores, datos_nuevos, created_at';
 
-export async function listarAuditoria({ tabla, operacion, limite = 100, desde, hasta } = {}) {
+export async function listarAuditoria({ tabla, operacion, limite = 100, desde, hasta, countExact = false } = {}) {
     try {
         const construirQuery = (columnas, campoOrden) => {
             let q = supabaseClient
                 .from('auditoria_operaciones')
-                .select(columnas)
-                .order(campoOrden, { ascending: false });
+                .select(columnas, countExact ? { count: 'exact' } : undefined)
+                .order(campoOrden, { ascending: false })
+                .order('id', { ascending: true });
 
             if (tabla && tabla !== 'todas') {
                 q = q.eq('tabla', tabla);
@@ -370,23 +372,47 @@ export async function listarAuditoria({ tabla, operacion, limite = 100, desde, h
             return q;
         };
 
-        let { data, error } = await construirQuery(COLUMNAS_AUDITORIA, 'fecha');
+        let { data, count, error } = await construirQuery(COLUMNAS_AUDITORIA, 'fecha');
 
         if (error && (error.code === '42703' || String(error.message || '').includes('fecha'))) {
             const retry = await construirQuery(COLUMNAS_AUDITORIA_FALLBACK, 'created_at');
             data = retry.data;
+            count = retry.count;
             error = retry.error;
         }
 
         if (error) {
             console.error('Error al listar auditoría:', error);
-            return { data: [], error: clasificarErrorSupabase(error) };
+            return { data: [], count: 0, error: clasificarErrorSupabase(error) };
         }
 
         const visibles = (Array.isArray(data) ? data : []).filter(a => !esUsuarioOcultoCRM(a));
-        return { data: visibles, error: null };
+        const total = Number.isFinite(Number(count)) ? Number(count) : visibles.length;
+        return { data: visibles, count: total, error: null };
     } catch (err) {
         console.error('Error inesperado al listar auditoría:', err);
-        return { data: [], error: clasificarErrorSupabase(err) };
+        return { data: [], count: 0, error: clasificarErrorSupabase(err) };
     }
+}
+
+export async function listarAuditoriaTodos({ tabla = 'todas', operacion = 'todas', batchSize = 1000 } = {}) {
+    const tamano = Number.isInteger(batchSize) && batchSize > 0 ? batchSize : 1000;
+    const todos = [];
+    let desde = 0;
+
+    while (true) {
+        const hasta = desde + tamano - 1;
+        const { data, error } = await listarAuditoria({ tabla, operacion, desde, hasta });
+        if (error) {
+            return { data: todos, error };
+        }
+        const lote = Array.isArray(data) ? data : [];
+        todos.push(...lote);
+        if (lote.length < tamano) {
+            break;
+        }
+        desde += tamano;
+    }
+
+    return { data: todos, error: null };
 }

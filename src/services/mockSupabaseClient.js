@@ -385,13 +385,135 @@ function setTableData(tableName, data) {
   setStorageItem(`fundacion_db_${tableName}`, data);
 }
 
+export function seedMockTable(tableName, data) {
+  setTableData(tableName, Array.isArray(data) ? data : []);
+}
+
+export function resetMockStorage() {
+  memoryStorage.clear();
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      for (const tbl of ['profiles', 'donantes', 'donaciones', 'auditoria_operaciones', 'recordatorios_donacion', 'destinaciones']) {
+        window.localStorage.removeItem(`fundacion_db_${tbl}`);
+      }
+    }
+  } catch (_e) { /* ignore */ }
+}
+
+function normalizeTextMock(val = '') {
+  return String(val ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function getNestedField(item, column) {
+  if (!item || !column) return undefined;
+  if (!String(column).includes('.')) return item[column];
+  const parts = String(column).split('.');
+  let cur = item;
+  for (const p of parts) {
+    if (cur === null || cur === undefined) return undefined;
+    cur = cur[p];
+  }
+  return cur;
+}
+
+function matchIlike(rawVal, pattern) {
+  const val = String(rawVal ?? '');
+  const escaped = String(pattern ?? '')
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/%/g, '.*')
+    .replace(/_/g, '.');
+  const rx = new RegExp(`^${escaped}$`, 'is');
+  return rx.test(val);
+}
+
+function splitTopLevelCommas(expr) {
+  const parts = [];
+  let depth = 0;
+  let cur = '';
+  for (let i = 0; i < expr.length; i += 1) {
+    const ch = expr[i];
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    if (ch === ',' && depth === 0) {
+      if (cur.trim()) parts.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  return parts;
+}
+
+function matchFilterCondition(item, cond) {
+  const { type, column, value, pattern, values, op, expr } = cond;
+  if (type === 'or') {
+    const clauses = splitTopLevelCommas(String(expr || ''));
+    return clauses.some((cl) => {
+      const m = cl.match(/^([a-zA-Z0-9_.]+)\.(ilike|eq|neq|is|gte|lte|gt|lt)\.([\s\S]*)$/);
+      if (!m) return false;
+      const [, col, oper, rawArg] = m;
+      const arg = rawArg === 'null' ? null : rawArg;
+      if (oper === 'ilike') return matchFilterCondition(item, { type: 'ilike', column: col, pattern: arg });
+      if (oper === 'eq') return matchFilterCondition(item, { type: 'eq', column: col, value: arg });
+      if (oper === 'neq') return matchFilterCondition(item, { type: 'neq', column: col, value: arg });
+      if (oper === 'is') return matchFilterCondition(item, { type: 'is', column: col, value: arg });
+      if (oper === 'gte') return matchFilterCondition(item, { type: 'gte', column: col, value: arg });
+      if (oper === 'lte') return matchFilterCondition(item, { type: 'lte', column: col, value: arg });
+      if (oper === 'gt') return matchFilterCondition(item, { type: 'gt', column: col, value: arg });
+      if (oper === 'lt') return matchFilterCondition(item, { type: 'lt', column: col, value: arg });
+      return false;
+    });
+  }
+
+  const raw = getNestedField(item, column);
+  if (type === 'eq') {
+    if (Array.isArray(raw) && typeof value === 'string' && value.startsWith('{') && value.endsWith('}')) {
+      const inner = value.slice(1, -1).trim();
+      const targetArr = inner === '' ? [] : inner.split(',').map((s) => s.trim());
+      return JSON.stringify(raw) === JSON.stringify(targetArr);
+    }
+    return String(raw) === String(value);
+  }
+  if (type === 'neq') return String(raw) !== String(value);
+  if (type === 'is') return value === null ? (raw === null || raw === undefined) : raw === value;
+  if (type === 'not') {
+    if (op === 'is') return !matchFilterCondition(item, { type: 'is', column, value });
+    if (op === 'eq') return !matchFilterCondition(item, { type: 'eq', column, value });
+    if (op === 'ilike') return !matchFilterCondition(item, { type: 'ilike', column, pattern: value });
+    return true;
+  }
+  if (type === 'ilike') return matchIlike(raw, pattern);
+  if (type === 'in') {
+    const setVals = new Set(values.map((v) => String(v)));
+    return setVals.has(String(raw));
+  }
+  if (type === 'contains') {
+    const arr = Array.isArray(raw) ? raw : [];
+    const targets = Array.isArray(value) ? value : [value];
+    return targets.every((t) => arr.includes(t));
+  }
+  if (type === 'gte') return raw !== null && raw !== undefined && String(raw) >= String(value);
+  if (type === 'lte') return raw !== null && raw !== undefined && String(raw) <= String(value);
+  if (type === 'gt') return raw !== null && raw !== undefined && String(raw) > String(value);
+  if (type === 'lt') return raw !== null && raw !== undefined && String(raw) < String(value);
+  return true;
+}
+
 class MockQueryBuilder {
-  constructor(tableName, action = 'select', payload = null) {
+  constructor(tableName, action = 'select', payload = null, selectCols = '*', selectOptions = {}) {
     this.tableName = tableName;
     this.action = action;
     this.payload = payload;
+    this.selectCols = selectCols;
+    this.countMode = selectOptions?.count || null;
+    this.headOnly = Boolean(selectOptions?.head);
     this.filters = [];
-    this.orderClause = null;
+    this.orderClauses = [];
     this.limitCount = null;
     this.rangeClause = null;
     this.isSingle = false;
@@ -399,6 +521,41 @@ class MockQueryBuilder {
 
   eq(column, value) {
     this.filters.push({ type: 'eq', column, value });
+    return this;
+  }
+
+  neq(column, value) {
+    this.filters.push({ type: 'neq', column, value });
+    return this;
+  }
+
+  is(column, value) {
+    this.filters.push({ type: 'is', column, value });
+    return this;
+  }
+
+  not(column, op, value) {
+    this.filters.push({ type: 'not', column, op, value });
+    return this;
+  }
+
+  gte(column, value) {
+    this.filters.push({ type: 'gte', column, value });
+    return this;
+  }
+
+  lte(column, value) {
+    this.filters.push({ type: 'lte', column, value });
+    return this;
+  }
+
+  gt(column, value) {
+    this.filters.push({ type: 'gt', column, value });
+    return this;
+  }
+
+  lt(column, value) {
+    this.filters.push({ type: 'lt', column, value });
     return this;
   }
 
@@ -412,13 +569,27 @@ class MockQueryBuilder {
     return this;
   }
 
-  order(column, options = {}) {
-    this.orderClause = { column, ascending: options.ascending !== false };
+  contains(column, value) {
+    this.filters.push({ type: 'contains', column, value });
     return this;
   }
 
-  select(cols = '*') {
+  or(expr) {
+    this.filters.push({ type: 'or', expr });
+    return this;
+  }
+
+  order(column, options = {}) {
+    this.orderClauses.push({ column, ascending: options.ascending !== false });
+    return this;
+  }
+
+  select(cols = '*', options = {}) {
     this.selectCols = cols;
+    if (options && typeof options === 'object') {
+      if (options.count !== undefined) this.countMode = options.count;
+      if (options.head !== undefined) this.headOnly = Boolean(options.head);
+    }
     return this;
   }
 
@@ -447,7 +618,26 @@ class MockQueryBuilder {
 
     if (this.action === 'select') {
       const queryById = this.filters.some(f => f.type === 'eq' && f.column === 'id');
-      let result = list.filter(item => {
+      let workingList = list;
+
+      if (this.tableName === 'donaciones' && String(this.selectCols || '').includes('donantes')) {
+        const donantesList = getTableData('donantes');
+        const donantesMap = new Map(donantesList.map((d) => [String(d.id), d]));
+        workingList = list.map((item) => {
+          const d = donantesMap.get(String(item.donante_id));
+          return {
+            ...item,
+            donantes: d ? {
+              id: d.id,
+              nombre: d.nombre,
+              documento: d.documento,
+              vinculaciones: Array.isArray(d.vinculaciones) ? d.vinculaciones : []
+            } : null
+          };
+        });
+      }
+
+      let result = workingList.filter(item => {
         if (this.tableName === 'profiles' && !queryById && isHiddenDevRecord(item)) {
           return false;
         }
@@ -455,30 +645,24 @@ class MockQueryBuilder {
           return false;
         }
         for (const f of this.filters) {
-          if (f.type === 'eq') {
-            if (String(item[f.column]) !== String(f.value)) return false;
-          } else if (f.type === 'ilike') {
-            const cleanPattern = String(f.pattern).replace(/[%_\\]/g, '').toLowerCase();
-            const val = String(item[f.column] || '').toLowerCase();
-            if (!val.includes(cleanPattern)) return false;
-          } else if (f.type === 'in') {
-            const setVals = new Set(f.values.map(v => String(v)));
-            if (!setVals.has(String(item[f.column]))) return false;
-          }
+          if (!matchFilterCondition(item, f)) return false;
         }
         return true;
       });
 
-      if (this.orderClause) {
-        const { column, ascending } = this.orderClause;
+      if (this.orderClauses.length > 0) {
         result.sort((a, b) => {
-          const valA = a[column] ?? '';
-          const valB = b[column] ?? '';
-          if (valA < valB) return ascending ? -1 : 1;
-          if (valA > valB) return ascending ? 1 : -1;
+          for (const { column, ascending } of this.orderClauses) {
+            const valA = getNestedField(a, column) ?? '';
+            const valB = getNestedField(b, column) ?? '';
+            if (valA < valB) return ascending ? -1 : 1;
+            if (valA > valB) return ascending ? 1 : -1;
+          }
           return 0;
         });
       }
+
+      const totalMatchedCount = result.length;
 
       if (this.rangeClause !== null) {
         const { desde, hasta } = this.rangeClause;
@@ -507,9 +691,17 @@ class MockQueryBuilder {
       }
 
       if (this.isSingle) {
-        return { data: result[0] || null, error: null };
+        return {
+          data: result[0] || null,
+          count: this.countMode === 'exact' ? totalMatchedCount : null,
+          error: null
+        };
       }
-      return { data: result, error: null };
+      return {
+        data: this.headOnly ? null : result,
+        count: this.countMode === 'exact' ? totalMatchedCount : null,
+        error: null
+      };
     }
 
     if (this.action === 'insert') {
@@ -556,10 +748,7 @@ class MockQueryBuilder {
 
     if (this.action === 'update') {
       const updatedList = list.map(item => {
-        const matches = this.filters.every(f => {
-          if (f.type === 'eq') return String(item[f.column]) === String(f.value);
-          return true;
-        });
+        const matches = this.filters.every(f => matchFilterCondition(item, f));
         if (matches) {
           return { ...item, ...this.payload, updated_at: new Date().toISOString() };
         }
@@ -572,10 +761,7 @@ class MockQueryBuilder {
 
     if (this.action === 'delete') {
       const remaining = list.filter(item => {
-        const matches = this.filters.every(f => {
-          if (f.type === 'eq') return String(item[f.column]) === String(f.value);
-          return true;
-        });
+        const matches = this.filters.every(f => matchFilterCondition(item, f));
         return !matches;
       });
 
@@ -599,12 +785,35 @@ function notifyAuth(event, session) {
   });
 }
 
+function esDonanteIncompletoMock(d) {
+  if (!d) return true;
+  const docVacio = !d.documento || String(d.documento).trim() === '';
+  const telVacio = !d.telefono || String(d.telefono).trim() === '';
+  const correoVacio = !d.correo || String(d.correo).trim() === '';
+  const nombreVacio = !d.nombre || String(d.nombre).trim() === '' || d.nombre === 'Sin nombre registrado';
+  const tipoVacio = !d.tipo || String(d.tipo).trim() === '';
+  const periVacia = !d.periodicidad || String(d.periodicidad).trim() === '';
+  return docVacio || telVacio || correoVacio || nombreVacio || tipoVacio || periVacia;
+}
+
+function coincideVincMock(vincRaw, filtro) {
+  if (!filtro) return true;
+  const v = Array.isArray(vincRaw) ? vincRaw : [];
+  if (filtro === 'padrino') return v.includes('Padrino');
+  if (filtro === 'beneficiario') return v.includes('Beneficiario');
+  if (filtro === 'solo_padrino') return v.includes('Padrino') && v.length === 1;
+  if (filtro === 'solo_beneficiario') return v.includes('Beneficiario') && v.length === 1;
+  if (filtro === 'ambos') return v.includes('Padrino') && v.includes('Beneficiario');
+  if (filtro === 'sin_clasificacion') return v.length === 0;
+  return true;
+}
+
 export function createMockSupabaseClient() {
   return {
     from(tableName) {
       return {
-        select(_cols = '*') {
-          return new MockQueryBuilder(tableName, 'select');
+        select(cols = '*', options = {}) {
+          return new MockQueryBuilder(tableName, 'select', null, cols, options);
         },
         insert(payload) {
           return new MockQueryBuilder(tableName, 'insert', payload);
@@ -708,6 +917,201 @@ export function createMockSupabaseClient() {
 
       if (fnName === 'admin_cambiar_password') {
         return { data: { success: true }, error: null };
+      }
+
+      if (fnName === 'buscar_donantes_paginados') {
+        const list = [...getTableData('donantes')];
+        const term = normalizeTextMock(args.p_termino || '');
+        const vinc = String(args.p_vinculacion || '').trim();
+        const tipo = String(args.p_tipo || '').trim();
+        const peri = String(args.p_periodicidad || '').trim();
+        const estado = String(args.p_estado || '').trim();
+        const orden = String(args.p_orden || 'nombre_asc').trim();
+        const desde = Math.max(0, parseInt(args.p_desde ?? 0, 10) || 0);
+        const hasta = Math.max(desde, parseInt(args.p_hasta ?? 24, 10) || 24);
+        const kwIncomp = term.includes('incomplet') || term.includes('sin') || term.includes('falt');
+
+        const filtrados = list.filter((d) => {
+          if (!d) return false;
+          const incomp = esDonanteIncompletoMock(d);
+          if (term) {
+            const vTxt = normalizeTextMock((d.vinculaciones || []).join(' '));
+            const matchTxt = normalizeTextMock(d.nombre).includes(term)
+              || normalizeTextMock(d.documento).includes(term)
+              || normalizeTextMock(d.telefono).includes(term)
+              || normalizeTextMock(d.correo).includes(term)
+              || normalizeTextMock(d.nota).includes(term)
+              || vTxt.includes(term)
+              || (kwIncomp && incomp);
+            if (!matchTxt) return false;
+          }
+          if (estado === 'incompletos' && !incomp) return false;
+          if (estado && estado !== 'incompletos' && d.estado !== estado) return false;
+          if (tipo && d.tipo !== tipo) return false;
+          if (peri && d.periodicidad !== peri) return false;
+          if (!coincideVincMock(d.vinculaciones, vinc)) return false;
+          return true;
+        });
+
+        filtrados.sort((a, b) => {
+          if (orden === 'nombre_desc') {
+            const cmp = String(b.nombre || '').localeCompare(String(a.nombre || ''), 'es', { sensitivity: 'base' });
+            if (cmp !== 0) return cmp;
+          } else if (orden === 'creacion_desc') {
+            const diff = String(b.created_at || b.fecha_registro || '').localeCompare(String(a.created_at || a.fecha_registro || ''));
+            if (diff !== 0) return diff;
+          } else if (orden === 'creacion_asc') {
+            const diff = String(a.created_at || a.fecha_registro || '').localeCompare(String(b.created_at || b.fecha_registro || ''));
+            if (diff !== 0) return diff;
+          } else if (orden === 'actualizacion_desc') {
+            const diff = String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || ''));
+            if (diff !== 0) return diff;
+          } else {
+            const cmp = String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' });
+            if (cmp !== 0) return cmp;
+          }
+          return String(a.id || '').localeCompare(String(b.id || ''));
+        });
+
+        const totalCount = filtrados.length;
+        const pageRows = filtrados.slice(desde, hasta + 1).map((r) => ({ ...r, total_count: totalCount }));
+        return { data: pageRows, error: null };
+      }
+
+      if (fnName === 'buscar_donaciones_paginadas') {
+        const donantesList = getTableData('donantes');
+        const mapDon = new Map(donantesList.map((d) => [String(d.id), d]));
+        const list = [...getTableData('donaciones')];
+        const term = normalizeTextMock(args.p_termino || '');
+        const dest = String(args.p_destinacion || '').trim();
+        const vinc = String(args.p_vinculacion || '').trim();
+        const medio = normalizeTextMock(args.p_medio || '');
+        const moneda = String(args.p_moneda || '').trim().toUpperCase();
+        const mes = String(args.p_mes || '').trim();
+        const fDesde = args.p_fecha_desde ? String(args.p_fecha_desde).slice(0, 10) : '';
+        const fHasta = args.p_fecha_hasta ? String(args.p_fecha_hasta).slice(0, 10) : '';
+        const orden = String(args.p_orden || 'fecha_desc').trim();
+        const tasaUsd = Number(args.p_tasa_usd) || 4000;
+        const tasaEur = Number(args.p_tasa_eur) || 4400;
+        const desde = Math.max(0, parseInt(args.p_desde ?? 0, 10) || 0);
+        const hasta = Math.max(desde, parseInt(args.p_hasta ?? 24, 10) || 24);
+        const kwIncomp = term.includes('incomplet') || term.includes('sin') || term.includes('falt');
+
+        const normCOP = (dn) => {
+          const mon = String(dn.moneda_aporte || 'COP').toUpperCase();
+          const m = Number(dn.monto) || 0;
+          if (mon === 'USD') return m * tasaUsd;
+          if (mon === 'EUR') return m * tasaEur;
+          return m;
+        };
+
+        const esIncomp = (dn, don) => {
+          const fechaVacia = !dn.fecha || String(dn.fecha).trim() === '' || dn.fecha === 'Sin fecha';
+          const donIncomp = !don || !dn.donante_id || !don.nombre || don.nombre.toLowerCase().includes('sin vincular') || don.nombre.toLowerCase().includes('sin registrar') || !don.documento;
+          const montoIncomp = !dn.monto || Number(dn.monto) <= 0;
+          const medIncomp = !dn.medio || String(dn.medio).trim() === '' || dn.medio === 'No especificado';
+          const dstIncomp = !dn.destinacion || String(dn.destinacion).trim() === '' || dn.destinacion === 'No especificada';
+          const cmpIncomp = !dn.comprobante || String(dn.comprobante).trim() === '' || dn.comprobante === 'S/N' || dn.comprobante === 'N/A';
+          return fechaVacia || donIncomp || montoIncomp || medIncomp || dstIncomp || cmpIncomp;
+        };
+
+        const filtrados = list.filter((dn) => {
+          if (!dn) return false;
+          const don = dn.donante_id !== null && dn.donante_id !== undefined ? (mapDon.get(String(dn.donante_id)) || null) : null;
+          const incomp = esIncomp(dn, don);
+          if (term) {
+            const matchTxt = normalizeTextMock(dn.comprobante).includes(term)
+              || normalizeTextMock(don?.nombre).includes(term)
+              || normalizeTextMock(don?.documento).includes(term)
+              || normalizeTextMock(dn.destinacion).includes(term)
+              || normalizeTextMock(dn.medio).includes(term)
+              || normalizeTextMock(dn.nota).includes(term)
+              || String(dn.monto ?? '').toLowerCase().includes(term)
+              || normalizeTextMock(dn.moneda_aporte || 'COP').includes(term)
+              || normalizeTextMock((don?.vinculaciones || []).join(' ')).includes(term)
+              || (kwIncomp && incomp);
+            if (!matchTxt) return false;
+          }
+          const fIso = String(dn.fecha || '').slice(0, 10);
+          if (mes && !String(dn.fecha || '').startsWith(mes)) return false;
+          if (fDesde && (!fIso || fIso < fDesde)) return false;
+          if (fHasta && (!fIso || fIso > fHasta)) return false;
+          if (dest === 'incompletas' && !incomp) return false;
+          if (dest && dest !== 'incompletas' && dn.destinacion !== dest) return false;
+          if (medio && normalizeTextMock(dn.medio) !== medio) return false;
+          if (moneda && String(dn.moneda_aporte || 'COP').toUpperCase() !== moneda) return false;
+          if (vinc && (!don || !coincideVincMock(don.vinculaciones, vinc))) return false;
+          return true;
+        });
+
+        filtrados.sort((a, b) => {
+          const donA = mapDon.get(String(a.donante_id));
+          const donB = mapDon.get(String(b.donante_id));
+          if (orden === 'fecha_asc') {
+            const cmp = String(a.fecha || '').localeCompare(String(b.fecha || ''));
+            if (cmp !== 0) return cmp;
+          } else if (orden === 'monto_desc' || orden === 'monto_asc') {
+            const diff = orden === 'monto_desc' ? normCOP(b) - normCOP(a) : normCOP(a) - normCOP(b);
+            if (diff !== 0) return diff;
+          } else if (orden === 'donante_asc' || orden === 'donante_desc') {
+            const nA = String(donA?.nombre || 'ZZZ Sin vincular');
+            const nB = String(donB?.nombre || 'ZZZ Sin vincular');
+            const cmp = nA.localeCompare(nB, 'es', { sensitivity: 'base' });
+            if (cmp !== 0) return orden === 'donante_asc' ? cmp : -cmp;
+          } else {
+            const cmp = String(b.fecha || '').localeCompare(String(a.fecha || ''));
+            if (cmp !== 0) return cmp;
+          }
+          const cmpFechaTie = String(b.fecha || '').localeCompare(String(a.fecha || ''));
+          if (cmpFechaTie !== 0) return cmpFechaTie;
+          const cmpCreated = String(b.created_at || '').localeCompare(String(a.created_at || ''));
+          if (cmpCreated !== 0) return cmpCreated;
+          return String(a.id || '').localeCompare(String(b.id || ''));
+        });
+
+        const totalCount = filtrados.length;
+        const pageRows = filtrados.slice(desde, hasta + 1).map((dn) => {
+          const don = mapDon.get(String(dn.donante_id));
+          return {
+            ...dn,
+            donante_nombre: don?.nombre || null,
+            donante_documento: don?.documento || null,
+            donante_vinculaciones: Array.isArray(don?.vinculaciones) ? don.vinculaciones : [],
+            total_count: totalCount
+          };
+        });
+        return { data: pageRows, error: null };
+      }
+
+      if (fnName === 'obtener_resumen_dashboard_crm') {
+        const anio = parseInt(args.p_anio ?? new Date().getFullYear(), 10);
+        const mes = parseInt(args.p_mes ?? (new Date().getMonth() + 1), 10);
+        const tasaUsd = Number(args.p_tasa_usd) || 4000;
+        const tasaEur = Number(args.p_tasa_eur) || 4400;
+        const donaciones = getTableData('donaciones');
+        const donantes = getTableData('donantes');
+        let totalCop = 0;
+        let mesCop = 0;
+        for (const d of donaciones) {
+          const mon = String(d.moneda_aporte || 'COP').toUpperCase();
+          const m = Number(d.monto) || 0;
+          const cop = mon === 'USD' ? m * tasaUsd : (mon === 'EUR' ? m * tasaEur : m);
+          totalCop += cop;
+          const parts = String(d.fecha || '').split('-');
+          if (parseInt(parts[0], 10) === anio && parseInt(parts[1], 10) === mes) {
+            mesCop += cop;
+          }
+        }
+        return {
+          data: {
+            total_cop: totalCop,
+            mes_cop: mesCop,
+            total_donaciones: donaciones.length,
+            total_donantes: donantes.length,
+            donantes_activos: donantes.filter((d) => d && d.estado === 'Activo').length
+          },
+          error: null
+        };
       }
 
       return { data: null, error: null };

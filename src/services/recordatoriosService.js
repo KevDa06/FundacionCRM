@@ -7,6 +7,7 @@ import { supabaseClient } from './supabase.js';
 
 const COLUMNAS_RECORDATORIOS = 'id, donante_id, fecha_recordatorio, estado_recordatorio, monto_recordatorio, nota_recordatorio, created_at, updated_at';
 const COLUMNAS_RECORDATORIOS_CON_DONANTE = `${COLUMNAS_RECORDATORIOS}, donantes(nombre, documento, telefono, correo)`;
+const TAMANO_LOTE_DEFAULT = 1000;
 
 // 1. Obtener todos los recordatorios con los datos del donante asociado
 export const obtenerRecordatorios = async ({ desde, hasta, orden = 'fecha_recordatorio', ascendente = true } = {}) => {
@@ -24,6 +25,7 @@ export const obtenerRecordatorios = async ({ desde, hasta, orden = 'fecha_record
                 .from('recordatorios_donacion')
                 .select(COLUMNAS_RECORDATORIOS_CON_DONANTE)
                 .order(orden, { ascending: ascendente })
+                .order('id', { ascending: true })
         );
         const resConRelacion = await queryRelacion;
 
@@ -39,6 +41,7 @@ export const obtenerRecordatorios = async ({ desde, hasta, orden = 'fecha_record
                 .from('recordatorios_donacion')
                 .select(COLUMNAS_RECORDATORIOS)
                 .order(orden, { ascending: ascendente })
+                .order('id', { ascending: true })
         );
 
         return resDirecta;
@@ -49,9 +52,32 @@ export const obtenerRecordatorios = async ({ desde, hasta, orden = 'fecha_record
                 .from('recordatorios_donacion')
                 .select(COLUMNAS_RECORDATORIOS)
                 .order(orden, { ascending: ascendente })
+                .order('id', { ascending: true })
         );
     }
 };
+
+export async function listarTodos({ batchSize = TAMANO_LOTE_DEFAULT, orden = 'fecha_recordatorio', ascendente = true } = {}) {
+    const tamano = Number.isInteger(batchSize) && batchSize > 0 ? batchSize : TAMANO_LOTE_DEFAULT;
+    const todos = [];
+    let desde = 0;
+
+    while (true) {
+        const hasta = desde + tamano - 1;
+        const { data, error } = await obtenerRecordatorios({ desde, hasta, orden, ascendente });
+        if (error) {
+            return { data: todos, error };
+        }
+        const lote = Array.isArray(data) ? data : [];
+        todos.push(...lote);
+        if (lote.length < tamano) {
+            break;
+        }
+        desde += tamano;
+    }
+
+    return { data: todos, error: null };
+}
 
 // Alias para compatibilidad
 export const listar = (opciones = {}) => obtenerRecordatorios(opciones);

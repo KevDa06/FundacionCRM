@@ -355,6 +355,7 @@ export function mostrarNotificacion(tipo, titulo, mensaje, callbackConfirmacion 
  * Cierra el modal de diálogo de confirmación
  */
 export function cerrarNotificacion() {
+    if (typeof document === 'undefined') return;
     const modal = document.getElementById('modal-notificacion');
     if (modal) {
         modal.classList.add('hidden');
@@ -366,6 +367,7 @@ export function cerrarNotificacion() {
  * Limpia todos los toasts actualmente visibles
  */
 export function limpiarTodosLosToasts() {
+    if (typeof document === 'undefined') return;
     const container = document.getElementById('toast-container');
     if (container) {
         container.innerHTML = '';

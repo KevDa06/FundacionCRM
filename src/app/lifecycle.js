@@ -15,7 +15,11 @@ import {
 
 import {
     cargarPerfilUsuario,
-    cerrarSesion as cerrarSesionAuth
+    cerrarSesion as cerrarSesionAuth,
+    getSesionEpoch,
+    avanzarSesionEpoch,
+    getUsuarioActual,
+    limpiarUsuarioActual
 } from '../services/auth.js';
 
 import { store } from '../state/store.js';
@@ -30,7 +34,9 @@ import {
 import {
     limpiarDatosSesion,
     iniciarControlInactividad,
-    registrarCallbackIniciarApp
+    registrarCallbackIniciarApp,
+    programarTemporizadorResumen,
+    cancelarTemporizadorResumen
 } from '../controllers/session.js';
 
 import { cargarDatosSupabase } from '../controllers/dataSync.js';
@@ -48,7 +54,7 @@ let authListenerSuscrito = false;
  * Inicializa los módulos operativos, datos y temporizadores tras autenticar al usuario.
  */
 export async function iniciarApp(opciones = {}) {
-    const { onDespuesDeSincronizar } = opciones;
+    const { onDespuesDeSincronizar, epoch = getSesionEpoch() } = opciones;
     const hoy = new Date();
     const filtroAnio = typeof document !== 'undefined' ? document.getElementById('filtro-anio') : null;
     const filtroMes = typeof document !== 'undefined' ? document.getElementById('filtro-mes-select') : null;
@@ -61,9 +67,16 @@ export async function iniciarApp(opciones = {}) {
     actualizarControlesFiltro();
 
     await Promise.all([
-        cargarDestinaciones().then(() => renderizarDestinaciones()),
+        cargarDestinaciones().then(() => {
+            if (epoch !== getSesionEpoch() || !getUsuarioActual()) return;
+            renderizarDestinaciones();
+        }),
         cargarDatosSupabase()
     ]);
+
+    if (epoch !== getSesionEpoch() || !getUsuarioActual()) {
+        return;
+    }
 
     // Iniciar sistema de verificación autónoma en segundo plano (chequea donantes cada 3 min y en cambios)
     iniciarSistemaVerificacionSegundoPlano();
@@ -76,7 +89,7 @@ export async function iniciarApp(opciones = {}) {
 
     if (typeof sessionStorage !== 'undefined' && !sessionStorage.getItem(STORAGE_KEYS.RESUMEN_MOSTRADO)) {
         sessionStorage.setItem(STORAGE_KEYS.RESUMEN_MOSTRADO, 'true');
-        setTimeout(() => {
+        programarTemporizadorResumen(() => {
             mostrarModalResumenInicio();
         }, 500);
     }
@@ -148,6 +161,9 @@ export async function ejecutarArranqueAplicacion(hooks = {}) {
         authListenerSuscrito = true;
         supabaseClient.auth.onAuthStateChange((event) => {
             if (event === 'SIGNED_OUT') {
+                avanzarSesionEpoch();
+                cancelarTemporizadorResumen();
+                limpiarUsuarioActual();
                 limpiarAlmacenamientoVistas();
                 setCurrentView(VISTAS.DASHBOARD);
                 renderView(VISTAS.DASHBOARD);
@@ -159,10 +175,15 @@ export async function ejecutarArranqueAplicacion(hooks = {}) {
         });
     }
 
+    const epochArranque = getSesionEpoch();
     try {
         const { data: { session } } = await supabaseClient.auth.getSession();
+        if (epochArranque !== getSesionEpoch()) return;
+
         if (session && session.user) {
-            const perfil = await cargarPerfilUsuario(session.user.id);
+            const perfil = await cargarPerfilUsuario(session.user.id, { epoch: epochArranque });
+            if (epochArranque !== getSesionEpoch()) return;
+
             if (!perfil || perfil.activo === false) {
                 await cerrarSesionAuth();
                 limpiarDatosSesion();
@@ -176,7 +197,7 @@ export async function ejecutarArranqueAplicacion(hooks = {}) {
             if (lockScreen) lockScreen.classList.add('hidden');
             setCurrentView(VISTAS.DASHBOARD);
             renderView(VISTAS.DASHBOARD);
-            await iniciarApp({ onDespuesDeSincronizar });
+            await iniciarApp({ epoch: epochArranque, onDespuesDeSincronizar });
         } else {
             const lockScreen = document.getElementById('lock-screen');
             if (lockScreen) lockScreen.classList.remove('hidden');

@@ -20,7 +20,7 @@ function loadMigrations() {
 describe('Integridad y orden de migraciones Supabase consolidadas (supabase/migrations)', () => {
     const migrations = loadMigrations();
 
-    it('debe tener exactamente las 6 migraciones consolidadas en orden cronológico estricto', () => {
+    it('debe tener exactamente las 7 migraciones consolidadas en orden cronológico estricto', () => {
         assert.deepEqual(
             migrations.map((m) => m.file),
             [
@@ -29,7 +29,8 @@ describe('Integridad y orden de migraciones Supabase consolidadas (supabase/migr
                 '20260907_funciones_rpc_crm.sql',
                 '20260908_endurecimiento_auth_rls_y_constraints.sql',
                 '20261201_vinculaciones_personas_y_filtros.sql',
-                '20261210_auditoria_integridad_auth_y_hardening.sql'
+                '20261210_auditoria_integridad_auth_y_hardening.sql',
+                '20261211_estabilizacion_rls_paginacion_y_metricas.sql'
             ]
         );
     });
@@ -226,5 +227,20 @@ describe('Integridad y orden de migraciones Supabase consolidadas (supabase/migr
         assert.match(mig6Sql, /CREATE INDEX IF NOT EXISTS idx_recordatorios_fecha_estado/i);
         assert.match(mig6Sql, /REVOKE INSERT, UPDATE, DELETE ON public\.auditoria_operaciones FROM authenticated, anon/i);
         assert.match(mig6Sql, /NOTIFY pgrst,\s*'reload schema';/i);
+    });
+
+    it('debe corregir auditoria_select_admin_only con SECURITY DEFINER, crear índices deterministas y RPCs de paginación/métricas en la migración 7', () => {
+        const mig7Sql = migrations[6].sql;
+        assert.match(mig7Sql, /CREATE OR REPLACE FUNCTION public\.es_usuario_desarrollador\(p_user_id uuid\)/i);
+        assert.match(mig7Sql, /SECURITY DEFINER/i);
+        assert.match(mig7Sql, /REVOKE ALL ON FUNCTION public\.es_usuario_desarrollador\(uuid\) FROM PUBLIC,\s*anon/i);
+        assert.match(mig7Sql, /NOT public\.es_usuario_desarrollador\(auditoria_operaciones\.usuario_id\)/i);
+        assert.match(mig7Sql, /CREATE POLICY "profiles_delete_admin_hierarchy" ON public\.profiles/i);
+        assert.match(mig7Sql, /CREATE INDEX IF NOT EXISTS idx_donantes_nombre_id_asc/i);
+        assert.match(mig7Sql, /CREATE INDEX IF NOT EXISTS idx_donaciones_fecha_id_desc/i);
+        assert.match(mig7Sql, /CREATE OR REPLACE FUNCTION public\.buscar_donantes_paginados/i);
+        assert.match(mig7Sql, /CREATE OR REPLACE FUNCTION public\.buscar_donaciones_paginadas/i);
+        assert.match(mig7Sql, /CREATE OR REPLACE FUNCTION public\.obtener_resumen_dashboard_crm/i);
+        assert.match(mig7Sql, /NOTIFY pgrst,\s*'reload schema';/i);
     });
 });

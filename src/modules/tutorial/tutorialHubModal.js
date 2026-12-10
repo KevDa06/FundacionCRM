@@ -183,6 +183,7 @@ export function renderizarHubTutoriales({
 }
 
 export function cerrarHubTutorialesDOM() {
+    if (typeof document === 'undefined') return;
     const modal = document.getElementById('modal-centro-tutoriales');
     if (modal) modal.remove();
 }

@@ -14,9 +14,14 @@ import {
 
 let listaAuditoriaGlobal = [];
 let paginaActualAuditoria = 1;
+let modoAuditoriaFuente = 'servidor';
+let totalAuditoriaServidor = 0;
+let consultaAuditoriaSeq = 0;
 
 export function setListaAuditoria(lista) {
     listaAuditoriaGlobal = Array.isArray(lista) ? lista.filter(a => !esUsuarioOcultoCRM(a)) : [];
+    totalAuditoriaServidor = listaAuditoriaGlobal.length;
+    modoAuditoriaFuente = 'memoria';
     paginaActualAuditoria = 1;
 }
 
@@ -31,11 +36,17 @@ export function resetearPaginacionAuditoria() {
 export function cambiarPaginaAuditoria(nuevaPagina) {
     const p = parseInt(nuevaPagina, 10);
     paginaActualAuditoria = Number.isFinite(p) && p >= 1 ? p : 1;
+    const busqueda = (document.getElementById('filtro-auditoria-busqueda')?.value || '').trim();
+    if (modoAuditoriaFuente === 'servidor' && !busqueda) {
+        return cargarYRenderizarAuditoria({ mantenerPagina: true });
+    }
     renderizarTablaAuditoria();
 }
 
 export function limpiarListaAuditoria() {
     listaAuditoriaGlobal = [];
+    totalAuditoriaServidor = 0;
+    modoAuditoriaFuente = 'servidor';
     paginaActualAuditoria = 1;
 }
 
@@ -340,12 +351,13 @@ export function renderizarComparativaAuditoria(operacion, datosAnteriores, datos
     `;
 }
 
-export async function cargarYRenderizarAuditoria({ desde, hasta, limite = 200 } = {}) {
+export async function cargarYRenderizarAuditoria({ desde, hasta, limite, mantenerPagina = false } = {}) {
     if (!tienePermiso('ver_auditoria')) {
         mostrarNotificacion('peligro', 'Acceso Restringido', 'Solo administradores pueden consultar los registros de auditoría.');
         return;
     }
 
+    const reqId = ++consultaAuditoriaSeq;
     const tbody = document.getElementById('tbody-auditoria');
     if (tbody) {
         tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium"><i class="fa-solid fa-circle-notch fa-spin text-xl text-purple-500 mb-2 block"></i> Consultando registros de auditoría...</td></tr>`;
@@ -353,12 +365,50 @@ export async function cargarYRenderizarAuditoria({ desde, hasta, limite = 200 } 
 
     const tablaSelect = document.getElementById('filtro-auditoria-tabla');
     const operacionSelect = document.getElementById('filtro-auditoria-operacion');
+    const busquedaInput = document.getElementById('filtro-auditoria-busqueda');
 
     const tabla = tablaSelect?.value || 'todas';
     const operacion = operacionSelect?.value || 'todas';
+    const busqueda = (busquedaInput?.value || '').trim();
+
+    if (!mantenerPagina) {
+        paginaActualAuditoria = 1;
+    }
 
     try {
-        const respuesta = await usuariosService.listarAuditoria({ tabla, operacion, limite, desde, hasta });
+        if (busqueda && desde === undefined && hasta === undefined && limite === undefined) {
+            const respuestaTodos = await usuariosService.listarAuditoriaTodos({ tabla, operacion });
+            if (reqId !== consultaAuditoriaSeq) return;
+            if (respuestaTodos?.error) {
+                const errInfo = clasificarErrorSupabase(respuestaTodos.error);
+                if (tbody) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-rose-500 font-medium"><i class="fa-solid fa-circle-exclamation text-xl mb-2 block"></i> ${escaparHTML(errInfo.mensaje)}</td></tr>`;
+                }
+                return;
+            }
+            listaAuditoriaGlobal = (Array.isArray(respuestaTodos?.data) ? respuestaTodos.data : []).filter(a => !esUsuarioOcultoCRM(a));
+            totalAuditoriaServidor = listaAuditoriaGlobal.length;
+            modoAuditoriaFuente = 'memoria';
+            renderizarTablaAuditoria();
+            return;
+        }
+
+        const porPagina = REGISTROS_POR_PAGINA_DEFAULT;
+        const usarPaginacionServidor = desde === undefined && hasta === undefined && limite === undefined;
+        const rangoDesde = usarPaginacionServidor ? (paginaActualAuditoria - 1) * porPagina : desde;
+        const rangoHasta = usarPaginacionServidor ? rangoDesde + porPagina - 1 : hasta;
+
+        const respuesta = await usuariosService.listarAuditoria({
+            tabla,
+            operacion,
+            limite: limite ?? 100,
+            desde: rangoDesde,
+            hasta: rangoHasta,
+            countExact: usarPaginacionServidor
+        });
+
+        if (reqId !== consultaAuditoriaSeq) return;
+
         const data = Array.isArray(respuesta) ? respuesta : (respuesta?.data || []);
         const error = Array.isArray(respuesta) ? null : respuesta?.error;
         if (error) {
@@ -370,7 +420,14 @@ export async function cargarYRenderizarAuditoria({ desde, hasta, limite = 200 } 
         }
 
         listaAuditoriaGlobal = Array.isArray(data) ? data.filter(a => !esUsuarioOcultoCRM(a)) : [];
-        paginaActualAuditoria = 1;
+        if (usarPaginacionServidor) {
+            const countSrv = Array.isArray(respuesta) ? data.length : respuesta?.count;
+            totalAuditoriaServidor = Number.isFinite(Number(countSrv)) ? Number(countSrv) : listaAuditoriaGlobal.length;
+            modoAuditoriaFuente = 'servidor';
+        } else {
+            totalAuditoriaServidor = listaAuditoriaGlobal.length;
+            modoAuditoriaFuente = 'memoria';
+        }
         renderizarTablaAuditoria();
     } catch (err) {
         console.error('Error al listar auditoría:', err);
@@ -382,6 +439,13 @@ export async function cargarYRenderizarAuditoria({ desde, hasta, limite = 200 } 
 
 export function filtrarTablaAuditoria() {
     paginaActualAuditoria = 1;
+    const busqueda = (document.getElementById('filtro-auditoria-busqueda')?.value || '').trim();
+    if (busqueda && modoAuditoriaFuente === 'servidor') {
+        return cargarYRenderizarAuditoria({ mantenerPagina: false });
+    }
+    if (!busqueda && modoAuditoriaFuente === 'servidor') {
+        return cargarYRenderizarAuditoria({ mantenerPagina: false });
+    }
     renderizarTablaAuditoria();
 }
 
@@ -389,7 +453,7 @@ export function renderizarTablaAuditoria() {
     if (!tienePermiso('ver_auditoria')) return;
     const tbody = document.getElementById('tbody-auditoria');
     if (!tbody) return;
-    if (tbody.dataset.delegado !== '1') {
+    if (tbody.dataset && tbody.dataset.delegado !== '1') {
         tbody.dataset.delegado = '1';
         tbody.addEventListener('click', (e) => {
             const btn = e.target.closest('button[data-audit-id], button[data-audit-idx]');
@@ -422,8 +486,27 @@ export function renderizarTablaAuditoria() {
             email.includes(busqueda) || nombre.includes(busqueda) || doc.includes(busqueda);
     });
 
-    const paginacion = paginarLista(filtrados, paginaActualAuditoria, REGISTROS_POR_PAGINA_DEFAULT);
-    paginaActualAuditoria = paginacion.paginaActual;
+    let paginacion;
+    if (modoAuditoriaFuente === 'servidor' && !busqueda) {
+        const porPagina = REGISTROS_POR_PAGINA_DEFAULT;
+        const totalRegistros = Math.max(totalAuditoriaServidor, filtrados.length);
+        const totalPaginas = Math.max(1, Math.ceil(totalRegistros / porPagina));
+        paginaActualAuditoria = Math.min(Math.max(1, paginaActualAuditoria), totalPaginas);
+        const desdeIndice = totalRegistros === 0 ? 0 : ((paginaActualAuditoria - 1) * porPagina) + 1;
+        const hastaIndice = totalRegistros === 0 ? 0 : Math.min(desdeIndice + filtrados.length - 1, totalRegistros);
+        paginacion = {
+            itemsPagina: filtrados,
+            totalRegistros,
+            totalPaginas,
+            paginaActual: paginaActualAuditoria,
+            desdeIndice,
+            hastaIndice,
+            porPagina
+        };
+    } else {
+        paginacion = paginarLista(filtrados, paginaActualAuditoria, REGISTROS_POR_PAGINA_DEFAULT);
+        paginaActualAuditoria = paginacion.paginaActual;
+    }
 
     const paginacionEl = document.getElementById('auditoria-paginacion');
     renderizarControlesPaginacion(paginacionEl, paginacion, (nuevaPagina) => {

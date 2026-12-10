@@ -3,6 +3,7 @@
  */
 import { store } from '../../state/store.js';
 import * as donantesService from '../../services/donantesService.js';
+import * as donacionesService from '../../services/donacionesService.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escaparHTML, construirLibroExcel, descargarExcel, cargarXLSX } from '../../utils/formatters.js';
@@ -22,6 +23,7 @@ import { mostrarNotificacion } from '../../components/toast.js';
 import { initImportacionDonaciones } from './importacionDonaciones.js';
 import { ejecutarVerificacionSegundoPlano } from '../../services/backgroundCheckService.js';
 import { normalizarVinculaciones, formatearVinculacionesTexto } from '../../utils/vinculaciones.js';
+import { filtrarDonantes, ordenarDonantes } from '../../utils/filtros.js';
 
 let papaCache = null;
 let papaLoadPromise = null;
@@ -58,11 +60,70 @@ export function getErroresImportacion() {
     return erroresImportacionActuales;
 }
 
+function obtenerCriteriosExportacion(tipo) {
+    if (typeof document === 'undefined') {
+        return { criterios: {}, orden: tipo === 'donantes' ? 'nombre_asc' : 'fecha_desc' };
+    }
+    if (tipo === 'donantes') {
+        return {
+            criterios: {
+                termino: document.getElementById('buscar-donante')?.value || '',
+                vinculacion: document.getElementById('filtro-vinculacion-donante')?.value || '',
+                estado: document.getElementById('filtro-estado-donante')?.value || '',
+                tipo: document.getElementById('filtro-tipo-donante')?.value || '',
+                periodicidad: document.getElementById('filtro-periodicidad-donante')?.value || ''
+            },
+            orden: document.getElementById('orden-donantes')?.value || 'nombre_asc'
+        };
+    }
+    return {
+        criterios: {
+            termino: document.getElementById('buscar-donacion')?.value || '',
+            destinacion: document.getElementById('filtro-destinacion-donacion')?.value || '',
+            vinculacion: document.getElementById('filtro-vinculacion-donacion')?.value || '',
+            medio: document.getElementById('filtro-medio-donacion')?.value || '',
+            moneda: document.getElementById('filtro-moneda-donacion')?.value || '',
+            mes: document.getElementById('filtro-mes-tabla-donaciones')?.value || '',
+            fechaDesde: document.getElementById('filtro-fecha-desde-donaciones')?.value || '',
+            fechaHasta: document.getElementById('filtro-fecha-hasta-donaciones')?.value || ''
+        },
+        orden: document.getElementById('orden-donaciones')?.value || 'fecha_desc'
+    };
+}
+
 export async function exportarExcel(tipo) {
     if (!tienePermiso('exportar_excel')) {
         return mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para exportar información a Excel.');
     }
-    const datos = tipo === 'donantes' ? store.globalDonantes : store.globalDonaciones;
+
+    const { criterios, orden } = obtenerCriteriosExportacion(tipo);
+    let datos;
+
+    if (tipo === 'donantes') {
+        if (criterios.periodicidad === 'proximas3dias') {
+            datos = ordenarDonantes(filtrarDonantes(store.globalDonantes || [], criterios), orden);
+        } else {
+            const res = await donantesService.listarFiltradosCompletos(criterios, orden);
+            if (res?.error) {
+                const info = clasificarErrorSupabase(res.error);
+                return mostrarNotificacion('peligro', info.titulo, info.mensaje);
+            }
+            datos = Array.isArray(res?.data) ? res.data : [];
+        }
+    } else {
+        const res = await donacionesService.listarFiltradosCompletos(
+            criterios,
+            orden,
+            store.tasasCambio,
+            store.globalDonantes
+        );
+        if (res?.error) {
+            const info = clasificarErrorSupabase(res.error);
+            return mostrarNotificacion('peligro', info.titulo, info.mensaje);
+        }
+        datos = Array.isArray(res?.data) ? res.data : [];
+    }
+
     if (!datos || datos.length === 0) {
         return mostrarNotificacion('alerta', 'Datos Vacíos', `No hay registros de ${tipo} para exportar.`);
     }
@@ -88,9 +149,9 @@ export async function exportarExcel(tipo) {
     } else {
         nombreHoja = 'Donaciones';
         anchos = [20, 28, 16, 14, 10, 18, 24, 18, 32];
-        const donantesPorId = new Map((store.globalDonantes || []).map(x => [x.id, x]));
+        const donantesPorId = new Map((store.globalDonantes || []).map(x => [String(x.id), x]));
         filas = datos.map(d => {
-            const donante = donantesPorId.get(d.donante_id);
+            const donante = (d.donante_id !== null && d.donante_id !== undefined ? donantesPorId.get(String(d.donante_id)) : null) || d.donantes || null;
             return {
                 'Documento_Donante': donante ? (donante.documento || donante.correo || donante.id) : '',
                 'Nombre_Donante': donante ? donante.nombre : 'Desvinculado',
@@ -587,7 +648,7 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
         // Obtener lista fresca de donantes existentes en la base de datos para comprobación certera
         let donantesActuales = store.globalDonantes || [];
         try {
-            const { data: dbDons } = await donantesService.listar();
+            const { data: dbDons } = await donantesService.listarTodos();
             if (Array.isArray(dbDons) && dbDons.length > 0) {
                 donantesActuales = dbDons;
             }

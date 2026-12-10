@@ -1,5 +1,6 @@
 import { supabaseClient } from './supabase.js';
 import { normalizarVinculaciones } from '../utils/vinculaciones.js';
+import { filtrarDonantes, ordenarDonantes } from '../utils/filtros.js';
 
 const COLUMNAS_PERMITIDAS_DONANTES = [
     'id',
@@ -52,12 +53,14 @@ export function sanearDatosDonante(item) {
 }
 
 const COLUMNAS_SELECT_DONANTES = 'id, nombre, documento, tipo, fecha_nac, telefono, correo, periodicidad, estado, vinculaciones, nota, fecha_registro, created_at, updated_at';
+const TAMANO_LOTE_DEFAULT = 1000;
 
 export const listar = ({ desde, hasta, orden = 'nombre', ascendente = true } = {}) => {
     let query = supabaseClient
         .from('donantes')
         .select(COLUMNAS_SELECT_DONANTES)
-        .order(orden, { ascending: ascendente });
+        .order(orden, { ascending: ascendente })
+        .order('id', { ascending: true });
 
     if (Number.isInteger(desde) && Number.isInteger(hasta) && desde >= 0 && hasta >= desde) {
         query = query.range(desde, hasta);
@@ -65,6 +68,198 @@ export const listar = ({ desde, hasta, orden = 'nombre', ascendente = true } = {
 
     return query;
 };
+
+export async function listarTodos({ batchSize = TAMANO_LOTE_DEFAULT, orden = 'nombre', ascendente = true } = {}) {
+    const tamano = Number.isInteger(batchSize) && batchSize > 0 ? batchSize : TAMANO_LOTE_DEFAULT;
+    const todos = [];
+    let desde = 0;
+
+    while (true) {
+        const hasta = desde + tamano - 1;
+        const { data, error } = await listar({ desde, hasta, orden, ascendente });
+        if (error) {
+            return { data: todos, error };
+        }
+        const lote = Array.isArray(data) ? data : [];
+        todos.push(...lote);
+        if (lote.length < tamano) {
+            break;
+        }
+        desde += tamano;
+    }
+
+    return { data: todos, error: null };
+}
+
+function aplicarOrdenDonantesQuery(query, orden = 'nombre_asc') {
+    const modo = String(orden || 'nombre_asc').trim();
+    if (modo === 'nombre_desc') {
+        return query.order('nombre', { ascending: false }).order('id', { ascending: true });
+    }
+    if (modo === 'creacion_desc') {
+        return query.order('created_at', { ascending: false, nullsFirst: false }).order('id', { ascending: true });
+    }
+    if (modo === 'creacion_asc') {
+        return query.order('created_at', { ascending: true, nullsFirst: false }).order('id', { ascending: true });
+    }
+    if (modo === 'actualizacion_desc') {
+        return query.order('updated_at', { ascending: false, nullsFirst: false }).order('id', { ascending: true });
+    }
+    return query.order('nombre', { ascending: true }).order('id', { ascending: true });
+}
+
+function esErrorRpcNoDisponible(error) {
+    if (!error) return false;
+    const code = String(error.code || '').toUpperCase();
+    const msg = String(error.message || '').toLowerCase();
+    return code === 'PGRST202' || code === '42883' || msg.includes('could not find the function') || msg.includes('does not exist');
+}
+
+export async function listarPaginado({
+    pagina = 1,
+    porPagina = 25,
+    termino = '',
+    vinculacion = '',
+    tipo = '',
+    periodicidad = '',
+    estado = '',
+    orden = 'nombre_asc'
+} = {}) {
+    const tamano = Number.isInteger(porPagina) && porPagina > 0 ? porPagina : 25;
+    const paginaNum = Number.isFinite(Number(pagina)) ? Math.trunc(Number(pagina)) : 1;
+    const paginaSegura = Math.max(1, paginaNum);
+    const desde = (paginaSegura - 1) * tamano;
+    const hasta = desde + tamano - 1;
+
+    const terminoLimpio = String(termino || '').trim();
+    const vincLimpia = String(vinculacion || '').trim();
+    const tipoLimpio = String(tipo || '').trim();
+    const periLimpia = String(periodicidad || '').trim();
+    const estadoLimpio = String(estado || '').trim();
+    const ordenLimpio = String(orden || 'nombre_asc').trim();
+
+    const soportaConsultaDirecta =
+        terminoLimpio === '' &&
+        estadoLimpio !== 'incompletos' &&
+        periLimpia !== 'proximas3dias' &&
+        ['', 'padrino', 'beneficiario', 'ambos', 'sin_clasificacion'].includes(vincLimpia);
+
+    if (soportaConsultaDirecta) {
+        let query = supabaseClient
+            .from('donantes')
+            .select(COLUMNAS_SELECT_DONANTES, { count: 'exact' });
+
+        if (tipoLimpio) query = query.eq('tipo', tipoLimpio);
+        if (periLimpia) query = query.eq('periodicidad', periLimpia);
+        if (estadoLimpio) query = query.eq('estado', estadoLimpio);
+
+        if (vincLimpia === 'padrino') {
+            query = query.contains('vinculaciones', ['Padrino']);
+        } else if (vincLimpia === 'beneficiario') {
+            query = query.contains('vinculaciones', ['Beneficiario']);
+        } else if (vincLimpia === 'ambos') {
+            query = query.contains('vinculaciones', ['Padrino', 'Beneficiario']);
+        } else if (vincLimpia === 'sin_clasificacion') {
+            query = query.or('vinculaciones.is.null,vinculaciones.eq.{}');
+        }
+
+        query = aplicarOrdenDonantesQuery(query, ordenLimpio).range(desde, hasta);
+        const { data, count, error } = await query;
+        if (error) {
+            return { data: [], count: 0, error };
+        }
+        const rows = Array.isArray(data) ? data : [];
+        const totalCount = Number.isFinite(Number(count)) ? Number(count) : rows.length;
+        return { data: rows, count: totalCount, error: null };
+    }
+
+    if (typeof supabaseClient.rpc === 'function' && periLimpia !== 'proximas3dias') {
+        const rpcParams = {
+            p_termino: terminoLimpio || null,
+            p_vinculacion: vincLimpia || null,
+            p_tipo: tipoLimpio || null,
+            p_periodicidad: periLimpia || null,
+            p_estado: estadoLimpio || null,
+            p_orden: ordenLimpio || 'nombre_asc',
+            p_desde: desde,
+            p_hasta: hasta
+        };
+        const { data, error } = await supabaseClient.rpc('buscar_donantes_paginados', rpcParams);
+
+        if (!error && Array.isArray(data)) {
+            let totalCount = data.length > 0 && Number.isFinite(Number(data[0].total_count))
+                ? Number(data[0].total_count)
+                : 0;
+
+            if (data.length === 0 && paginaSegura > 1) {
+                const { data: probe } = await supabaseClient.rpc('buscar_donantes_paginados', {
+                    ...rpcParams,
+                    p_desde: 0,
+                    p_hasta: 0
+                });
+                if (Array.isArray(probe) && probe.length > 0 && Number.isFinite(Number(probe[0].total_count))) {
+                    totalCount = Number(probe[0].total_count);
+                }
+            }
+
+            const rows = data.map(({ total_count: _tc, ...rest }) => rest);
+            return { data: rows, count: totalCount, error: null };
+        }
+
+        if (error && !esErrorRpcNoDisponible(error)) {
+            return { data: [], count: 0, error };
+        }
+    }
+
+    // Fallback seguro si el entorno remoto aún no aplica la migración de RPCs
+    const { data: todos, error } = await listarTodos();
+    if (error) {
+        return { data: [], count: 0, error };
+    }
+    const filtrados = ordenarDonantes(
+        filtrarDonantes(todos, {
+            termino: terminoLimpio,
+            vinculacion: vincLimpia,
+            tipo: tipoLimpio,
+            periodicidad: periLimpia,
+            estado: estadoLimpio
+        }),
+        ordenLimpio
+    );
+    return {
+        data: filtrados.slice(desde, hasta + 1),
+        count: filtrados.length,
+        error: null
+    };
+}
+
+export async function listarFiltradosCompletos(criterios = {}, orden = 'nombre_asc', batchSize = TAMANO_LOTE_DEFAULT) {
+    const tamano = Number.isInteger(batchSize) && batchSize > 0 ? batchSize : TAMANO_LOTE_DEFAULT;
+    const acumulados = [];
+    let pagina = 1;
+    let total = 0;
+
+    while (true) {
+        const res = await listarPaginado({
+            ...criterios,
+            orden,
+            pagina,
+            porPagina: tamano
+        });
+        if (res.error) {
+            return { data: acumulados, count: total || acumulados.length, error: res.error };
+        }
+        total = Number.isFinite(Number(res.count)) ? Number(res.count) : total;
+        const lote = Array.isArray(res.data) ? res.data : [];
+        acumulados.push(...lote);
+        if (lote.length < tamano || (total > 0 && acumulados.length >= total)) {
+            break;
+        }
+        pagina += 1;
+    }
+
+    return { data: acumulados, count: total || acumulados.length, error: null };
+}
 
 export const insertar = async (payload) => {
     const esArray = Array.isArray(payload);

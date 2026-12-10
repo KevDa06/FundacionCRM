@@ -2,8 +2,23 @@ import { supabaseClient } from './supabase.js';
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { ROL_OCULTO_SISTEMA } from '../config/constants.js';
 
-// Estado del usuario actualmente autenticado en memoria
+// Estado del usuario actualmente autenticado en memoria y control de épocas/concurrencia
 let usuarioActual = null;
+let authAttemptSeq = 0;
+let ultimoIntentoAuth = 0;
+let sesionEpoch = 0;
+let perfilReqSeq = 0;
+
+export function getSesionEpoch() {
+    return sesionEpoch;
+}
+
+export function avanzarSesionEpoch() {
+    sesionEpoch += 1;
+    ultimoIntentoAuth = ++authAttemptSeq;
+    perfilReqSeq += 1;
+    return sesionEpoch;
+}
 
 export const PERMISOS = {
     // Lectura de módulos operativos
@@ -123,10 +138,16 @@ export function resolverEmailAuthPorDocumento(documento) {
 
 /**
  * Carga el perfil completo desde public.profiles asociado al usuario autenticado de Supabase Auth.
- * Valida estrictamente que el perfil pertenezca al authUserId autenticado y esté activo.
+ * Valida estrictamente que el perfil pertenezca al authUserId autenticado, esté activo
+ * y que la respuesta siga vigente respecto a la época de sesión y solicitudes posteriores.
  */
-export async function cargarPerfilUsuario(authUserId) {
+export async function cargarPerfilUsuario(authUserId, opciones = {}) {
     if (!authUserId) return null;
+    const {
+        epoch = sesionEpoch,
+        actualizarEstado = true
+    } = opciones;
+    const reqId = ++perfilReqSeq;
 
     try {
         const { data, error } = await supabaseClient
@@ -134,6 +155,10 @@ export async function cargarPerfilUsuario(authUserId) {
             .select('id, email, documento, nombre, rol, activo, created_at, updated_at')
             .eq('id', authUserId)
             .maybeSingle();
+
+        if (epoch !== sesionEpoch || reqId !== perfilReqSeq) {
+            return null;
+        }
 
         if (error) {
             console.error('Error al cargar perfil de usuario:', error.message || error.code || 'error');
@@ -149,7 +174,7 @@ export async function cargarPerfilUsuario(authUserId) {
             data.nombre = data.email.split('@')[0];
         }
 
-        if (data.activo === true) {
+        if (actualizarEstado && data.activo === true && epoch === sesionEpoch && reqId === perfilReqSeq) {
             usuarioActual = data;
         }
         return data;
@@ -161,14 +186,19 @@ export async function cargarPerfilUsuario(authUserId) {
 
 /**
  * Inicia sesión utilizando Documento + Contraseña con identidad única en Supabase Auth.
- * 1. Normaliza el documento y lo mapea a su correo individual único (<documento>@auth.fundacion.local o correo real).
- * 2. Ejecuta signInWithPassword contra Supabase Auth para obtener un JWT y auth.uid() propio del usuario.
- * 3. Consulta y verifica el perfil real en public.profiles (fail-closed si no existe o está inactivo).
+ * Protege contra respuestas tardías/fuera de orden y evita que una petición obsoleta
+ * ejecute signOut() o sobrescriba una sesión posterior válida.
  */
-export async function iniciarSesionConDocumento(documento, password) {
+export async function iniciarSesionConDocumento(documento, password, opciones = {}) {
     const docNormalizado = normalizarDocumento(documento);
     // Contraseña en texto plano exacta (sin .trim() ni alteraciones)
     const passwordExacta = String(password ?? '');
+    const authTimeoutMs = Number.isFinite(opciones.authTimeoutMs) && opciones.authTimeoutMs > 0
+        ? opciones.authTimeoutMs
+        : 6000;
+    const perfilTimeoutMs = Number.isFinite(opciones.perfilTimeoutMs) && opciones.perfilTimeoutMs > 0
+        ? opciones.perfilTimeoutMs
+        : 5000;
 
     // 1. Validar campos vacíos
     if (!docNormalizado || !passwordExacta) {
@@ -191,16 +221,31 @@ export async function iniciarSesionConDocumento(documento, password) {
         };
     }
 
-    // 3. Autenticar con Supabase Auth con control seguro de timeout (sin sesiones huérfanas si resuelve tarde)
+    const attemptId = ++authAttemptSeq;
+    ultimoIntentoAuth = attemptId;
+    const epochInicio = sesionEpoch;
+    const esIntentoVigente = () => attemptId === ultimoIntentoAuth && epochInicio === sesionEpoch;
+
+    const crearRespuestaObsoleta = () => ({
+        exito: false,
+        tipo: 'obsoleta',
+        cancelada: true,
+        titulo: 'Solicitud Reemplazada',
+        mensaje: 'La solicitud de inicio de sesión fue reemplazada por una operación más reciente.'
+    });
+
+    // 3. Autenticar con Supabase Auth con control seguro de timeout y época
     let authTimeoutId = null;
     let authTimedOut = false;
 
     try {
-        const authPromise = supabaseClient.auth.signInWithPassword({
-            email: emailParaAuth,
-            password: passwordExacta
-        }).then((res) => {
-            if (authTimedOut && res?.data?.session) {
+        const authPromise = Promise.resolve(
+            supabaseClient.auth.signInWithPassword({
+                email: emailParaAuth,
+                password: passwordExacta
+            })
+        ).then((res) => {
+            if (authTimedOut && res?.data?.session && esIntentoVigente()) {
                 supabaseClient.auth.signOut().catch(() => {});
             }
             return res;
@@ -210,11 +255,24 @@ export async function iniciarSesionConDocumento(documento, password) {
             authTimeoutId = setTimeout(() => {
                 authTimedOut = true;
                 reject(new Error('Tiempo de espera agotado al conectar con el servicio de autenticación.'));
-            }, 6000);
+            }, authTimeoutMs);
         });
 
-        const { data: authData, error: authError } = await Promise.race([authPromise, timeoutAuthPromise]);
-        if (authTimeoutId) clearTimeout(authTimeoutId);
+        let authResult;
+        try {
+            authResult = await Promise.race([authPromise, timeoutAuthPromise]);
+        } finally {
+            if (authTimeoutId) {
+                clearTimeout(authTimeoutId);
+                authTimeoutId = null;
+            }
+        }
+
+        if (!esIntentoVigente()) {
+            return crearRespuestaObsoleta();
+        }
+
+        const { data: authData, error: authError } = authResult || {};
 
         if (authError) {
             console.warn('Fallo de autenticación:', authError.code || authError.status || 'credenciales');
@@ -250,8 +308,11 @@ export async function iniciarSesionConDocumento(documento, password) {
         let perfilTimeoutId = null;
         let perfilTimedOut = false;
         try {
-            const perfilPromise = cargarPerfilUsuario(authData.user.id).then((res) => {
-                if (perfilTimedOut && res) {
+            const perfilPromise = cargarPerfilUsuario(authData.user.id, {
+                epoch: epochInicio,
+                actualizarEstado: false
+            }).then((res) => {
+                if (perfilTimedOut && res && esIntentoVigente()) {
                     limpiarUsuarioActual();
                     supabaseClient.auth.signOut().catch(() => {});
                 }
@@ -261,13 +322,21 @@ export async function iniciarSesionConDocumento(documento, password) {
                 perfilTimeoutId = setTimeout(() => {
                     perfilTimedOut = true;
                     reject(new Error('Perfil timeout'));
-                }, 5000);
+                }, perfilTimeoutMs);
             });
-            perfil = await Promise.race([perfilPromise, timeoutPerfilPromise]);
-            if (perfilTimeoutId) clearTimeout(perfilTimeoutId);
+            try {
+                perfil = await Promise.race([perfilPromise, timeoutPerfilPromise]);
+            } finally {
+                if (perfilTimeoutId) {
+                    clearTimeout(perfilTimeoutId);
+                    perfilTimeoutId = null;
+                }
+            }
         } catch (_perfilErr) {
-            if (perfilTimeoutId) clearTimeout(perfilTimeoutId);
             console.error('Error al verificar el perfil en base de datos.');
+            if (!esIntentoVigente()) {
+                return crearRespuestaObsoleta();
+            }
             await supabaseClient.auth.signOut().catch(() => {});
             limpiarUsuarioActual();
             return {
@@ -276,6 +345,10 @@ export async function iniciarSesionConDocumento(documento, password) {
                 titulo: 'Error de Verificación',
                 mensaje: 'No fue posible validar tu perfil en el servidor. Intenta nuevamente.'
             };
+        }
+
+        if (!esIntentoVigente()) {
+            return crearRespuestaObsoleta();
         }
 
         if (!perfil) {
@@ -293,6 +366,7 @@ export async function iniciarSesionConDocumento(documento, password) {
         if (!docNormalizado.includes('@') && perfil.documento) {
             const docPerfil = normalizarDocumento(perfil.documento);
             if (docPerfil && docPerfil !== docNormalizado) {
+                if (!esIntentoVigente()) return crearRespuestaObsoleta();
                 await supabaseClient.auth.signOut().catch(() => {});
                 limpiarUsuarioActual();
                 return {
@@ -306,6 +380,7 @@ export async function iniciarSesionConDocumento(documento, password) {
 
         // 6. Verificar si el usuario está activo
         if (perfil.activo !== true) {
+            if (!esIntentoVigente()) return crearRespuestaObsoleta();
             await supabaseClient.auth.signOut().catch(() => {});
             limpiarUsuarioActual();
             return {
@@ -314,6 +389,10 @@ export async function iniciarSesionConDocumento(documento, password) {
                 titulo: 'Cuenta Inactiva',
                 mensaje: 'Tu cuenta ha sido desactivada por el administrador. Contacta a la coordinación para más información.'
             };
+        }
+
+        if (!esIntentoVigente()) {
+            return crearRespuestaObsoleta();
         }
 
         setUsuarioActual(perfil);
@@ -325,7 +404,12 @@ export async function iniciarSesionConDocumento(documento, password) {
         };
 
     } catch (_err) {
-        if (authTimeoutId) clearTimeout(authTimeoutId);
+        if (authTimeoutId) {
+            clearTimeout(authTimeoutId);
+        }
+        if (!esIntentoVigente()) {
+            return crearRespuestaObsoleta();
+        }
         console.error('Error inesperado durante inicio de sesión.');
         return {
             exito: false,
@@ -337,9 +421,12 @@ export async function iniciarSesionConDocumento(documento, password) {
 }
 
 /**
- * Cierra la sesión en Supabase Auth y limpia el estado del usuario en memoria y almacenamiento local
+ * Cierra la sesión en Supabase Auth, invalida intentos previos en vuelo
+ * y limpia el estado del usuario en memoria y almacenamiento local.
  */
 export async function cerrarSesion() {
+    avanzarSesionEpoch();
+    limpiarUsuarioActual();
     try {
         await supabaseClient.auth.signOut();
     } catch (e) {

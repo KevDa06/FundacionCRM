@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -33,3 +34,37 @@ jobs:
 
       - name: Build application
         run: npm run build
+
+  integration-rls:
+    if: ${{ vars.RUN_RLS_INTEGRATION == 'true' || github.event_name == 'workflow_dispatch' }}
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run real Supabase RLS integration suite
+        env:
+          TEST_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
+          TEST_SUPABASE_ANON_KEY: ${{ secrets.TEST_SUPABASE_ANON_KEY }}
+          TEST_ADMIN_EMAIL: ${{ secrets.TEST_ADMIN_EMAIL }}
+          TEST_ADMIN_PASSWORD: ${{ secrets.TEST_ADMIN_PASSWORD }}
+          TEST_OPERADOR_EMAIL: ${{ secrets.TEST_OPERADOR_EMAIL }}
+          TEST_OPERADOR_PASSWORD: ${{ secrets.TEST_OPERADOR_PASSWORD }}
+          TEST_LECTOR_EMAIL: ${{ secrets.TEST_LECTOR_EMAIL }}
+          TEST_LECTOR_PASSWORD: ${{ secrets.TEST_LECTOR_PASSWORD }}
+          TEST_INACTIVO_EMAIL: ${{ secrets.TEST_INACTIVO_EMAIL }}
+          TEST_INACTIVO_PASSWORD: ${{ secrets.TEST_INACTIVO_PASSWORD }}
+          TEST_DESARROLLADOR_EMAIL: ${{ secrets.TEST_DESARROLLADOR_EMAIL }}
+          TEST_DESARROLLADOR_PASSWORD: ${{ secrets.TEST_DESARROLLADOR_PASSWORD }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+        run: npm run test:integration

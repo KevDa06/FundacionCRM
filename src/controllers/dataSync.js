@@ -45,18 +45,20 @@ export async function cargarDatosSupabase() {
         }
 
         const [resDonantes, resDonaciones, resRecordatorios] = await Promise.all([
-            donantesService.listar(),
-            donacionesService.listar(),
-            recordatoriosService.obtenerRecordatorios()
+            donantesService.listarTodos(),
+            donacionesService.listarTodos(),
+            recordatoriosService.listarTodos()
         ]);
 
         const { data: donantes, error: errDonantes } = resDonantes || {};
         if (errDonantes) throw errDonantes;
         store.globalDonantes = donantes || [];
+        store.totalDonantesBD = store.globalDonantes.length;
 
         const { data: donaciones, error: errDonaciones } = resDonaciones || {};
         if (errDonaciones) throw errDonaciones;
         store.globalDonaciones = donaciones || [];
+        store.totalDonacionesBD = store.globalDonaciones.length;
 
         const { data: recordatorios, error: errRecordatorios } = resRecordatorios || {};
         if (errRecordatorios) {
@@ -106,8 +108,8 @@ export async function cargarDatosSupabase() {
             const tabCumpleanos = document.getElementById('tab-cumpleanos');
             const tabAlertas = document.getElementById('tab-alertas');
 
-            if (tabDonantes && !tabDonantes.classList.contains('hidden')) renderizarTablaDonantes();
-            if (tabDonaciones && !tabDonaciones.classList.contains('hidden')) renderizarTablaDonaciones();
+            if (tabDonantes && !tabDonantes.classList.contains('hidden')) await renderizarTablaDonantes();
+            if (tabDonaciones && !tabDonaciones.classList.contains('hidden')) await renderizarTablaDonaciones();
             if (tabSeguimiento && !tabSeguimiento.classList.contains('hidden')) renderizarModuloSeguimiento();
             if (tabCumpleanos && !tabCumpleanos.classList.contains('hidden')) renderizarModuloCumpleanos();
             if (tabAlertas && !tabAlertas.classList.contains('hidden')) {
@@ -133,14 +135,14 @@ export async function cargarDatosSupabase() {
 /**
  * Cambia la moneda activa del sistema y regenera cálculos monetarios
  */
-export function cambiarMonedaGlobal() {
+export async function cambiarMonedaGlobal() {
     const sel = document.getElementById('selector-moneda');
     if (sel) {
         store.monedaActual = sel.value;
     }
     actualizarKPIs();
     renderizarGraficos();
-    renderizarTablaDonaciones();
+    await renderizarTablaDonaciones();
     renderizarModuloSeguimiento();
     renderizarTablaOcasionales();
 }

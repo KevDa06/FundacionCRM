@@ -145,7 +145,9 @@ function posicionarElementosSpotlight(targetSelector, preferredPlacement) {
 
 function desvincularListenersSpotlight() {
     if (rafRepositionId) {
-        cancelAnimationFrame(rafRepositionId);
+        if (typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(rafRepositionId);
+        }
         rafRepositionId = null;
     }
     if (resizeObserver) {
@@ -153,15 +155,21 @@ function desvincularListenersSpotlight() {
         resizeObserver = null;
     }
     if (resizeListener) {
-        window.removeEventListener('resize', resizeListener);
+        if (typeof window !== 'undefined') {
+            window.removeEventListener('resize', resizeListener);
+        }
         resizeListener = null;
     }
     if (scrollListener) {
-        window.removeEventListener('scroll', scrollListener, true);
+        if (typeof window !== 'undefined') {
+            window.removeEventListener('scroll', scrollListener, true);
+        }
         scrollListener = null;
     }
     if (keydownListener) {
-        document.removeEventListener('keydown', keydownListener);
+        if (typeof document !== 'undefined') {
+            document.removeEventListener('keydown', keydownListener);
+        }
         keydownListener = null;
     }
 }
@@ -364,6 +372,7 @@ export function mostrarBarraPausaTutorial({ tituloRecorrido, indice, total, onRe
  */
 export function limpiarVistaSpotlight() {
     desvincularListenersSpotlight();
+    if (typeof document === 'undefined') return;
     const root = document.getElementById('tutorial-system-root');
     if (root) {
         root.innerHTML = '';

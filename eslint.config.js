@@ -32,7 +32,7 @@ export default [
         }
     },
     {
-        files: ['scripts/**/*.js', 'tests/**/*.js', 'eslint.config.js', 'vitest.config.js'],
+        files: ['scripts/**/*.js', 'tests/**/*.js', 'eslint.config.js', 'vitest.config.js', 'vitest.integration.config.js'],
         languageOptions: {
             ecmaVersion: 'latest',
             sourceType: 'module',

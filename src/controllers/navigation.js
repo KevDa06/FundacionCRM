@@ -40,6 +40,7 @@ export function setSubTabAlertasActiva(subtab) {
  * Abre o cierra el menú lateral responsivo
  */
 export function toggleSidebar(forzarEstado = null) {
+    if (typeof document === 'undefined') return;
     const sidebar = document.getElementById('sidebar');
     const overlay = document.getElementById('sidebar-overlay');
 
@@ -99,6 +100,8 @@ export function cambiarTab(tabId) {
     } catch (_e) {
         // Ignorar excepciones de almacenamiento en iframe restrictivo
     }
+
+    if (typeof document === 'undefined') return;
 
     const baseSidebarBtnClasses = 'sidebar-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2';
     const inactiveSidebarBtnClasses = `${baseSidebarBtnClasses} font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900`;

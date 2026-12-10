@@ -1,82 +1,30 @@
+# Walkthrough — Segunda fase de auditoría y estabilización de FundaciónCRM
+
 # Security Summary
 
-## Reviewed Files
-- `src/services/supabase.js`
-- `src/services/auth.js`
-- `src/services/usuariosService.js`
-- `src/services/mockSupabaseClient.js`
-- `src/services/donantesService.js`
-- `src/services/destinacionesService.js`
-- `src/components/dbConfigModal.js`
-- `src/components/dbErrorScreen.js`
-- `src/components/toast.js`
-- `src/controllers/session.js`
-- `src/controllers/dataSync.js`
-- `src/modules/importacion/index.js`
-- `src/modules/importacion/importacionDonaciones.js`
-- `src/modules/usuarios/index.js`
-- `src/modules/auditoria/index.js`
-- `src/modules/retencion/recordatorios.js`
-- `src/modules/retencion/resumenModal.js`
-- `src/utils/paginacion.js`
-- `supabase/functions/gestion-usuarios/index.ts`
-- `supabase/migrations/20260905_esquema_base_crm.sql`
-- `supabase/migrations/20260906_seguridad_rbac_auditoria_y_usuarios.sql`
-- `supabase/migrations/20260907_funciones_rpc_crm.sql`
-- `supabase/migrations/20260908_endurecimiento_auth_rls_y_constraints.sql`
-- `supabase/migrations/20261201_vinculaciones_personas_y_filtros.sql`
-- `supabase/migrations/20261210_auditoria_integridad_auth_y_hardening.sql`
-- `.github/workflows/ci.yml`
-- `tests/unit/*.test.js`
-- `tests/vitest/*.test.js`
-- `tests/integration/rls.test.js`
-
-## Issues Resolved
-1. **Strict Production vs. Mock Isolation (`src/services/supabase.js`, `src/components/dbConfigModal.js`, `src/components/dbErrorScreen.js`):**
-   - Disabled automatic Mock activation and ignored `localStorage` credential/mock overrides in production (`PROD === true`), failing closed unless `VITE_ENABLE_MOCK === 'true'` is explicitly set.
-   - Added explicit rejection for `service_role` / `supabase_admin` / `sb_secret_` keys in `esClavePrivilegiadaSupabase()` and `esCredencialSupabaseReal()`.
-   - Updated `CLAVES_MOCK_LOCALSTORAGE` in `dbConfigModal.js` to remove the real `fundacion_db_*` and `fundacion_mock_session` storage keys on reset.
-2. **Removed Hardcoded Personal Identifiers & Preserved Password Integrity (`src/config/constants.js`, `src/services/auth.js`, `src/services/mockSupabaseClient.js`, `supabase/migrations/20261210_auditoria_integridad_auth_y_hardening.sql`):**
-   - Removed personal document/email/name literals from application code, Edge Function, tests, and incremental SQL migration 6; isolated hidden developer support strictly by `rol === 'desarrollador'`.
-   - Removed `.trim()` on passwords across login (`session.js`, `auth.js`), user creation/password update (`usuarios/index.js`, `usuariosService.js`), Edge Function (`gestion-usuarios/index.ts`), and PostgreSQL RPCs (`admin_crear_usuario`, `admin_cambiar_password`).
-   - Added concurrency lock (`verificandoLogin`) on login and full DOM/store/pagination/import state cleanup on logout (`limpiarDatosSesion()`).
-3. **Edge Function Hardening (`supabase/functions/gestion-usuarios/index.ts`):**
-   - Preserved `http://localhost:3000` in CORS allowlist, verified `.select('id')` on profile updates, preserved existing `app_metadata` keys on role updates, and added rollback (`deleteUser`) if `profiles.upsert()` fails during creation.
-4. **Bulk Import & Database Integrity (`src/services/donantesService.js`, `src/modules/importacion/`, `20261210_auditoria_integridad_auth_y_hardening.sql`):**
-   - Populated `fallidos[]` in `donantesService.insertar()` and surfaced zero-inserted failures in `finalizarImportacionDonantes()`.
-   - Added concurrent import lock (`importacionEnCurso`), `resetearEstadoImportacionDonaciones()`, $O(N+M)$ indexed donor lookup, and ID remapping via `buscarPorDocumento` when a donor already exists in PostgreSQL.
-   - Added `chk_destinaciones_nombre_longitud`, string length checks in `importar_donaciones_batch`, performance indexes for pagination/filtering, and explicit `REVOKE INSERT, UPDATE, DELETE ON public.auditoria_operaciones`.
-5. **Performance & UI Consistency (`src/utils/paginacion.js`, `src/modules/donantes/`, `src/modules/donaciones/`, `src/modules/auditoria/`, `src/modules/retencion/`):**
-   - Eliminated nested $O(D \cdot N)$ scans by pregrouping donations and reminders into `Map`/`Set` structures.
-   - Added 25-row DOM pagination for Donantes, Donaciones, and Auditoría.
-   - Fixed selector/UI mismatches in `recordatorios.js` (`#filtro-recordatorios-busqueda`), `resumenModal.js` (`#tab-resumen-contenido-operativo`/`historial` and summary counters), and `auditoria/index.js` (`data-audit-id` lookup with active filters/pagination).
-6. **CI, Lockfile Consolidation & Dependency Audit (`.github/workflows/ci.yml`, `package-lock.json`):**
-   - Removed duplicate `bun.lock` lockfile; updated CI to `npm ci` with npm caching and full `npm run lint`, `npm test`, and `npm run build` gates.
-   - Applied `npm audit fix` (updated `vite` and `source-map-js` to patched versions; `npm audit` reports 0 vulnerabilities).
-
-## Safeguards Verified
-- Production configuration resolver denies unconfigured/override connections (`fail-closed`) and rejects privileged server keys.
-- All user auth and management paths preserve exact passwords and isolate hidden developer records purely by role.
-- Bulk imports prevent duplicate/concurrent corruption and validate payload lengths/types both client-side and server-side.
-- Automated suites (`npm run lint`, `npm test`, `npm run build`) verify security regressions, migrations, permissions, UI selectors, and bundle integrity.
-
----
+- **Aislamiento RLS de registros de auditoría (`auditoria_operaciones`):**
+  - En la migración `supabase/migrations/20261211_estabilizacion_rls_paginacion_y_metricas.sql` se añadió la función `public.es_usuario_desarrollador(p_user_id uuid)` con `STABLE SECURITY DEFINER SET search_path = public` (permisos revocados a `PUBLIC` y `anon`, otorgados solo a `authenticated`).
+  - Se reemplazó la política `"auditoria_select_admin_only"` para evaluar `NOT public.es_usuario_desarrollador(auditoria_operaciones.usuario_id)`, evitando que un usuario con rol `admin` (que no puede leer filas `desarrollador` en `public.profiles` debido a RLS) bypassara el filtro de auditoría al evaluar un `NOT EXISTS` subyacente sujeto a RLS.
+  - Se reafirmaron los `REVOKE` sobre `auditoria_operaciones` (`anon` sin acceso; `authenticated` sin `INSERT`/`UPDATE`/`DELETE`) y la política `"profiles_delete_admin_hierarchy"`.
+- **Prevención de condiciones de carrera en autenticación (`auth.js`, `session.js`, `lifecycle.js`):**
+  - Se introdujeron secuencias monotónicas de intentos (`authAttemptSeq`, `perfilReqSeq`) y épocas de sesión (`sesionEpoch` con `getSesionEpoch()` / `avanzarSesionEpoch()`).
+  - Ninguna promesa tardía o timeout expirado de `signInWithPassword` o `cargarPerfilUsuario` puede invocar `signOut()` ni sobrescribir `usuarioActual` sobre un intento más reciente o tras un cierre de sesión; `cancelarTemporizadorResumen()` cancela cualquier temporizador pendiente al cerrar sesión.
+- **Separación estricta y no silenciosa de pruebas RLS reales:**
+  - `npm test` usa `vitest.config.js` (excluyendo `tests/integration/**`) mientras que `npm run test:integration` usa `vitest.integration.config.js` ejecutando `tests/integration/rls.test.js`.
+  - Se eliminaron `describe.skip` y los retornos anticipados silenciosos. Si falta cualquiera de las 12 variables `TEST_*` o si `TEST_SUPABASE_URL === VITE_SUPABASE_URL`, la suite falla explícitamente antes de ejecutar casos.
+- **Paginación real en servidor y eliminación de truncamientos a 1.000 filas:**
+  - `donantesService`, `donacionesService`, `usuariosService` (auditoría) y los módulos UI (`donantes/index.js`, `donaciones/index.js`, `auditoria/index.js`) consultan Supabase con `.range(desde, hasta)`, `{ count: 'exact' }`, ordenamiento determinístico con desempate `id`, RPCs `buscar_donantes_paginados` / `buscar_donaciones_paginadas` y descarte de respuestas tardías fuera de orden.
+  - `dataSync.js` (`listarTodos`), `importacion/index.js` (`listarFiltradosCompletos`) y `usuariosService.listarAuditoriaTodos` cargan por lotes de `1000` hasta agotar todos los registros filtrados o totales.
+- **Privacidad e higiene del código:**
+  - Verificado que no existen documentos personales, correos reales ni secretos en `src/`, `tests/`, `supabase/` ni `public/`. Las instrucciones manuales de limpieza histórica con `git filter-repo` quedaron documentadas en `README.md` (el entorno actual no contiene directorio `.git`).
 
 ## PoC Verification
 
-### 1. Strict Production vs. Mock & Privileged Key Rejection
-1. Call `resolverConfiguracionEntorno({ isProd: true, isDev: false, isTest: false, customUrl: '...', forceMock: true })` -> returns `{ isReal: false, allowMock: false, source: 'none', initError: ... }`.
-2. Call `esCredencialSupabaseReal('https://mi-proyecto.supabase.co', '<service_role_jwt>')` and `esCredencialSupabaseReal('https://mi-proyecto.supabase.co', 'sb_secret_...')` -> both return `false`.
-
-### 2. Auth Hardening & Session Reset
-1. Execute `verificarPassword()` twice concurrently with password `'  claveConEspacios  '` -> triggers a single `signInWithPassword` call preserving leading/trailing whitespace.
-2. Execute `limpiarDatosSesion()` -> resets store arrays, KPIs, filter inputs, forms, and hides `#donantes-paginacion`, `#donaciones-paginacion`, and `#auditoria-paginacion`.
-
-### 3. Bulk Import Remapping & SQL Migration 6
-1. Run `importValidRows()` when `donantesService.insertar()` reports duplicate donor -> resolves real UUID via `buscarPorDocumento()` and inserts donations linked to the existing donor ID.
-2. Run `node --test tests/unit/migrations.test.js` -> verifies all 6 chronological migrations including `20261210_auditoria_integridad_auth_y_hardening.sql` with length checks, performance indexes, no hardcoded personal IDs, and no password trimming.
-
-### 4. Automated Verification Gate
-1. Run `npm run lint` -> ESLint Flat Config + static ESM syntax/cycle check pass with 0 errors.
-2. Run `npm test` -> Vitest (`tests/vitest/*.test.js` + conditional `tests/integration/rls.test.js`) and `node --test tests/unit/*.test.js` pass.
-3. Run `npm run build` -> Vite production bundle compiles cleanly.
+1. **Verificación de aislamiento RLS en auditoría y matriz de roles (`tests/integration/rls.test.js`):**
+   - Validación estática en `tests/unit/migrations.test.js` confirmando la definición de `es_usuario_desarrollador(uuid)`, su `SECURITY DEFINER SET search_path = public`, la política `auditoria_select_admin_only` y los índices determinísticos.
+   - Validación de fallo explícito en `npm run test:integration`: sin variables `TEST_*`, Vitest aborta y lista exactamente las variables faltantes en lugar de reportar éxito silencioso.
+   - Contra un proyecto aislado de Supabase con `npm run test:integration`: la prueba realiza `INSERT`/`UPDATE`/`DELETE` reales con la cuenta `TEST_DESARROLLADOR_*` (generando registros en `auditoria_operaciones`), luego consulta como `TEST_ADMIN_*` y comprueba 0 filas devueltas para `usuario_id = dev.id`, además de validar `anon`, `lector`, `operador` (bloqueo de escalamiento a `admin` en `profiles`) y usuario con `activo = false`.
+2. **Verificación de condiciones de carrera en autenticación (`tests/vitest/authRaceConditions.test.js`):**
+   - Simulación controlada con promesas diferidas y `authTimeoutMs`/`perfilTimeoutMs`: verifica que un intento fallido por timeout cuyo rechazo/resolución llega tarde NO ejecuta `signOut()` ni pisa la sesión del segundo intento exitoso, y que un `cerrarSesion()` concurrente cancela el arranque en vuelo y el resumen programado.
+3. **Verificación de escala >1.000 y >10.000 registros (`tests/vitest/paginacionServidor.test.js`):**
+   - Prueba con 10.500 donantes y 10.500 donaciones verificando llamadas `.range(0, 24)`, `.range(1000, 1024)` y `.range(10475, 10499)` con `{ count: 'exact' }`, desempate determinístico por `id` en homónimos sin duplicados ni omisiones entre páginas, carga por lotes en `dataSync.cargarDatosSupabase()` sobre 1.250 registros para KPIs, exportación completa de 1.200 donantes filtrados (>1.000) y descarte de respuestas tardías fuera de orden en UI.

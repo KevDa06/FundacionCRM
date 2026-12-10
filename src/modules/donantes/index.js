@@ -37,6 +37,7 @@ import {
 } from '../../utils/paginacion.js';
 
 let paginaActualDonantes = 1;
+let consultaDonantesSeq = 0;
 
 export function resetearPaginacionDonantes() {
     paginaActualDonantes = 1;
@@ -45,7 +46,7 @@ export function resetearPaginacionDonantes() {
 export function cambiarPaginaDonantes(nuevaPagina) {
     const p = parseInt(nuevaPagina, 10);
     paginaActualDonantes = Number.isFinite(p) && p >= 1 ? p : 1;
-    renderizarTablaDonantes();
+    return renderizarTablaDonantes();
 }
 
 export function abrirModalDonante(id = null) {
@@ -365,15 +366,17 @@ export function restablecerFiltrosDonantes() {
     if (selectOrden) selectOrden.value = 'nombre_asc';
 
     paginaActualDonantes = 1;
-    renderizarTablaDonantes();
+    return renderizarTablaDonantes();
 }
 
 export function filtrarTablaDonantes() {
     paginaActualDonantes = 1;
-    renderizarTablaDonantes();
+    return renderizarTablaDonantes();
 }
 
-export function renderizarTablaDonantes() {
+export async function renderizarTablaDonantes() {
+    const reqId = ++consultaDonantesSeq;
+
     const inputBuscar = document.getElementById('buscar-donante');
     const selectVinc = document.getElementById('filtro-vinculacion-donante');
     const selectEstado = document.getElementById('filtro-estado-donante');
@@ -392,7 +395,7 @@ export function renderizarTablaDonantes() {
 
     const tbody = document.getElementById('tbody-donantes');
     if (!tbody) return;
-    if (tbody.dataset.delegado !== '1') {
+    if (tbody.dataset && tbody.dataset.delegado !== '1') {
         tbody.dataset.delegado = '1';
         tbody.addEventListener('click', (e) => {
             const btn = e.target.closest('button[data-accion][data-donante-id]');
@@ -405,10 +408,6 @@ export function renderizarTablaDonantes() {
             else if (accion === 'eliminar') confirmarEliminarDonante(id);
         });
     }
-    tbody.innerHTML = '';
-
-    const totalBase = Array.isArray(store.globalDonantes) ? store.globalDonantes.length : 0;
-    const filtrados = ordenarDonantes(filtrarDonantes(store.globalDonantes, criterios), orden);
 
     const chips = construirChipsDonantes(criterios, orden);
     const btnLimpiar = document.getElementById('btn-limpiar-filtros-donantes');
@@ -431,25 +430,116 @@ export function renderizarTablaDonantes() {
         restablecerFiltrosDonantes
     );
 
-    const paginacion = paginarLista(filtrados, paginaActualDonantes, REGISTROS_POR_PAGINA_DEFAULT);
-    paginaActualDonantes = paginacion.paginaActual;
+    const tamanoPagina = REGISTROS_POR_PAGINA_DEFAULT;
+    let itemsPagina;
+    let totalFiltrados;
+
+    if (criterios.periodicidad === 'proximas3dias') {
+        const filtradosLocal = ordenarDonantes(filtrarDonantes(store.globalDonantes, criterios), orden);
+        const pagLocal = paginarLista(filtradosLocal, paginaActualDonantes, tamanoPagina);
+        paginaActualDonantes = pagLocal.paginaActual;
+        itemsPagina = pagLocal.itemsPagina;
+        totalFiltrados = pagLocal.totalRegistros;
+    } else {
+        let resPag = await donantesService.listarPaginado({
+            pagina: paginaActualDonantes,
+            porPagina: tamanoPagina,
+            ...criterios,
+            orden
+        });
+
+        if (reqId !== consultaDonantesSeq) return;
+
+        if (resPag?.error) {
+            const infoError = clasificarErrorSupabase(resPag.error);
+            mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
+            return;
+        }
+
+        totalFiltrados = Number.isFinite(Number(resPag?.count))
+            ? Number(resPag.count)
+            : (Array.isArray(resPag?.data) ? resPag.data.length : 0);
+
+        const totalPaginasCalc = Math.max(1, Math.ceil(totalFiltrados / tamanoPagina));
+        if (paginaActualDonantes > totalPaginasCalc && totalFiltrados > 0) {
+            paginaActualDonantes = totalPaginasCalc;
+            resPag = await donantesService.listarPaginado({
+                pagina: paginaActualDonantes,
+                porPagina: tamanoPagina,
+                ...criterios,
+                orden
+            });
+            if (reqId !== consultaDonantesSeq) return;
+            if (resPag?.error) {
+                const infoError = clasificarErrorSupabase(resPag.error);
+                mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
+                return;
+            }
+            totalFiltrados = Number.isFinite(Number(resPag?.count)) ? Number(resPag.count) : totalFiltrados;
+        }
+
+        const flagsPorId = new Map(
+            (Array.isArray(store.globalDonantes) ? store.globalDonantes : [])
+                .filter(d => d && d.id !== null && d.id !== undefined && d._flagProximaDonacion)
+                .map(d => [String(d.id), d._flagProximaDonacion])
+        );
+
+        itemsPagina = (Array.isArray(resPag?.data) ? resPag.data : []).map(d => {
+            const flagMemoria = flagsPorId.get(String(d?.id));
+            return flagMemoria && !d._flagProximaDonacion
+                ? { ...d, _flagProximaDonacion: flagMemoria }
+                : d;
+        });
+    }
+
+    if (reqId !== consultaDonantesSeq) return;
+    tbody.innerHTML = '';
+
+    const totalPaginas = Math.max(1, Math.ceil(totalFiltrados / tamanoPagina));
+    paginaActualDonantes = Math.min(Math.max(1, paginaActualDonantes), totalPaginas);
+    const desdeIndice = totalFiltrados === 0 ? 0 : ((paginaActualDonantes - 1) * tamanoPagina) + 1;
+    const hastaIndice = totalFiltrados === 0 ? 0 : Math.min(desdeIndice + itemsPagina.length - 1, totalFiltrados);
+
+    const paginacion = {
+        itemsPagina,
+        totalRegistros: totalFiltrados,
+        totalPaginas,
+        paginaActual: paginaActualDonantes,
+        desdeIndice,
+        hastaIndice,
+        porPagina: tamanoPagina
+    };
 
     const paginacionEl = document.getElementById('donantes-paginacion');
     renderizarControlesPaginacion(paginacionEl, paginacion, (nuevaPagina) => {
         cambiarPaginaDonantes(nuevaPagina);
     });
 
+    const tieneFiltrosActivos = Boolean(
+        String(criterios.termino || '').trim() ||
+        criterios.vinculacion ||
+        criterios.tipo ||
+        criterios.periodicidad ||
+        criterios.estado
+    );
+    const totalBaseMemoria = Number.isFinite(Number(store.totalDonantesBD)) && Number(store.totalDonantesBD) > 0
+        ? Number(store.totalDonantesBD)
+        : (Array.isArray(store.globalDonantes) ? store.globalDonantes.length : 0);
+    const totalBase = (!tieneFiltrosActivos && totalFiltrados > 0)
+        ? totalFiltrados
+        : Math.max(totalBaseMemoria, totalFiltrados);
+
     const resumenEl = document.getElementById('donantes-resumen-resultados');
     if (resumenEl) {
-        const sufijo = filtrados.length === 1 ? 'registro' : 'registros';
+        const sufijo = totalFiltrados === 1 ? 'registro' : 'registros';
         if (paginacion.totalPaginas > 1) {
-            resumenEl.textContent = `Mostrando ${paginacion.desdeIndice}–${paginacion.hastaIndice} de ${filtrados.length} ${sufijo} (Total: ${totalBase})`;
+            resumenEl.textContent = `Mostrando ${paginacion.desdeIndice}–${paginacion.hastaIndice} de ${totalFiltrados} ${sufijo} (Total: ${totalBase})`;
         } else {
-            resumenEl.textContent = `Mostrando ${filtrados.length} de ${totalBase} ${sufijo}`;
+            resumenEl.textContent = `Mostrando ${totalFiltrados} de ${totalBase} ${sufijo}`;
         }
     }
 
-    if (filtrados.length === 0) {
+    if (totalFiltrados === 0 || itemsPagina.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-12 text-center"><div class="flex flex-col items-center justify-center max-w-sm mx-auto"><div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-3"><i class="fa-solid fa-users-slash text-xl"></i></div><p class="font-bold text-slate-700 text-sm mb-1">No se encontraron personas</p><p class="text-xs text-slate-400">Verifica los filtros o el término de búsqueda ingresado.</p></div></td></tr>`;
         return;
     }

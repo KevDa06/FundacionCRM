@@ -5,7 +5,13 @@
 import { limpiarEstadoSesion } from '../state/store.js';
 import { TIEMPO_INACTIVIDAD_MS, EVENTOS_ACTIVIDAD, STORAGE_KEYS, VISTAS } from '../config/constants.js';
 import { supabaseInitError } from '../services/supabase.js';
-import { iniciarSesionConDocumento, cerrarSesion as cerrarSesionAuth } from '../services/auth.js';
+import {
+    iniciarSesionConDocumento,
+    cerrarSesion as cerrarSesionAuth,
+    getSesionEpoch,
+    avanzarSesionEpoch,
+    getUsuarioActual
+} from '../services/auth.js';
 import { mostrarErrorConexionDB } from '../components/dbErrorScreen.js';
 import { mostrarNotificacion, cerrarNotificacion, limpiarTodosLosToasts } from '../components/toast.js';
 import { actualizarUIPerfilUsuario, limpiarListaUsuarios } from '../modules/usuarios/index.js';
@@ -19,9 +25,28 @@ import { detenerSistemaVerificacionSegundoPlano } from '../services/backgroundCh
 import { renderView, setCurrentView, setSubTabAlertasActiva, toggleSidebar } from './navigation.js';
 
 let temporizadorInactividad = null;
+let resumenInicioTimerId = null;
 let ultimaHoraActividad = Date.now();
 let listenersInactividadRegistrados = false;
 let verificandoLogin = false;
+
+export function cancelarTemporizadorResumen() {
+    if (resumenInicioTimerId) {
+        clearTimeout(resumenInicioTimerId);
+        resumenInicioTimerId = null;
+    }
+}
+
+export function programarTemporizadorResumen(callback, esperaMs = 500) {
+    cancelarTemporizadorResumen();
+    const epochProgramado = getSesionEpoch();
+    resumenInicioTimerId = setTimeout(() => {
+        resumenInicioTimerId = null;
+        if (epochProgramado !== getSesionEpoch() || !getUsuarioActual()) return;
+        if (typeof callback === 'function') callback();
+    }, esperaMs);
+    return resumenInicioTimerId;
+}
 
 // Callback asignado externamente para evitar dependencias circulares con dataSync
 let onIniciarAppCallback = null;
@@ -145,8 +170,14 @@ export async function verificarPassword() {
         btnSubmit.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-2"></i> Verificando credenciales...';
     }
 
+    const epochInicio = getSesionEpoch();
+
     try {
         const resultado = await iniciarSesionConDocumento(doc, pass);
+
+        if (resultado?.cancelada || epochInicio !== getSesionEpoch()) {
+            return;
+        }
 
         if (!resultado.exito) {
             if (errorMsgEl) {
@@ -177,6 +208,7 @@ export async function verificarPassword() {
         }
 
     } catch (err) {
+        if (epochInicio !== getSesionEpoch()) return;
         console.error('Error inesperado de inicio de sesión:', err);
         if (errorMsgEl) {
             errorMsgEl.innerText = 'Ocurrió un error inesperado al iniciar sesión. Intenta nuevamente.';
@@ -195,6 +227,7 @@ export async function verificarPassword() {
 }
 
 export function limpiarDatosSesion() {
+    cancelarTemporizadorResumen();
     detenerControlInactividad();
     detenerSistemaVerificacionSegundoPlano();
     limpiarEstadoTutorial();
@@ -206,6 +239,14 @@ export function limpiarDatosSesion() {
     limpiarEstadoSesion();
     cerrarNotificacion();
     limpiarTodosLosToasts();
+    resetearEstadoSeguimiento();
+
+    setCurrentView(VISTAS.DASHBOARD);
+    setSubTabAlertasActiva('alertas');
+
+    if (typeof document === 'undefined') {
+        return;
+    }
 
     const tablas = [
         'tbody-donantes',
@@ -388,6 +429,8 @@ export function limpiarDatosSesion() {
 }
 
 export async function cerrarSesion(porInactividad = false) {
+    avanzarSesionEpoch();
+    cancelarTemporizadorResumen();
     detenerControlInactividad();
     try {
         await cerrarSesionAuth();

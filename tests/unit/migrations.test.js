@@ -20,7 +20,7 @@ function loadMigrations() {
 describe('Integridad y orden de migraciones Supabase consolidadas (supabase/migrations)', () => {
     const migrations = loadMigrations();
 
-    it('debe tener exactamente las 5 migraciones consolidadas en orden cronológico estricto', () => {
+    it('debe tener exactamente las 6 migraciones consolidadas en orden cronológico estricto', () => {
         assert.deepEqual(
             migrations.map((m) => m.file),
             [
@@ -28,7 +28,8 @@ describe('Integridad y orden de migraciones Supabase consolidadas (supabase/migr
                 '20260906_seguridad_rbac_auditoria_y_usuarios.sql',
                 '20260907_funciones_rpc_crm.sql',
                 '20260908_endurecimiento_auth_rls_y_constraints.sql',
-                '20261201_vinculaciones_personas_y_filtros.sql'
+                '20261201_vinculaciones_personas_y_filtros.sql',
+                '20261210_auditoria_integridad_auth_y_hardening.sql'
             ]
         );
     });
@@ -207,5 +208,23 @@ describe('Integridad y orden de migraciones Supabase consolidadas (supabase/migr
         assert.match(vincSql, /CREATE INDEX IF NOT EXISTS idx_donantes_created_at_desc/i);
         assert.match(vincSql, /CREATE INDEX IF NOT EXISTS idx_donaciones_donante_fecha/i);
         assert.match(vincSql, /NOTIFY pgrst,\s*'reload schema';/i);
+    });
+
+    it('debe eliminar documentos personales hardcodeados, preservar contraseñas sin trim, endurecer batch/destinaciones e indexar rendimiento en la migración 6', () => {
+        const mig6Sql = migrations[5].sql;
+        assert.equal(mig6Sql.includes('1013459819'), false, 'La migración 6 no debe contener documentos personales hardcodeados');
+        assert.equal(/trim\(COALESCE\(p_password/i.test(mig6Sql), false, 'admin_crear_usuario no debe aplicar trim() a p_password');
+        assert.equal(/trim\(COALESCE\(p_nueva_password/i.test(mig6Sql), false, 'admin_cambiar_password no debe aplicar trim() a p_nueva_password');
+
+        assert.match(mig6Sql, /ADD CONSTRAINT chk_destinaciones_nombre_longitud/i);
+        assert.match(mig6Sql, /El medio de pago supera 60 caracteres/i);
+        assert.match(mig6Sql, /El comprobante supera 80 caracteres/i);
+        assert.match(mig6Sql, /La destinación supera 100 caracteres/i);
+        assert.match(mig6Sql, /Las notas superan 500 caracteres/i);
+        assert.match(mig6Sql, /CREATE INDEX IF NOT EXISTS idx_donaciones_fecha_desc/i);
+        assert.match(mig6Sql, /CREATE INDEX IF NOT EXISTS idx_donantes_nombre_asc/i);
+        assert.match(mig6Sql, /CREATE INDEX IF NOT EXISTS idx_recordatorios_fecha_estado/i);
+        assert.match(mig6Sql, /REVOKE INSERT, UPDATE, DELETE ON public\.auditoria_operaciones FROM authenticated, anon/i);
+        assert.match(mig6Sql, /NOTIFY pgrst,\s*'reload schema';/i);
     });
 });

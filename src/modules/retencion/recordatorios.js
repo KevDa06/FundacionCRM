@@ -133,9 +133,36 @@ export function renderizarTablaRecordatorios() {
 
     const filtroEstado = document.getElementById('filtro-recordatorios-estado')?.value || 'todos';
     const filtroPlazo = document.getElementById('filtro-recordatorios-plazo')?.value || 'todos';
-    const termino = (document.getElementById('buscar-recordatorio')?.value || '').toLowerCase().trim();
+    const inputBusquedaRec = document.getElementById('filtro-recordatorios-busqueda') || document.getElementById('buscar-recordatorio');
+    const termino = (inputBusquedaRec?.value || '').toLowerCase().trim();
 
     const { globalRecordatorios, globalDonantes, globalDonaciones } = store;
+
+    const donantesPorId = new Map();
+    for (const d of globalDonantes || []) {
+        if (d && d.id !== null && d.id !== undefined) {
+            donantesPorId.set(String(d.id).toLowerCase(), d);
+        }
+    }
+
+    const ultimaDonacionPorDonante = new Map();
+    for (const dn of globalDonaciones || []) {
+        if (!dn || dn.donante_id === null || dn.donante_id === undefined) continue;
+        const key = String(dn.donante_id).toLowerCase();
+        const previa = ultimaDonacionPorDonante.get(key);
+        if (!previa || (dn.fecha || '').localeCompare(previa.fecha || '') > 0) {
+            ultimaDonacionPorDonante.set(key, dn);
+        }
+    }
+
+    const plazoCache = new Map();
+    const obtenerInfoPlazoMemo = (fechaStr) => {
+        const key = String(fechaStr || '');
+        if (!plazoCache.has(key)) {
+            plazoCache.set(key, calcularInfoPlazoRecordatorio(fechaStr));
+        }
+        return plazoCache.get(key);
+    };
 
     let totalRec = 0;
     let recHoy = 0;
@@ -143,14 +170,14 @@ export function renderizarTablaRecordatorios() {
     let recProximos7 = 0;
     let recGestionados = 0;
 
-    globalRecordatorios.forEach(r => {
+    (globalRecordatorios || []).forEach(r => {
         if (!r || !r.fecha_recordatorio) return;
         totalRec++;
         if (r.estado_recordatorio === 'Gestionado') {
             recGestionados++;
         }
 
-        const info = calcularInfoPlazoRecordatorio(r.fecha_recordatorio);
+        const info = obtenerInfoPlazoMemo(r.fecha_recordatorio);
         if (!info) return;
 
         if (info.categoria === 'hoy') recHoy++;
@@ -169,13 +196,11 @@ export function renderizarTablaRecordatorios() {
     const kpiGestionadosEl = document.getElementById('kpi-rec-gestionados');
     if (kpiGestionadosEl) kpiGestionadosEl.innerText = recGestionados;
 
-    const recordatoriosFiltrados = globalRecordatorios.filter(r => {
+    const recordatoriosFiltrados = (globalRecordatorios || []).filter(r => {
         if (!r || !r.fecha_recordatorio) return false;
 
-        const donante = r.donantes || globalDonantes.find(d => 
-            d.id === r.donante_id || 
-            (d.id && r.donante_id && String(d.id).toLowerCase() === String(r.donante_id).toLowerCase())
-        ) || {};
+        const keyDonante = r.donante_id !== null && r.donante_id !== undefined ? String(r.donante_id).toLowerCase() : '';
+        const donante = r.donantes || (keyDonante ? donantesPorId.get(keyDonante) : null) || {};
 
         const coincideTermino = !termino ||
             (donante.nombre || '').toLowerCase().includes(termino) ||
@@ -185,7 +210,7 @@ export function renderizarTablaRecordatorios() {
         const estadoRec = r.estado_recordatorio || 'Pendiente';
         if (filtroEstado !== 'todos' && estadoRec !== filtroEstado) return false;
 
-        const infoPlazo = calcularInfoPlazoRecordatorio(r.fecha_recordatorio);
+        const infoPlazo = obtenerInfoPlazoMemo(r.fecha_recordatorio);
         if (!infoPlazo) return false;
 
         if (filtroPlazo === 'proximos7') {
@@ -198,8 +223,8 @@ export function renderizarTablaRecordatorios() {
     });
 
     recordatoriosFiltrados.sort((a, b) => {
-        const infoA = calcularInfoPlazoRecordatorio(a.fecha_recordatorio);
-        const infoB = calcularInfoPlazoRecordatorio(b.fecha_recordatorio);
+        const infoA = obtenerInfoPlazoMemo(a.fecha_recordatorio);
+        const infoB = obtenerInfoPlazoMemo(b.fecha_recordatorio);
         if (!infoA || !infoB) return 0;
 
         const ordenCat = { 'hoy': 0, 'vencidos': 1, 'proximos': 2 };
@@ -236,9 +261,8 @@ export function renderizarTablaRecordatorios() {
         const tr = document.createElement('tr');
         tr.className = 'border-b border-slate-100 hover:bg-slate-50/70 transition-colors';
 
-        const donanteEnMemoria = globalDonantes.find(d =>
-            d && (d.id === r.donante_id || (d.id && r.donante_id && String(d.id).toLowerCase() === String(r.donante_id).toLowerCase()))
-        );
+        const keyDonante = r.donante_id !== null && r.donante_id !== undefined ? String(r.donante_id).toLowerCase() : '';
+        const donanteEnMemoria = keyDonante ? donantesPorId.get(keyDonante) : null;
         const donante = r.donantes || donanteEnMemoria || {
             nombre: 'Donante no encontrado',
             documento: '-',
@@ -248,15 +272,13 @@ export function renderizarTablaRecordatorios() {
         };
         const donanteIdDetalle = donanteEnMemoria?.id || '';
 
-        const infoPlazo = calcularInfoPlazoRecordatorio(r.fecha_recordatorio);
+        const infoPlazo = obtenerInfoPlazoMemo(r.fecha_recordatorio);
         const idRecSeguro = escaparHTML(r.id);
         const estadoActual = r.estado_recordatorio || 'Pendiente';
 
         const badgePlazo = `<span class="px-2 py-0.5 rounded text-xs font-semibold border ${infoPlazo.badgeClass}">${escaparHTML(infoPlazo.texto)}</span>`;
 
-        const donacionesDelDonante = globalDonaciones.filter(dn => dn && dn.donante_id === r.donante_id);
-        donacionesDelDonante.sort((x, y) => (y.fecha || '').localeCompare(x.fecha || ''));
-        const ultimaDonacion = donacionesDelDonante[0];
+        const ultimaDonacion = keyDonante ? ultimaDonacionPorDonante.get(keyDonante) : null;
 
         const donacionInfoHtml = `
             <div class="text-xs">
@@ -346,7 +368,7 @@ export function renderizarTablaRecordatorios() {
 
 export function alEnviarWhatsApp(recordatorioId) {
     if (!tienePermiso('editar_recordatorios')) return;
-    const r = store.globalRecordatorios.find(x => x.id === recordatorioId);
+    const r = store.globalRecordatorios.find(x => x && String(x.id) === String(recordatorioId));
     if (r && (!r.estado_recordatorio || r.estado_recordatorio === 'Pendiente')) {
         cambiarEstadoRecordatorio(recordatorioId, 'Mensaje enviado');
     }
@@ -395,11 +417,11 @@ export function abrirModalProgramarRecordatorio(donanteId = null, recordatorioId
     let targetDonante = null;
 
     if (recordatorioId) {
-        rec = store.globalRecordatorios.find(r => r.id === recordatorioId);
+        rec = store.globalRecordatorios.find(r => r && String(r.id) === String(recordatorioId));
     } else if (donanteId) {
-        rec = store.globalRecordatorios.find(r => r.id === donanteId);
+        rec = store.globalRecordatorios.find(r => r && String(r.id) === String(donanteId));
         if (!rec) {
-            targetDonante = store.globalDonantes.find(d => d.id === donanteId);
+            targetDonante = store.globalDonantes.find(d => d && String(d.id) === String(donanteId));
         }
     }
 
@@ -572,7 +594,7 @@ export async function cambiarEstadoRecordatorio(recordatorioId, nuevoEstado) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para cambiar el estado de recordatorios.');
         return;
     }
-    let rec = store.globalRecordatorios.find(r => r.id === recordatorioId);
+    let rec = store.globalRecordatorios.find(r => r && String(r.id) === String(recordatorioId));
     if (!rec) return;
 
     const esUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(recordatorioId));
@@ -617,8 +639,8 @@ export function confirmarEliminarRecordatorio(recordatorioId) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para eliminar recordatorios.');
         return;
     }
-    let rec = store.globalRecordatorios.find(r => r.id === recordatorioId);
-    const donanteNombre = rec?.donantes?.nombre || store.globalDonantes.find(d => d.id === rec?.donante_id)?.nombre || 'este donante';
+    let rec = store.globalRecordatorios.find(r => r && String(r.id) === String(recordatorioId));
+    const donanteNombre = rec?.donantes?.nombre || store.globalDonantes.find(d => d && String(d.id) === String(rec?.donante_id))?.nombre || 'este donante';
 
     mostrarNotificacion('peligro', 'Eliminar Recordatorio', `¿Deseas eliminar el recordatorio de ${donanteNombre}?`, async () => {
         try {

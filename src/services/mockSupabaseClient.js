@@ -28,12 +28,11 @@ function setStorageItem(key, value) {
   memoryStorage.set(key, value);
 }
 
-const HIDDEN_DEV_DOC = '1013459819';
 const HIDDEN_DEV_PROFILE = {
-  id: 'dev-1013459819',
-  email: '1013459819@auth.fundacion.local',
-  documento: '1013459819',
-  nombre: 'Desarrollador',
+  id: 'dev-000',
+  email: 'dev@auth.fundacion.local',
+  documento: 'devsoporte',
+  nombre: 'Soporte Técnico',
   rol: 'desarrollador',
   activo: true,
   created_at: '2023-01-01T00:00:00.000Z',
@@ -44,20 +43,16 @@ function isHiddenDevRecord(item) {
   if (!item || typeof item !== 'object') return false;
   const rol = String(item.rol || item.usuario_rol || '').trim().toLowerCase();
   if (rol === 'desarrollador') return true;
-  const doc = String(item.documento || item.usuario_documento || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-  if (doc === HIDDEN_DEV_DOC) return true;
-  const email = String(item.email || item.usuario_email || '').trim().toLowerCase();
-  if (email === `${HIDDEN_DEV_DOC}@auth.fundacion.local`) return true;
-  if (item.usuario_id === HIDDEN_DEV_PROFILE.id) return true;
+  if (item.id === HIDDEN_DEV_PROFILE.id || item.usuario_id === HIDDEN_DEV_PROFILE.id) return true;
   return false;
 }
 
 const INITIAL_PROFILES = [
   {
     id: 'admin-000',
-    email: 'davidfuenteskevin@gmail.com',
+    email: 'coordinacion@fundacion.local',
     documento: 'admin0',
-    nombre: 'David Fuentes',
+    nombre: 'Coordinación General',
     rol: 'admin',
     activo: true,
     created_at: '2024-01-01T00:00:00.000Z',
@@ -373,7 +368,7 @@ function getTableData(tableName) {
   };
   const data = getStorageItem(`fundacion_db_${tableName}`, defaults[tableName] || []);
   if (tableName === 'profiles' && Array.isArray(data)) {
-    const idx = data.findIndex(p => String(p.documento || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === HIDDEN_DEV_DOC);
+    const idx = data.findIndex(p => p.id === HIDDEN_DEV_PROFILE.id || String(p.rol || '').toLowerCase() === 'desarrollador');
     if (idx === -1) {
       return [...data, HIDDEN_DEV_PROFILE];
     }
@@ -409,6 +404,11 @@ class MockQueryBuilder {
 
   ilike(column, pattern) {
     this.filters.push({ type: 'ilike', column, pattern });
+    return this;
+  }
+
+  in(column, values) {
+    this.filters.push({ type: 'in', column, values: Array.isArray(values) ? values : [] });
     return this;
   }
 
@@ -461,6 +461,9 @@ class MockQueryBuilder {
             const cleanPattern = String(f.pattern).replace(/[%_\\]/g, '').toLowerCase();
             const val = String(item[f.column] || '').toLowerCase();
             if (!val.includes(cleanPattern)) return false;
+          } else if (f.type === 'in') {
+            const setVals = new Set(f.values.map(v => String(v)));
+            if (!setVals.has(String(item[f.column]))) return false;
           }
         }
         return true;
@@ -488,8 +491,9 @@ class MockQueryBuilder {
 
       if (this.tableName === 'recordatorios_donacion') {
         const donantesList = getTableData('donantes');
+        const donantesMap = new Map(donantesList.map(d => [d.id, d]));
         result = result.map(item => {
-          const donante = donantesList.find(d => d.id === item.donante_id);
+          const donante = donantesMap.get(item.donante_id);
           return {
             ...item,
             donantes: donante ? {
@@ -510,6 +514,24 @@ class MockQueryBuilder {
 
     if (this.action === 'insert') {
       const itemsToInsert = Array.isArray(this.payload) ? this.payload : [this.payload];
+      if (this.tableName === 'donantes') {
+        const docsExistentes = new Set(
+          list
+            .filter(d => d && d.documento && String(d.documento).trim() !== '')
+            .map(d => String(d.documento).trim().toLowerCase())
+        );
+        for (const item of itemsToInsert) {
+          const doc = item?.documento ? String(item.documento).trim().toLowerCase() : '';
+          if (doc && docsExistentes.has(doc)) {
+            return {
+              data: null,
+              error: { code: '23505', message: `duplicate key value violates unique constraint (documento=${doc})` }
+            };
+          }
+          if (doc) docsExistentes.add(doc);
+        }
+      }
+
       const created = itemsToInsert.map(item => {
         const base = {
           id: item.id || `${this.tableName}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -698,7 +720,7 @@ export function createMockSupabaseClient() {
             const cleanDoc = String(body.documento || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
             const cleanRol = String(body.rol || 'operador').trim().toLowerCase();
             const cleanEmail = body.email ? String(body.email).trim().toLowerCase() : `${cleanDoc}@auth.fundacion.local`;
-            if (cleanDoc === HIDDEN_DEV_DOC || cleanDoc.length < 3 || !['admin', 'operador', 'lector'].includes(cleanRol)) {
+            if (cleanDoc.length < 3 || !['admin', 'operador', 'lector'].includes(cleanRol)) {
               return { data: { error: 'No permitido' }, error: { message: 'No permitido' } };
             }
             const profiles = getTableData('profiles');

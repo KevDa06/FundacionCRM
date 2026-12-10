@@ -63,7 +63,7 @@ describe('Seguridad y Matriz RBAC (src/services/auth.js & src/utils/permissions.
     });
 
     it('debe conceder acceso total al rol desarrollador en todas las acciones del sistema', () => {
-        setUsuarioActual({ id: 'dev-1013459819', documento: '1013459819', rol: 'desarrollador', activo: true });
+        setUsuarioActual({ id: 'dev-000', documento: 'devsoporte', rol: 'desarrollador', activo: true });
         for (const accion of Object.keys(PERMISOS)) {
             assert.equal(tienePermiso(accion), true, `Desarrollador debería tener permiso para ${accion}`);
         }
@@ -127,38 +127,37 @@ describe('Seguridad y Matriz RBAC (src/services/auth.js & src/utils/permissions.
         assert.equal(tieneAlgunPermiso(['administrar_usuarios', 'cambiar_roles']), false);
     });
 
-    it('debe identificar y ocultar al usuario 1013459819 y rol desarrollador de todas las listas del CRM', async () => {
-        assert.equal(esUsuarioOcultoCRM({ documento: '1013459819', rol: 'admin' }), true);
-        assert.equal(esUsuarioOcultoCRM({ documento: '1013459819', rol: 'desarrollador' }), true);
-        assert.equal(esUsuarioOcultoCRM({ usuario_documento: '1013459819' }), true);
-        assert.equal(esUsuarioOcultoCRM({ usuario_email: '1013459819@auth.fundacion.local' }), true);
+    it('debe identificar y ocultar al rol desarrollador de todas las listas del CRM sin hardcodear documentos personales', async () => {
+        assert.equal(esUsuarioOcultoCRM({ documento: 'cualquierdoc', rol: 'desarrollador' }), true);
+        assert.equal(esUsuarioOcultoCRM({ usuario_rol: 'desarrollador' }), true);
         assert.equal(esUsuarioOcultoCRM({ documento: '1234567890', rol: 'operador' }), false);
 
         setListaUsuarios([
             { id: '1', documento: 'admin', rol: 'admin', nombre: 'Admin' },
-            { id: 'dev-1013459819', documento: '1013459819', rol: 'desarrollador', nombre: 'Desarrollador' }
+            { id: 'dev-000', documento: 'devsoporte', rol: 'desarrollador', nombre: 'Soporte Técnico' }
         ]);
         assert.equal(getListaUsuarios().length, 1);
         assert.equal(getListaUsuarios()[0].documento, 'admin');
 
         setListaAuditoria([
             { id: 'a1', usuario_documento: 'admin', tabla: 'donantes' },
-            { id: 'a2', usuario_documento: '1013459819', tabla: 'donantes' }
+            { id: 'a2', usuario_documento: 'devsoporte', usuario_rol: 'desarrollador', tabla: 'donantes' }
         ]);
         assert.equal(getListaAuditoria().length, 1);
         assert.equal(getListaAuditoria()[0].id, 'a1');
 
         const { data: usuariosVisibles } = await listarUsuarios();
-        assert.equal(usuariosVisibles.some(u => u.documento === '1013459819' || u.rol === 'desarrollador'), false);
+        assert.equal(usuariosVisibles.some(u => u.rol === 'desarrollador'), false);
 
         const { data: auditoriaVisible } = await listarAuditoria();
-        assert.equal(auditoriaVisible.some(a => a.usuario_documento === '1013459819'), false);
+        assert.equal(auditoriaVisible.some(a => a.usuario_rol === 'desarrollador'), false);
     });
 
-    it('debe permitir iniciar sesión al documento 1013459819 con rol desarrollador sin exponerlo en UI/selects del CRM', async () => {
-        const res = await iniciarSesionConDocumento('1013459819', '123456');
+    it('debe permitir iniciar sesión al soporte desarrollador sin exponerlo en UI/selects ni hardcodes en el código', async () => {
+        const res = await iniciarSesionConDocumento('devsoporte', 'dev12345');
         assert.equal(res.exito, true);
-        assert.equal(res.usuario?.documento, '1013459819');
+        assert.equal(res.usuario?.documento, 'devsoporte');
+        assert.equal(res.usuario?.email, 'dev@auth.fundacion.local');
         assert.equal(res.usuario?.rol, 'desarrollador');
         assert.equal(esDesarrollador(), true);
 
@@ -166,15 +165,36 @@ describe('Seguridad y Matriz RBAC (src/services/auth.js & src/utils/permissions.
         assert.equal(html.includes('value="desarrollador"'), false);
         assert.equal(html.includes('1013459819'), false);
 
-        const resCrearDev = await crearUsuario({ nombre: 'Prueba', documento: '1013459819', password: 'password123', rol: 'admin' });
+        // Verificar que ni src/ ni supabase/functions/ contienen documentos o correos personales hardcodeados
+        const verificarSinHardcode = (dirRel) => {
+            const base = path.join(process.cwd(), dirRel);
+            if (!fs.existsSync(base)) return;
+            const stack = [base];
+            while (stack.length > 0) {
+                const currentDir = stack.pop();
+                for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
+                    const full = path.join(currentDir, entry.name);
+                    if (entry.isDirectory()) stack.push(full);
+                    else if (/\.(js|ts|html)$/i.test(entry.name)) {
+                        const contenido = fs.readFileSync(full, 'utf8');
+                        assert.equal(contenido.includes('1013459819'), false, `Hallado documento hardcodeado en ${full}`);
+                        assert.equal(/davidfuenteskevin/i.test(contenido), false, `Hallado correo personal en ${full}`);
+                    }
+                }
+            }
+        };
+        verificarSinHardcode('src');
+        verificarSinHardcode('supabase/functions');
+
+        const resCrearDev = await crearUsuario({ nombre: 'Prueba', documento: 'devsoporte', password: 'password123', rol: 'desarrollador' });
         assert.ok(resCrearDev.error);
         const resRolDev = await cambiarRolUsuario('operador-001', 'desarrollador');
         assert.ok(resRolDev.error);
     });
 
-    it('debe proteger al usuario desarrollador 1013459819 frente a modificaciones de administradores', () => {
+    it('debe proteger al usuario desarrollador frente a modificaciones de administradores', () => {
         const admin = { id: 'admin-000', rol: 'admin', created_at: '2024-01-01T00:00:00.000Z' };
-        const dev = { id: 'dev-1013459819', documento: '1013459819', rol: 'desarrollador', created_at: '2023-01-01T00:00:00.000Z' };
+        const dev = { id: 'dev-000', documento: 'devsoporte', rol: 'desarrollador', created_at: '2023-01-01T00:00:00.000Z' };
         const operador = { id: 'op-1', documento: '1234567890', rol: 'operador', created_at: '2025-01-01T00:00:00.000Z' };
 
         assert.equal(puedeModificarUsuario(admin, dev).permitido, false);

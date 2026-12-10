@@ -42,9 +42,11 @@ export function calcularProximaDonacionEsperada(donante, donaciones = [], record
     const candidatos = [];
 
     // --- FUENTE 1: Recordatorios de donación agendados pendientes ---
-    const recsDonante = (recordatorios || []).filter(r => 
-        r && 
-        (r.donante_id === donante.id || String(r.donante_id).toLowerCase() === String(donante.id).toLowerCase()) &&
+    const donanteIdNorm = String(donante.id ?? '').toLowerCase();
+    const recsDonante = (recordatorios || []).filter(r =>
+        r &&
+        r.donante_id !== null && r.donante_id !== undefined &&
+        String(r.donante_id).toLowerCase() === donanteIdNorm &&
         r.estado_recordatorio !== 'Gestionado' &&
         r.fecha_recordatorio
     );
@@ -103,16 +105,24 @@ export function calcularProximaDonacionEsperada(donante, donaciones = [], record
 
     if (mesesCiclo) {
         // Obtener la donación más reciente del donante o fecha de registro
-        const donDonante = (donaciones || []).filter(d => d && d.donante_id === donante.id);
+        const donDonante = (donaciones || []).filter(d =>
+            d && d.donante_id !== null && d.donante_id !== undefined &&
+            String(d.donante_id).toLowerCase() === donanteIdNorm
+        );
         let ultimaFechaStr = donante.fecha_registro || null;
         let montoUltimo = 0;
         let monedaUltima = 'COP';
 
         if (donDonante.length > 0) {
-            donDonante.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
-            ultimaFechaStr = donDonante[0].fecha;
-            montoUltimo = parseFloat(donDonante[0].monto || 0);
-            monedaUltima = donDonante[0].moneda_aporte || 'COP';
+            let ultima = donDonante[0];
+            for (let i = 1; i < donDonante.length; i++) {
+                if ((donDonante[i].fecha || '') > (ultima.fecha || '')) {
+                    ultima = donDonante[i];
+                }
+            }
+            ultimaFechaStr = ultima.fecha;
+            montoUltimo = parseFloat(ultima.monto || 0);
+            monedaUltima = ultima.moneda_aporte || 'COP';
         }
 
         if (ultimaFechaStr) {
@@ -206,10 +216,44 @@ export function ejecutarVerificacionSegundoPlano(opciones = {}) {
         store.notificacionesRecientes = [];
     }
 
+    const donacionesPorDonante = new Map();
+    for (const d of globalDonaciones || []) {
+        if (!d || d.donante_id === null || d.donante_id === undefined) continue;
+        const key = String(d.donante_id).toLowerCase();
+        let lista = donacionesPorDonante.get(key);
+        if (!lista) {
+            lista = [];
+            donacionesPorDonante.set(key, lista);
+        }
+        lista.push(d);
+    }
+
+    const recsPorDonante = new Map();
+    for (const r of globalRecordatorios || []) {
+        if (!r || r.donante_id === null || r.donante_id === undefined) continue;
+        if (r.estado_recordatorio === 'Gestionado' || !r.fecha_recordatorio) continue;
+        const key = String(r.donante_id).toLowerCase();
+        let lista = recsPorDonante.get(key);
+        if (!lista) {
+            lista = [];
+            recsPorDonante.set(key, lista);
+        }
+        lista.push(r);
+    }
+
+    const alertasExistentes = new Set(
+        store.notificacionesRecientes.map(n => n && n.id).filter(Boolean)
+    );
+
     globalDonantes.forEach(donante => {
         if (!donante) return;
 
-        const infoAlerta = calcularProximaDonacionEsperada(donante, globalDonaciones, globalRecordatorios);
+        const keyDonante = String(donante.id ?? '').toLowerCase();
+        const infoAlerta = calcularProximaDonacionEsperada(
+            donante,
+            donacionesPorDonante.get(keyDonante) || [],
+            recsPorDonante.get(keyDonante) || []
+        );
 
         if (infoAlerta) {
             // Flagging automático en el objeto donante en memoria
@@ -221,9 +265,10 @@ export function ejecutarVerificacionSegundoPlano(opciones = {}) {
 
             // Idempotencia y deduplicación: verificar si ya existe una alerta activa para este donante y fecha esperada
             const alertaId = `alerta-prox-don-${donante.id}-${infoAlerta.fechaEsperadaStr}`;
-            const yaRegistrada = store.notificacionesRecientes.some(n => n.id === alertaId);
+            const yaRegistrada = alertasExistentes.has(alertaId);
 
             if (!yaRegistrada) {
+                alertasExistentes.add(alertaId);
                 const diasTexto = infoAlerta.diasFaltantes === 0 
                     ? 'HOY' 
                     : infoAlerta.diasFaltantes === 1 

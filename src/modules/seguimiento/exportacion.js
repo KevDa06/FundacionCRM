@@ -126,15 +126,24 @@ export function construirLibroInformeSeguimiento({
         Fecha_Registro: extraerFechaISOSegura(d.fecha_registro) || d.fecha_registro || ''
     }));
 
+    const donacionesEnRangoPorDonante = new Map();
+    for (const don of listaDonaciones) {
+        if (!don || don.donante_id === null || don.donante_id === undefined) continue;
+        const fechaISO = extraerFechaISOSegura(don.fecha);
+        if (!fechaISO || fechaISO < infoPeriodo.inicioStr || fechaISO > infoPeriodo.finStr) continue;
+        const key = String(don.donante_id);
+        let lista = donacionesEnRangoPorDonante.get(key);
+        if (!lista) {
+            lista = [];
+            donacionesEnRangoPorDonante.set(key, lista);
+        }
+        lista.push(don);
+    }
+
     const ocasionales = listaDonantes
         .filter(d => ((d && d.periodicidad) || '').trim().toLowerCase() === 'ocasional')
         .map(d => {
-            const donacionesEnRango = listaDonaciones.filter(don => {
-                if (!don || don.donante_id === null || don.donante_id === undefined) return false;
-                if (String(don.donante_id) !== String(d.id)) return false;
-                const fechaISO = extraerFechaISOSegura(don.fecha);
-                return Boolean(fechaISO && fechaISO >= infoPeriodo.inicioStr && fechaISO <= infoPeriodo.finStr);
-            });
+            const donacionesEnRango = donacionesEnRangoPorDonante.get(String(d.id)) || [];
             const montoCOP = donacionesEnRango.reduce(
                 (sum, don) => sum + normalizarACOP(don.monto, don.moneda_aporte, tasasCambio),
                 0

@@ -31,13 +31,18 @@ export function evaluarAlertaRetencionDonante(donante, donaciones, umbralDias) {
     const mesesCiclo = MESES_POR_PERIODICIDAD[p];
     if (!mesesCiclo) return null; // Donantes Ocasionales o sin periodicidad fija quedan excluidos
 
-    const donDonante = (donaciones || []).filter(d => d && d.donante_id === donante.id);
+    const donDonante = (donaciones || []).filter(d => d && String(d.donante_id) === String(donante.id));
     let ultimaFechaStr = donante.fecha_registro || '2020-01-01';
     let esFechaRegistro = true;
 
     if (donDonante.length > 0) {
-        donDonante.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
-        ultimaFechaStr = donDonante[0].fecha;
+        let ultima = donDonante[0];
+        for (let i = 1; i < donDonante.length; i++) {
+            if ((donDonante[i].fecha || '') > (ultima.fecha || '')) {
+                ultima = donDonante[i];
+            }
+        }
+        ultimaFechaStr = ultima.fecha;
         esFechaRegistro = false;
     }
 
@@ -87,37 +92,43 @@ export function renderizarTablaAlertas() {
     const umbralDias = selectorUmbral ? (parseInt(selectorUmbral.value, 10) || 30) : 30;
     const { globalDonantes, globalDonaciones } = store;
 
-    const idsConDonaciones = new Set(
-        (globalDonaciones || []).filter(d => d && d.donante_id).map(d => String(d.donante_id))
-    );
+    const donacionesPorDonante = new Map();
+    for (const d of globalDonaciones || []) {
+        if (!d || d.donante_id === null || d.donante_id === undefined) continue;
+        const key = String(d.donante_id);
+        let lista = donacionesPorDonante.get(key);
+        if (!lista) {
+            lista = [];
+            donacionesPorDonante.set(key, lista);
+        }
+        lista.push(d);
+    }
 
     const alertasMap = new Map();
 
-    // 1. Donantes activos con alerta de retención por periodicidad vencida
-    (globalDonantes || []).filter(d => d && d.estado === 'Activo').forEach(donante => {
-        const alerta = evaluarAlertaRetencionDonante(donante, globalDonaciones, umbralDias);
+    for (const donante of globalDonantes || []) {
+        if (!donante || donante.estado !== 'Activo') continue;
+        const key = String(donante.id);
+        const donDonante = donacionesPorDonante.get(key) || [];
+        const alerta = evaluarAlertaRetencionDonante(donante, donDonante, umbralDias);
+
         if (alerta) {
-            alertasMap.set(String(donante.id), {
+            alertasMap.set(key, {
                 ...donante,
                 ultima_donacion: alerta.ultima_donacion,
                 dias_ausencia: alerta.dias_ausencia,
                 tipo_alerta: 'ciclo_vencido'
             });
-        }
-    });
-
-    // 2. Donantes activos que nunca han donado (sin registros de donación)
-    (globalDonantes || []).filter(d => d && d.estado === 'Activo').forEach(donante => {
-        if (!idsConDonaciones.has(String(donante.id)) && !alertasMap.has(String(donante.id))) {
+        } else if (donDonante.length === 0) {
             const diasRegistro = calcularDiasDesdeFecha(donante.fecha_registro || donante.created_at);
-            alertasMap.set(String(donante.id), {
+            alertasMap.set(key, {
                 ...donante,
                 ultima_donacion: donante.fecha_registro ? `Sin donaciones (Reg: ${donante.fecha_registro})` : 'Sin donaciones registradas',
                 dias_ausencia: diasRegistro,
                 tipo_alerta: 'sin_aportes'
             });
         }
-    });
+    }
 
     const donantesAlerta = Array.from(alertasMap.values());
 

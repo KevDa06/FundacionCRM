@@ -63,13 +63,17 @@ export async function cargarDatosSupabase() {
             console.warn('Advertencia al cargar recordatorios:', errRecordatorios);
             store.globalRecordatorios = [];
         } else {
+            const donantesPorId = new Map();
+            for (const don of store.globalDonantes || []) {
+                if (don && don.id !== null && don.id !== undefined) {
+                    donantesPorId.set(String(don.id).toLowerCase(), don);
+                }
+            }
+
             // Asegurar que cada recordatorio tenga vinculada la información de donantes en memoria
             store.globalRecordatorios = (recordatorios || []).map(r => {
                 if (!r.donantes && r.donante_id) {
-                    const d = (store.globalDonantes || []).find(don => 
-                        don.id === r.donante_id || 
-                        (don.id && r.donante_id && String(don.id).toLowerCase() === String(r.donante_id).toLowerCase())
-                    );
+                    const d = donantesPorId.get(String(r.donante_id).toLowerCase());
                     if (d) {
                         return {
                             ...r,

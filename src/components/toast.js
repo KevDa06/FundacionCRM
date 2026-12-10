@@ -255,7 +255,7 @@ function mostrarModalConfirmacion(tipo, titulo, mensaje, callbackConfirmacion, o
                     <span class="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full ${config.bgIcon} ${config.colorIcon}">
                         ${config.nombre}
                     </span>
-                    <button type="button" onclick="cerrarNotificacion()" class="min-touch-target -mr-2 -mt-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-blue-600" aria-label="Cerrar cuadro de diálogo">
+                    <button type="button" id="btn-cerrar-modal-notif-x" class="min-touch-target -mr-2 -mt-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-blue-600" aria-label="Cerrar cuadro de diálogo">
                         <i class="fa-solid fa-xmark text-lg"></i>
                     </button>
                 </div>
@@ -286,6 +286,11 @@ function mostrarModalConfirmacion(tipo, titulo, mensaje, callbackConfirmacion, o
     `;
 
     emitirFeedbackSonoro(tipo);
+
+    const btnCerrarX = document.getElementById('btn-cerrar-modal-notif-x');
+    if (btnCerrarX) {
+        btnCerrarX.onclick = () => cerrarNotificacion();
+    }
 
     const btnConfirmar = document.getElementById('btn-confirmar-notif-action');
     if (btnConfirmar) {

@@ -102,12 +102,12 @@ function limpiarAlmacenamientoVistas() {
 export async function ejecutarArranqueAplicacion(hooks = {}) {
     const { onAntesDeSesion, onDespuesDeSincronizar } = hooks;
 
-    // 1. Verificación Crítica: Fallo Explícito si Supabase no está configurado en producción
-    if (supabaseInitError) {
+    // 1. Verificación Crítica: Fallo Explícito (Fail-Closed) si Supabase no está configurado en producción
+    if (supabaseInitError || !supabaseClient) {
         mostrarErrorConexionDB({
-            titulo: supabaseInitError.message,
-            mensaje: 'No fue posible iniciar la aplicación en entorno de producción debido a la falta de credenciales de Supabase.',
-            detalle: supabaseInitError.details,
+            titulo: supabaseInitError?.message || 'Error de Configuración: Base de datos no inicializada.',
+            mensaje: 'No fue posible iniciar la aplicación en entorno de producción debido a la falta de credenciales válidas de Supabase.',
+            detalle: supabaseInitError?.details || 'Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.',
             onReintentar: () => window.location.reload()
         });
         return;

@@ -5,7 +5,6 @@
 import { supabaseClient } from './supabase.js';
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { normalizarDocumento, getUsuarioActual, esUsuarioOcultoCRM } from './auth.js';
-import { DOCUMENTO_DESARROLLADOR_OCULTO } from '../config/constants.js';
 
 function errorGestionUsuarios(error, data) {
     const mensaje = data?.error || data?.message || error?.message
@@ -79,7 +78,7 @@ export async function crearUsuario({ nombre, documento, password, rol, email }) 
     const docNormalizado = normalizarDocumento(documento);
     const nomNormalizado = (nombre || '').trim();
     const rolNormalizado = (rol || 'operador').trim().toLowerCase();
-    const passwordLimpia = String(password || '');
+    const passwordLimpia = String(password ?? '');
     const emailLimpio = email ? String(email).trim().toLowerCase() : '';
 
     if (!nomNormalizado) {
@@ -93,9 +92,6 @@ export async function crearUsuario({ nombre, documento, password, rol, email }) 
     }
     if (!passwordLimpia || passwordLimpia.length < 6) {
         return { data: null, error: { titulo: 'Contraseña Inválida', mensaje: 'La contraseña inicial debe tener al menos 6 caracteres.' } };
-    }
-    if (docNormalizado === DOCUMENTO_DESARROLLADOR_OCULTO) {
-        return { data: null, error: { titulo: 'Documento Reservado', mensaje: 'No es posible registrar un usuario con este documento.' } };
     }
     if (!['admin', 'operador', 'lector'].includes(rolNormalizado)) {
         return { data: null, error: { titulo: 'Rol Inválido', mensaje: 'El rol seleccionado no es válido.' } };
@@ -317,7 +313,7 @@ export async function cambiarEstadoUsuario(userId, activo) {
  * Retorna { data, error }.
  */
 export async function cambiarPasswordUsuario(userId, nuevaPassword) {
-    const passwordLimpia = String(nuevaPassword || '');
+    const passwordLimpia = String(nuevaPassword ?? '');
     if (!passwordLimpia || passwordLimpia.length < 6) {
         return { data: null, error: { titulo: 'Contraseña Inválida', mensaje: 'La contraseña debe tener al menos 6 caracteres.' } };
     }

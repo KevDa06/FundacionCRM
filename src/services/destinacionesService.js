@@ -21,10 +21,17 @@ export async function listar({ desde, hasta } = {}) {
 }
 
 export async function crear(nombre) {
+    const limpio = typeof nombre === 'string' ? nombre.trim() : String(nombre ?? '').trim();
+    if (!limpio) {
+        return { data: null, error: { titulo: 'Nombre requerido', mensaje: 'El nombre de la destinación no puede estar vacío.' } };
+    }
+    if (limpio.length > 100) {
+        return { data: null, error: { titulo: 'Longitud excedida', mensaje: 'El nombre de la destinación no puede superar los 100 caracteres.' } };
+    }
     try {
         const { data, error } = await supabaseClient
             .from('destinaciones')
-            .insert({ nombre: nombre.trim() })
+            .insert({ nombre: limpio })
             .select('id, nombre')
             .single();
 

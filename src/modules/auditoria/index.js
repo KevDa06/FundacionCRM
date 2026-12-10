@@ -6,19 +6,37 @@ import { tienePermiso, esUsuarioOcultoCRM } from '../../utils/permissions.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escapeHTML, escaparHTML } from '../../utils/formatters.js';
 import { mostrarNotificacion } from '../../components/toast.js';
+import {
+    paginarLista,
+    renderizarControlesPaginacion,
+    REGISTROS_POR_PAGINA_DEFAULT
+} from '../../utils/paginacion.js';
 
 let listaAuditoriaGlobal = [];
+let paginaActualAuditoria = 1;
 
 export function setListaAuditoria(lista) {
     listaAuditoriaGlobal = Array.isArray(lista) ? lista.filter(a => !esUsuarioOcultoCRM(a)) : [];
+    paginaActualAuditoria = 1;
 }
 
 export function getListaAuditoria() {
     return listaAuditoriaGlobal;
 }
 
+export function resetearPaginacionAuditoria() {
+    paginaActualAuditoria = 1;
+}
+
+export function cambiarPaginaAuditoria(nuevaPagina) {
+    const p = parseInt(nuevaPagina, 10);
+    paginaActualAuditoria = Number.isFinite(p) && p >= 1 ? p : 1;
+    renderizarTablaAuditoria();
+}
+
 export function limpiarListaAuditoria() {
     listaAuditoriaGlobal = [];
+    paginaActualAuditoria = 1;
 }
 
 export const DICCIONARIO_CAMPOS_AUDITORIA = {
@@ -322,7 +340,7 @@ export function renderizarComparativaAuditoria(operacion, datosAnteriores, datos
     `;
 }
 
-export async function cargarYRenderizarAuditoria() {
+export async function cargarYRenderizarAuditoria({ desde, hasta, limite = 200 } = {}) {
     if (!tienePermiso('ver_auditoria')) {
         mostrarNotificacion('peligro', 'Acceso Restringido', 'Solo administradores pueden consultar los registros de auditoría.');
         return;
@@ -340,7 +358,7 @@ export async function cargarYRenderizarAuditoria() {
     const operacion = operacionSelect?.value || 'todas';
 
     try {
-        const respuesta = await usuariosService.listarAuditoria({ tabla, operacion, limite: 100 });
+        const respuesta = await usuariosService.listarAuditoria({ tabla, operacion, limite, desde, hasta });
         const data = Array.isArray(respuesta) ? respuesta : (respuesta?.data || []);
         const error = Array.isArray(respuesta) ? null : respuesta?.error;
         if (error) {
@@ -352,7 +370,8 @@ export async function cargarYRenderizarAuditoria() {
         }
 
         listaAuditoriaGlobal = Array.isArray(data) ? data.filter(a => !esUsuarioOcultoCRM(a)) : [];
-        filtrarTablaAuditoria();
+        paginaActualAuditoria = 1;
+        renderizarTablaAuditoria();
     } catch (err) {
         console.error('Error al listar auditoría:', err);
         if (tbody) {
@@ -362,14 +381,25 @@ export async function cargarYRenderizarAuditoria() {
 }
 
 export function filtrarTablaAuditoria() {
+    paginaActualAuditoria = 1;
+    renderizarTablaAuditoria();
+}
+
+export function renderizarTablaAuditoria() {
     if (!tienePermiso('ver_auditoria')) return;
     const tbody = document.getElementById('tbody-auditoria');
     if (!tbody) return;
     if (tbody.dataset.delegado !== '1') {
         tbody.dataset.delegado = '1';
         tbody.addEventListener('click', (e) => {
-            const btn = e.target.closest('button[data-audit-idx]');
+            const btn = e.target.closest('button[data-audit-id], button[data-audit-idx]');
             if (!btn) return;
+            const auditId = btn.getAttribute('data-audit-id');
+            if (auditId) {
+                const idxReal = listaAuditoriaGlobal.findIndex(item => String(item.id) === String(auditId));
+                if (idxReal !== -1) verDetalleAuditoria(idxReal);
+                return;
+            }
             const idx = parseInt(btn.getAttribute('data-audit-idx'), 10);
             if (!Number.isNaN(idx)) verDetalleAuditoria(idx);
         });
@@ -392,12 +422,20 @@ export function filtrarTablaAuditoria() {
             email.includes(busqueda) || nombre.includes(busqueda) || doc.includes(busqueda);
     });
 
+    const paginacion = paginarLista(filtrados, paginaActualAuditoria, REGISTROS_POR_PAGINA_DEFAULT);
+    paginaActualAuditoria = paginacion.paginaActual;
+
+    const paginacionEl = document.getElementById('auditoria-paginacion');
+    renderizarControlesPaginacion(paginacionEl, paginacion, (nuevaPagina) => {
+        cambiarPaginaAuditoria(nuevaPagina);
+    });
+
     if (filtrados.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium">No se encontraron registros de auditoría que coincidan con la búsqueda.</td></tr>`;
         return;
     }
 
-    tbody.innerHTML = filtrados.map((a, idx) => {
+    tbody.innerHTML = paginacion.itemsPagina.map((a, idx) => {
         const fecha = formatearFechaAuditoria(obtenerFechaAuditoria(a));
 
         let badgeOp;
@@ -427,7 +465,7 @@ export function filtrarTablaAuditoria() {
                 <td class="px-6 py-3.5" data-label="Operación">${badgeOp}</td>
                 <td class="px-6 py-3.5 font-mono text-xs text-slate-500" data-label="Registro" title="${escaparHTML(a.registro_id || '')}">${escaparHTML(recIdCorto)}</td>
                 <td class="px-6 py-3.5 text-right" data-label="Detalle">
-                    <button type="button" data-audit-idx="${idx}" class="ui-icon-btn" title="Ver detalle" aria-label="Ver detalle de auditoría">
+                    <button type="button" data-audit-id="${escaparHTML(a.id || idx)}" data-audit-idx="${idx}" class="ui-icon-btn" title="Ver detalle" aria-label="Ver detalle de auditoría">
                         <i class="fa-solid fa-eye text-xs"></i>
                     </button>
                 </td>

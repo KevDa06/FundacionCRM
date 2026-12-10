@@ -107,6 +107,8 @@ export function limpiarEstadoSesion() {
     store.globalDonantes = [];
     store.globalDonaciones = [];
     store.globalRecordatorios = [];
+    store.globalDestinaciones = [];
+    store.globalDestinacionesRegistros = [];
     store.listaUsuariosGlobal = [];
     store.listaAuditoriaGlobal = [];
     store.erroresImportacionActuales = [];
@@ -115,6 +117,11 @@ export function limpiarEstadoSesion() {
     store.editandoDonanteId = null;
     store.editandoDonacionId = null;
     store.editandoRecordatorioId = null;
+    store.guardandoDonante = false;
+    store.guardandoDonacion = false;
+    store.guardandoRecordatorio = false;
+    store.eliminandoDonante = false;
+    store.eliminandoDonacion = false;
 
     if (store.chartRecaudacionInstance) {
         try { store.chartRecaudacionInstance.destroy(); } catch (_e) { /* noop */ }

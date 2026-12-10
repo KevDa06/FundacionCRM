@@ -8,7 +8,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 // Lista blanca explícita de orígenes permitidos (producción en Vercel + desarrollo local + variable ALLOWED_ORIGINS)
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://fundacion-crm.vercel.app",
-  "http://localhost:5173"
+  "http://localhost:5173",
+  "http://localhost:3000"
 ];
 
 function getAllowedOrigins(): Set<string> {
@@ -113,7 +114,7 @@ serve(async (req) => {
     }
 
     // Validación de Jerarquía Estricta:
-    // - La cuenta oculta de desarrollador (1013459819) no puede ser modificada desde el CRM.
+    // - La cuenta oculta con rol 'desarrollador' no puede ser modificada desde el CRM.
     // - Un Administrador NO puede quitarle el rol de admin, modificar la cuenta, ni desactivar a ningún otro Administrador
     //   que haya sido creado antes que él o que esté por encima/al mismo nivel jerárquico inicial.
     async function validarJerarquia(solicitanteId: string, targetId: string) {
@@ -123,7 +124,7 @@ serve(async (req) => {
         .eq("id", targetId)
         .maybeSingle();
 
-      if (targetProfile && (targetProfile.rol === "desarrollador" || targetProfile.documento === "1013459819")) {
+      if (targetProfile && String(targetProfile.rol || "").toLowerCase() === "desarrollador") {
         return {
           permitido: false,
           error: "Acceso Denegado: No tienes permisos para modificar esta cuenta."
@@ -176,19 +177,13 @@ serve(async (req) => {
       const rolNormalizado = (rol || "operador").toString().trim().toLowerCase();
       const emailOpcional = email ? String(email).trim().toLowerCase() : "";
 
-      // Contraseña en texto plano directo tal cual la envía el formulario del frontend.
-      const passwordLimpia = String(password || "").trim();
+      // Contraseña en texto plano exacta sin trim().
+      const passwordExacta = String(password ?? "");
 
       if (!docNormalizado || docNormalizado.length < 3) {
         return new Response(
           JSON.stringify({ error: "El documento es obligatorio y debe tener al menos 3 caracteres alfanuméricos." }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-      if (docNormalizado === "1013459819") {
-        return new Response(
-          JSON.stringify({ error: "No es posible registrar un usuario con este documento." }),
-          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       if (!nomNormalizado) {
@@ -203,7 +198,7 @@ serve(async (req) => {
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      if (!passwordLimpia || passwordLimpia.length < 6) {
+      if (!passwordExacta || passwordExacta.length < 6) {
         return new Response(
           JSON.stringify({ error: "La contraseña inicial debe tener al menos 6 caracteres." }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -251,7 +246,7 @@ serve(async (req) => {
       // Crear cuenta individual en Supabase Auth (sin sobrescribir cuentas existentes)
       const { data: newUserData, error: createError } = await adminClient.auth.admin.createUser({
         email: internalEmail,
-        password: passwordLimpia,
+        password: passwordExacta,
         email_confirm: true,
         user_metadata: {
           nombre: nomNormalizado,
@@ -294,8 +289,14 @@ serve(async (req) => {
         }, { onConflict: "id" });
 
       if (upsertError) {
+        // Rollback del usuario Auth si falla la inserción del perfil en public.profiles
+        try {
+          await adminClient.auth.admin.deleteUser(newUserId);
+        } catch (_rollbackErr) {
+          // noop
+        }
         return new Response(
-          JSON.stringify({ error: `Usuario Auth creado pero error en perfil: ${upsertError.message}` }),
+          JSON.stringify({ error: `No se pudo completar el registro del perfil: ${upsertError.message}` }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -336,7 +337,7 @@ serve(async (req) => {
       if (user.id === userId && rolNorm !== "admin") {
         const { count } = await adminClient
           .from("profiles")
-          .select("*", { count: "exact", head: true })
+          .select("id", { count: "exact", head: true })
           .eq("rol", "admin")
           .eq("activo", true);
 
@@ -360,9 +361,11 @@ serve(async (req) => {
         );
       }
 
-      // Sincronizar app_metadata.rol en Supabase Auth
+      // Sincronizar app_metadata.rol preservando metadatos existentes en Supabase Auth
+      const { data: existingAuthRol } = await adminClient.auth.admin.getUserById(userId);
+      const prevMetaRol = existingAuthRol?.user?.app_metadata || {};
       await adminClient.auth.admin.updateUserById(userId, {
-        app_metadata: { provider: "email", providers: ["email"], rol: rolNorm }
+        app_metadata: { ...prevMetaRol, provider: "email", providers: ["email"], rol: rolNorm }
       });
 
       return new Response(
@@ -403,10 +406,12 @@ serve(async (req) => {
         );
       }
 
-      // Bloquear/desbloquear también en la capa de Supabase Auth (GoTrue)
+      // Bloquear/desbloquear también en la capa de Supabase Auth (GoTrue) preservando app_metadata
+      const { data: existingAuthEstado } = await adminClient.auth.admin.getUserById(userId);
+      const prevMetaEstado = existingAuthEstado?.user?.app_metadata || {};
       await adminClient.auth.admin.updateUserById(userId, {
         ban_duration: estaActivo ? "none" : "876000h",
-        app_metadata: { banned: !estaActivo }
+        app_metadata: { ...prevMetaEstado, banned: !estaActivo }
       });
 
       if (!estaActivo) {
@@ -424,8 +429,8 @@ serve(async (req) => {
 
     if (accion === "cambiar_password") {
       const { userId, nuevaPassword } = body;
-      const pwdLimpia = String(nuevaPassword || '').trim();
-      if (!pwdLimpia || pwdLimpia.length < 6) {
+      const pwdExacta = String(nuevaPassword ?? "");
+      if (!pwdExacta || pwdExacta.length < 6) {
         return new Response(
           JSON.stringify({ error: "La contraseña debe tener al menos 6 caracteres." }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -442,7 +447,7 @@ serve(async (req) => {
       }
 
       const { error: pwdError } = await adminClient.auth.admin.updateUserById(userId, {
-        password: pwdLimpia
+        password: pwdExacta
       });
 
       if (pwdError) {

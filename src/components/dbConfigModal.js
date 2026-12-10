@@ -1,20 +1,33 @@
 /**
  * Componente Modal de Configuración y Diagnóstico de Base de Datos
- * Permite al usuario alternar fácilmente entre la Base de Datos Local (Mock)
- * y una instancia de Supabase en la nube con credenciales personalizadas.
+ * En desarrollo permite alternar entre Base de Datos Local (Mock) y Supabase con credenciales de prueba.
+ * En producción funciona en modo estrictamente de solo lectura (sin overrides ni activación Mock).
  */
 import {
     obtenerEstadoConexionActual,
     guardarCredencialesSupabase,
-    activarModoLocalMock
+    activarModoLocalMock,
+    esModoProduccion,
+    esModoMockPermitido
 } from '../services/supabase.js';
 import { getUsuarioActual, tienePermiso } from '../utils/permissions.js';
 import { escapeHTML } from '../utils/formatters.js';
 import { mostrarNotificacion } from './toast.js';
 
+export const CLAVES_MOCK_LOCALSTORAGE = [
+    'fundacion_db_donantes',
+    'fundacion_db_donaciones',
+    'fundacion_db_recordatorios_donacion',
+    'fundacion_db_destinaciones',
+    'fundacion_db_profiles',
+    'fundacion_db_auditoria_operaciones',
+    'fundacion_mock_session'
+];
+
 function puedeConfigurarDB() {
+    if (esModoProduccion()) return false;
     const usuario = getUsuarioActual();
-    if (!usuario) return true; // Permitido desde la pantalla de inicio antes de autenticar
+    if (!usuario) return true; // Permitido en desarrollo antes de autenticar
     return tienePermiso('configurar_db');
 }
 
@@ -29,7 +42,9 @@ export function abrirModalConfigDB() {
     }
 
     const estado = obtenerEstadoConexionActual();
+    const enProd = esModoProduccion();
     const puedeEditarDB = puedeConfigurarDB();
+    const mockPermitido = esModoMockPermitido();
 
     modal.innerHTML = `
         <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-8 border border-slate-100 relative">
@@ -43,7 +58,7 @@ export function abrirModalConfigDB() {
                         <p class="text-xs text-slate-500">Estado de conexión y almacenamiento</p>
                     </div>
                 </div>
-                <button type="button" onclick="cerrarModalConfigDB()" class="text-slate-400 hover:text-slate-600 p-2 -mr-2 rounded-xl transition-colors">
+                <button type="button" id="btn-cerrar-modal-config-db" class="text-slate-400 hover:text-slate-600 p-2 -mr-2 rounded-xl transition-colors" aria-label="Cerrar">
                     <i class="fa-solid fa-times text-base"></i>
                 </button>
             </div>
@@ -55,48 +70,71 @@ export function abrirModalConfigDB() {
                     <span>${estado.isMock ? 'Base de Datos Local (Modo Mock Activo)' : 'Conectado a Supabase en la Nube'}</span>
                 </div>
                 <p class="text-[11px] leading-relaxed opacity-90">
-                    ${estado.isMock 
-                        ? 'El sistema opera de forma local inmediata con persistencia completa en el navegador. Todos los donantes, aportes y estadísticas están disponibles.' 
-                        : (puedeEditarDB ? `Sincronizando registros en la nube con Supabase URL: <code>${escapeHTML(estado.url || '')}</code>` : 'Sincronizando registros en la nube con la base de datos institucional.')}
+                    ${estado.isMock
+                        ? 'El sistema opera en entorno de desarrollo local con persistencia en el navegador.'
+                        : (puedeEditarDB && !enProd
+                            ? `Sincronizando registros en la nube con Supabase URL: <code>${escapeHTML(estado.url || '')}</code>`
+                            : 'Sincronizando registros en la nube con la base de datos institucional configurada por entorno.')}
                 </p>
             </div>
 
             ${puedeEditarDB ? `
-            <!-- Formulario para Conectar Proyecto Supabase Real -->
-            <form id="form-config-db" onsubmit="event.preventDefault(); window.guardarConfiguracionSupabaseDesdeUI();" class="space-y-4">
+            <!-- Formulario para Conectar Proyecto Supabase Real (Solo Desarrollo) -->
+            <form id="form-config-db" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">URL DE PROYECTO SUPABASE</label>
+                    <label for="config-db-url" class="block text-xs font-bold text-slate-700 mb-1">URL DE PROYECTO SUPABASE</label>
                     <input type="url" id="config-db-url" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://tu-id-proyecto.supabase.co" value="${estado.isMock ? '' : escapeHTML(estado.url || '')}">
                     <p class="text-[10px] text-slate-400 mt-1">Formato: https://[id-proyecto].supabase.co</p>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">ANON KEY DE SUPABASE</label>
+                    <label for="config-db-key" class="block text-xs font-bold text-slate-700 mb-1">ANON KEY DE SUPABASE</label>
                     <input type="password" id="config-db-key" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
-                    <p class="text-[10px] text-slate-400 mt-1">Token de clave anónima pública de Supabase</p>
+                    <p class="text-[10px] text-slate-400 mt-1">Token público anónimo (nunca uses claves service_role ni secretas)</p>
                 </div>
 
                 <div class="pt-2 space-y-2">
                     <button type="submit" id="btn-guardar-config-db" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center">
                         <i class="fa-solid fa-cloud-arrow-up mr-2"></i> Conectar a Supabase en la Nube
                     </button>
-                    
-                    ${!estado.isMock ? `
-                    <button type="button" onclick="window.activarModoLocalMockDesdeUI();" class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center">
+
+                    ${!estado.isMock && mockPermitido ? `
+                    <button type="button" id="btn-activar-mock-db" class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center">
                         <i class="fa-solid fa-laptop mr-2"></i> Cambiar a Base de Datos Local (Modo Mock)
                     </button>
-                    ` : `
-                    <button type="button" onclick="window.restablecerDatosLocalesDesdeUI();" class="w-full py-2 px-4 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold text-xs rounded-xl border border-slate-200 transition-colors flex items-center justify-center">
+                    ` : ''}
+
+                    ${estado.isMock && mockPermitido ? `
+                    <button type="button" id="btn-reset-mock-db" class="w-full py-2 px-4 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold text-xs rounded-xl border border-slate-200 transition-colors flex items-center justify-center">
                         <i class="fa-solid fa-rotate-left mr-2"></i> Restablecer Datos de Ejemplo Iniciales
                     </button>
-                    `}
+                    ` : ''}
                 </div>
             </form>
             ` : `
-            <p class="text-xs text-slate-500 mt-4 text-center">Solo los administradores pueden modificar las credenciales de conexión o restablecer la base de datos.</p>
+            <p class="text-xs text-slate-500 mt-4 text-center">${enProd
+                ? 'La configuración de conexión en producción está bloqueada por seguridad y se gestiona mediante variables de entorno del servidor.'
+                : 'Solo los administradores pueden modificar las credenciales de conexión o restablecer la base de datos.'}</p>
             `}
         </div>
     `;
+
+    const btnCerrar = document.getElementById('btn-cerrar-modal-config-db');
+    if (btnCerrar) btnCerrar.addEventListener('click', cerrarModalConfigDB);
+
+    const formConfig = document.getElementById('form-config-db');
+    if (formConfig) {
+        formConfig.addEventListener('submit', (e) => {
+            e.preventDefault();
+            guardarConfiguracionSupabaseDesdeUI();
+        });
+    }
+
+    const btnActivarMock = document.getElementById('btn-activar-mock-db');
+    if (btnActivarMock) btnActivarMock.addEventListener('click', activarModoLocalMockDesdeUI);
+
+    const btnResetMock = document.getElementById('btn-reset-mock-db');
+    if (btnResetMock) btnResetMock.addEventListener('click', restablecerDatosLocalesDesdeUI);
 
     modal.classList.remove('hidden');
 }
@@ -110,7 +148,7 @@ export function cerrarModalConfigDB() {
 
 export async function guardarConfiguracionSupabaseDesdeUI() {
     if (!puedeConfigurarDB()) {
-        return mostrarNotificacion('peligro', 'Acceso Restringido', 'Solo los administradores pueden configurar la base de datos.');
+        return mostrarNotificacion('peligro', 'Acceso Restringido', 'La modificación de credenciales no está permitida en este entorno.');
     }
     const inputUrl = document.getElementById('config-db-url');
     const inputKey = document.getElementById('config-db-key');
@@ -131,7 +169,7 @@ export async function guardarConfiguracionSupabaseDesdeUI() {
     try {
         await guardarCredencialesSupabase(url, key);
     } catch (err) {
-        mostrarNotificacion('peligro', 'Error de Credenciales', err.message || 'No se pudo conectar con el proyecto de Supabase indicado.');
+        mostrarNotificacion('peligro', 'Error de Credenciales', err?.message || 'No se pudo conectar con el proyecto de Supabase indicado.');
         if (btnSubmit) {
             btnSubmit.disabled = false;
             btnSubmit.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-2"></i> Conectar a Supabase en la Nube';
@@ -140,31 +178,30 @@ export async function guardarConfiguracionSupabaseDesdeUI() {
 }
 
 export function activarModoLocalMockDesdeUI() {
-    if (!puedeConfigurarDB()) {
-        return mostrarNotificacion('peligro', 'Acceso Restringido', 'Solo los administradores pueden cambiar el modo de base de datos.');
+    if (!puedeConfigurarDB() || !esModoMockPermitido()) {
+        return mostrarNotificacion('peligro', 'Acceso Restringido', 'El modo Mock está deshabilitado en este entorno.');
     }
-    activarModoLocalMock();
+    try {
+        activarModoLocalMock();
+    } catch (err) {
+        mostrarNotificacion('peligro', 'No Permitido', err?.message || 'No se pudo activar el modo Mock.');
+    }
 }
 
 export function restablecerDatosLocalesDesdeUI() {
-    if (!puedeConfigurarDB()) {
-        return mostrarNotificacion('peligro', 'Acceso Restringido', 'Solo los administradores pueden restablecer los datos locales.');
+    if (!puedeConfigurarDB() || !esModoMockPermitido()) {
+        return mostrarNotificacion('peligro', 'Acceso Restringido', 'Solo permitido en entorno de desarrollo con modo Mock.');
     }
     try {
-        localStorage.removeItem('fundacion_mock_donantes');
-        localStorage.removeItem('fundacion_mock_donaciones');
-        localStorage.removeItem('fundacion_mock_recordatorios_donacion');
-        localStorage.removeItem('fundacion_mock_destinaciones');
-        localStorage.removeItem('fundacion_mock_profiles');
-        localStorage.removeItem('fundacion_mock_auditoria_operaciones');
-        localStorage.removeItem('fundacion_mock_session');
+        CLAVES_MOCK_LOCALSTORAGE.forEach((clave) => {
+            localStorage.removeItem(clave);
+        });
         window.location.reload();
     } catch (_e) {
         window.location.reload();
     }
 }
 
-// Vinculación en ventana global para accesibilidad desde HTML
 if (typeof window !== 'undefined') {
     window.abrirModalConfigDB = abrirModalConfigDB;
     window.cerrarModalConfigDB = cerrarModalConfigDB;

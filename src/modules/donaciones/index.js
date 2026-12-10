@@ -18,6 +18,23 @@ import {
     renderizarChipsFiltros
 } from '../../utils/filtros.js';
 import { actualizarKPIs, renderizarGraficos } from '../dashboard/index.js';
+import {
+    paginarLista,
+    renderizarControlesPaginacion,
+    REGISTROS_POR_PAGINA_DEFAULT
+} from '../../utils/paginacion.js';
+
+let paginaActualDonaciones = 1;
+
+export function resetearPaginacionDonaciones() {
+    paginaActualDonaciones = 1;
+}
+
+export function cambiarPaginaDonaciones(nuevaPagina) {
+    const p = parseInt(nuevaPagina, 10);
+    paginaActualDonaciones = Number.isFinite(p) && p >= 1 ? p : 1;
+    renderizarTablaDonaciones();
+}
 
 let comboboxOpcionesActuales = [];
 let comboboxOpcionesFiltradas = [];
@@ -678,10 +695,12 @@ export function restablecerFiltrosDonaciones() {
     if (filtroHastaInput) filtroHastaInput.value = '';
     if (ordenInput) ordenInput.value = 'fecha_desc';
 
+    paginaActualDonaciones = 1;
     renderizarTablaDonaciones();
 }
 
 export function filtrarTablaDonaciones() {
+    paginaActualDonaciones = 1;
     renderizarTablaDonaciones();
 }
 
@@ -729,9 +748,16 @@ export function renderizarTablaDonaciones() {
     tbody.innerHTML = '';
 
     const donantesLista = Array.isArray(store.globalDonantes) ? store.globalDonantes : [];
+    const mapaDonantes = new Map();
+    for (const d of donantesLista) {
+        if (d && d.id !== null && d.id !== undefined) {
+            mapaDonantes.set(String(d.id), d);
+        }
+    }
+
     const filtrados = ordenarDonaciones(
-        filtrarDonaciones(listaDonaciones, donantesLista, criterios),
-        donantesLista,
+        filtrarDonaciones(listaDonaciones, mapaDonantes, criterios),
+        mapaDonantes,
         orden,
         store.tasasCambio
     );
@@ -754,15 +780,28 @@ export function renderizarTablaDonaciones() {
             else if (key === 'fechaDesde' && filtroDesdeInput) filtroDesdeInput.value = '';
             else if (key === 'fechaHasta' && filtroHastaInput) filtroHastaInput.value = '';
             else if (key === 'orden' && ordenInput) ordenInput.value = 'fecha_desc';
+            paginaActualDonaciones = 1;
             renderizarTablaDonaciones();
         },
         restablecerFiltrosDonaciones
     );
 
+    const paginacion = paginarLista(filtrados, paginaActualDonaciones, REGISTROS_POR_PAGINA_DEFAULT);
+    paginaActualDonaciones = paginacion.paginaActual;
+
+    const paginacionEl = document.getElementById('donaciones-paginacion');
+    renderizarControlesPaginacion(paginacionEl, paginacion, (nuevaPagina) => {
+        cambiarPaginaDonaciones(nuevaPagina);
+    });
+
     const resumenEl = document.getElementById('donaciones-resumen-resultados');
     if (resumenEl) {
         const sufijo = filtrados.length === 1 ? 'registro' : 'registros';
-        resumenEl.textContent = `Mostrando ${filtrados.length} de ${listaDonaciones.length} ${sufijo}`;
+        if (paginacion.totalPaginas > 1) {
+            resumenEl.textContent = `Mostrando ${paginacion.desdeIndice}–${paginacion.hastaIndice} de ${filtrados.length} ${sufijo} (Total: ${listaDonaciones.length})`;
+        } else {
+            resumenEl.textContent = `Mostrando ${filtrados.length} de ${listaDonaciones.length} ${sufijo}`;
+        }
     }
 
     if (filtrados.length === 0) {
@@ -770,8 +809,10 @@ export function renderizarTablaDonaciones() {
         return;
     }
 
-    filtrados.forEach(d => {
-        const donante = Array.isArray(store.globalDonantes) ? store.globalDonantes.find(x => x && x.id === d.donante_id) : null;
+    paginacion.itemsPagina.forEach(d => {
+        const donante = d.donante_id !== null && d.donante_id !== undefined
+            ? (mapaDonantes.get(String(d.donante_id)) || null)
+            : null;
         const moneda = d.moneda_aporte || 'COP';
         
         // Convert to COP then to the global currency

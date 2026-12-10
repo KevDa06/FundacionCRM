@@ -2,22 +2,26 @@
  * Controlador del Ciclo de Vida de Sesión y Seguridad (FundaciónCRM)
  * Administra el temporizador de inactividad, inicio de sesión, bloqueo y limpieza de estado.
  */
-import { store } from '../state/store.js';
+import { limpiarEstadoSesion } from '../state/store.js';
 import { TIEMPO_INACTIVIDAD_MS, EVENTOS_ACTIVIDAD, STORAGE_KEYS, VISTAS } from '../config/constants.js';
 import { supabaseInitError } from '../services/supabase.js';
 import { iniciarSesionConDocumento, cerrarSesion as cerrarSesionAuth } from '../services/auth.js';
 import { mostrarErrorConexionDB } from '../components/dbErrorScreen.js';
-import { mostrarNotificacion } from '../components/toast.js';
+import { mostrarNotificacion, cerrarNotificacion, limpiarTodosLosToasts } from '../components/toast.js';
 import { actualizarUIPerfilUsuario, limpiarListaUsuarios } from '../modules/usuarios/index.js';
 import { limpiarListaAuditoria } from '../modules/auditoria/index.js';
 import { limpiarEstadoTutorial } from '../modules/tutorial/index.js';
 import { resetearEstadoSeguimiento } from '../modules/seguimiento/index.js';
+import { resetearEstadoImportacionDonaciones } from '../modules/importacion/importacionDonaciones.js';
+import { resetearPaginacionDonantes } from '../modules/donantes/index.js';
+import { resetearPaginacionDonaciones } from '../modules/donaciones/index.js';
 import { detenerSistemaVerificacionSegundoPlano } from '../services/backgroundCheckService.js';
 import { renderView, setCurrentView, setSubTabAlertasActiva, toggleSidebar } from './navigation.js';
 
 let temporizadorInactividad = null;
 let ultimaHoraActividad = Date.now();
 let listenersInactividadRegistrados = false;
+let verificandoLogin = false;
 
 // Callback asignado externamente para evitar dependencias circulares con dataSync
 let onIniciarAppCallback = null;
@@ -86,6 +90,8 @@ export function detenerControlInactividad() {
 
 // ==================== AUTENTICACIÓN Y SESIÓN ====================
 export async function verificarPassword() {
+    if (verificandoLogin) return;
+
     if (supabaseInitError) {
         mostrarErrorConexionDB({
             titulo: supabaseInitError.message,
@@ -101,7 +107,7 @@ export async function verificarPassword() {
     const errorMsgEl = document.getElementById('login-error-msg');
 
     const doc = inputDoc ? inputDoc.value.trim() : '';
-    const pass = inputPwd ? inputPwd.value.trim() : '';
+    const pass = inputPwd ? String(inputPwd.value ?? '') : '';
 
     if (errorMsgEl) {
         errorMsgEl.classList.add('hidden');
@@ -119,7 +125,7 @@ export async function verificarPassword() {
         return;
     }
 
-    if (!pass) {
+    if (pass.length === 0) {
         if (errorMsgEl) {
             errorMsgEl.innerText = 'Por favor ingresa tu contraseña.';
             errorMsgEl.classList.remove('hidden');
@@ -130,6 +136,7 @@ export async function verificarPassword() {
         return;
     }
 
+    verificandoLogin = true;
     let textoOriginal = '';
     if (btnSubmit) {
         textoOriginal = btnSubmit.innerHTML;
@@ -178,6 +185,7 @@ export async function verificarPassword() {
             mostrarNotificacion('peligro', 'Error de Red', 'No se pudo conectar con el servidor.');
         }
     } finally {
+        verificandoLogin = false;
         if (btnSubmit) {
             btnSubmit.disabled = false;
             btnSubmit.classList.remove('opacity-70', 'cursor-not-allowed');
@@ -192,21 +200,12 @@ export function limpiarDatosSesion() {
     limpiarEstadoTutorial();
     limpiarListaUsuarios();
     limpiarListaAuditoria();
-
-    store.globalDonantes = [];
-    store.globalDonaciones = [];
-    store.globalRecordatorios = [];
-    store.editandoDonanteId = null;
-    store.editandoDonacionId = null;
-
-    if (store.chartRecaudacionInstance) {
-        store.chartRecaudacionInstance.destroy();
-        store.chartRecaudacionInstance = null;
-    }
-    if (store.chartMediosPagoInstance) {
-        store.chartMediosPagoInstance.destroy();
-        store.chartMediosPagoInstance = null;
-    }
+    resetearEstadoImportacionDonaciones();
+    resetearPaginacionDonantes();
+    resetearPaginacionDonaciones();
+    limpiarEstadoSesion();
+    cerrarNotificacion();
+    limpiarTodosLosToasts();
 
     const tablas = [
         'tbody-donantes',
@@ -218,11 +217,54 @@ export function limpiarDatosSesion() {
         'tbody-donantes-ocasionales',
         'tbody-usuarios',
         'tbody-auditoria',
-        'contenedor-destinaciones'
+        'contenedor-destinaciones',
+        'donantes-filtros-activos',
+        'donaciones-filtros-activos',
+        'donantes-paginacion',
+        'donaciones-paginacion',
+        'auditoria-paginacion'
     ];
     tablas.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.innerHTML = '';
+    });
+
+    ['donantes-filtros-activos', 'donaciones-filtros-activos', 'donantes-paginacion', 'donaciones-paginacion', 'auditoria-paginacion'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+    });
+
+    const formularios = ['form-donante', 'form-donacion', 'form-recordatorio', 'form-usuario'];
+    formularios.forEach(id => {
+        const form = document.getElementById(id);
+        if (form && typeof form.reset === 'function') form.reset();
+    });
+
+    const camposFiltro = [
+        'buscar-donante',
+        'filtro-vinculacion-donante',
+        'filtro-tipo-donante',
+        'filtro-periodicidad-donante',
+        'filtro-estado-donante',
+        'buscar-donacion',
+        'filtro-destinacion-donacion',
+        'filtro-vinculacion-donacion',
+        'filtro-medio-donacion',
+        'filtro-moneda-donacion',
+        'filtro-mes-tabla-donaciones',
+        'filtro-fecha-desde-donaciones',
+        'filtro-fecha-hasta-donaciones',
+        'buscar-donante-seguimiento',
+        'buscar-donante-ocasional',
+        'buscar-cumpleanero',
+        'filtro-recordatorios-busqueda',
+        'buscar-recordatorio',
+        'filtro-usuarios-busqueda',
+        'filtro-auditoria-busqueda'
+    ];
+    camposFiltro.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
     });
 
     const donacionDonanteInput = document.getElementById('donacion-donante');
@@ -241,15 +283,66 @@ export function limpiarDatosSesion() {
     if (btnLimpiarDonacionDonante) btnLimpiarDonacionDonante.classList.add('hidden');
     resetearEstadoSeguimiento();
 
-    const kpisMoneda = ['kpi-total-recaudado', 'kpi-recaudado-mes'];
+    const kpisMoneda = ['kpi-total', 'kpi-mes', 'kpi-seguimiento-monto', 'kpi-ocasionales-monto'];
     kpisMoneda.forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.innerText = '$ 0';
+        if (el) el.innerText = '$0';
     });
-    const kpisConteo = ['kpi-donantes-activos', 'kpi-total-donaciones', 'badge-alertas-count', 'badge-cumpleanos-count'];
+    const kpisConteo = [
+        'kpi-activos',
+        'kpi-alertas',
+        'kpi-seguimiento-esperados',
+        'kpi-seguimiento-donaron',
+        'kpi-seguimiento-nodonaron',
+        'kpi-ocasionales-total',
+        'kpi-ocasionales-activos',
+        'kpi-cumple-hoy',
+        'kpi-cumple-semana',
+        'kpi-cumple-mes',
+        'kpi-cumple-total',
+        'kpi-rec-total',
+        'kpi-rec-hoy',
+        'kpi-rec-vencidos',
+        'kpi-rec-proximos',
+        'kpi-rec-gestionados',
+        'badge-count-subtab-alertas',
+        'badge-count-subtab-recordatorios',
+        'badge-count-ocasionales'
+    ];
     kpisConteo.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.innerText = '0';
+    });
+
+    const badgesOcultables = [
+        'badge-cumpleanos-sidebar',
+        'badge-alertas-sidebar',
+        'badge-resumen-header',
+        'badge-count-historial-notificaciones'
+    ];
+    badgesOcultables.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.innerText = '0';
+            el.classList.add('hidden');
+        }
+    });
+
+    const seccionAdmin = document.getElementById('seccion-admin-sidebar');
+    if (seccionAdmin) seccionAdmin.classList.add('hidden');
+
+    const textosPerfilDefault = {
+        'user-display-name': 'Usuario',
+        'user-display-doc': 'Doc: ---',
+        'user-display-role': 'Rol',
+        'user-avatar-initials': 'U',
+        'header-user-name': 'Usuario',
+        'header-user-role': 'Rol',
+        'header-avatar-initials': 'U'
+    };
+    Object.entries(textosPerfilDefault).forEach(([id, txt]) => {
+        const el = document.getElementById(id);
+        if (el) el.innerText = txt;
     });
 
     const modales = [

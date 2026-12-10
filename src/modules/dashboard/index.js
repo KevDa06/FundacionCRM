@@ -70,12 +70,24 @@ export function actualizarKPIs() {
 
     const selectorUmbral = document.getElementById('selector-umbral-alertas');
     const umbralDias = selectorUmbral ? (parseInt(selectorUmbral.value, 10) || 30) : 30;
-    let countAlertas = 0;
+    const donacionesPorDonante = new Map();
+    for (const d of globalDonaciones) {
+        if (!d || d.donante_id === null || d.donante_id === undefined) continue;
+        const key = String(d.donante_id);
+        let lista = donacionesPorDonante.get(key);
+        if (!lista) {
+            lista = [];
+            donacionesPorDonante.set(key, lista);
+        }
+        lista.push(d);
+    }
 
-    globalDonantes.filter(d => d && d.estado === 'Activo').forEach(donante => {
-        const alerta = evaluarAlertaRetencionDonante(donante, globalDonaciones, umbralDias);
+    let countAlertas = 0;
+    for (const donante of globalDonantes) {
+        if (!donante || donante.estado !== 'Activo') continue;
+        const alerta = evaluarAlertaRetencionDonante(donante, donacionesPorDonante.get(String(donante.id)) || [], umbralDias);
         if (alerta) countAlertas++;
-    });
+    }
 
     const kpiAlertasEl = document.getElementById('kpi-alertas');
     if (kpiAlertasEl) kpiAlertasEl.innerText = countAlertas;

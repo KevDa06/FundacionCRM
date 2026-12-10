@@ -53,7 +53,7 @@ export const ROLES = {
     LECTOR: 'lector'
 };
 
-export const DOCUMENTO_DESARROLLADOR_OCULTO = '1013459819';
+export const ROL_OCULTO_SISTEMA = ROLES.DESARROLLADOR;
 
 export const PERIODICIDADES = [
     'Mensual',

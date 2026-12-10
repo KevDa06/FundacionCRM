@@ -88,8 +88,9 @@ export async function exportarExcel(tipo) {
     } else {
         nombreHoja = 'Donaciones';
         anchos = [20, 28, 16, 14, 10, 18, 24, 18, 32];
+        const donantesPorId = new Map((store.globalDonantes || []).map(x => [x.id, x]));
         filas = datos.map(d => {
-            const donante = store.globalDonantes.find(x => x.id === d.donante_id);
+            const donante = donantesPorId.get(d.donante_id);
             return {
                 'Documento_Donante': donante ? (donante.documento || donante.correo || donante.id) : '',
                 'Nombre_Donante': donante ? donante.nombre : 'Desvinculado',
@@ -609,10 +610,6 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
         }
 
         const resInsert = await donantesService.insertar(payload);
-        if (resInsert?.error && (!resInsert?.data || resInsert.data.length === 0)) {
-            throw resInsert.error;
-        }
-
         const donantesInsertados = Array.isArray(resInsert?.data) ? resInsert.data : (resInsert?.data ? [resInsert.data] : []);
 
         if (resInsert?.duplicadosOmitidos?.length) {
@@ -625,24 +622,32 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
             });
         }
 
+        if (resInsert?.fallidos?.length) {
+            resInsert.fallidos.forEach(f => {
+                errores.push({
+                    fila: '-',
+                    causa: 'Error al registrar donante',
+                    detalle: `No se pudo insertar "${f.item?.nombre || 'Sin nombre'}": ${f.motivo || 'Error desconocido'}`
+                });
+            });
+        }
+
+        if (resInsert?.error && donantesInsertados.length === 0) {
+            if (errores.length > 0) {
+                erroresImportacionActuales = errores;
+                mostrarModalReporteErrores(`No se pudo insertar ningún donante nuevo (${errores.length} registro(s) con error o duplicados).`);
+                return;
+            }
+            throw resInsert.error;
+        }
+
         // Crear recordatorios si se incluyó próxima fecha de donación
-        if (recordatoriosAProcesar.length > 0) {
+        if (recordatoriosAProcesar.length > 0 && donantesInsertados.length > 0) {
             try {
                 const docsMap = new Map();
-                if (Array.isArray(donantesInsertados)) {
-                    donantesInsertados.forEach(d => {
-                        if (d && d.documento && d.id) docsMap.set(String(d.documento).trim().toLowerCase(), d.id);
-                    });
-                }
-
-                if (docsMap.size === 0) {
-                    const { data: donantesActualesRef } = await donantesService.listar();
-                    if (Array.isArray(donantesActualesRef)) {
-                        donantesActualesRef.forEach(d => {
-                            if (d && d.documento && d.id) docsMap.set(String(d.documento).trim().toLowerCase(), d.id);
-                        });
-                    }
-                }
+                donantesInsertados.forEach(d => {
+                    if (d && d.documento && d.id) docsMap.set(String(d.documento).trim().toLowerCase(), d.id);
+                });
 
                 const payloadRecordatorios = [];
                 recordatoriosAProcesar.forEach(rec => {
@@ -678,11 +683,11 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
             await ejecutarVerificacionSegundoPlano();
         } catch (_errCheck) { /* ignore */ }
 
-        const totalInsertados = donantesInsertados.length > 0 ? donantesInsertados.length : payload.length;
-        const incompletos = payload.filter(d => !d.nombre || d.nombre === 'Sin nombre registrado' || !d.documento || !d.telefono || !d.correo).length;
+        const totalInsertados = donantesInsertados.length;
+        const incompletos = donantesInsertados.filter(d => !d.nombre || d.nombre === 'Sin nombre registrado' || !d.documento || !d.telefono || !d.correo).length;
 
         if (errores.length > 0) {
-            mostrarModalReporteErrores(`Importación completada: Se ingresaron ${totalInsertados} donante(s) al sistema (${incompletos} con campos faltantes señalados en rojo en la tabla), y se omitieron ${errores.length} fila(s) duplicadas para evitar errores de base de datos.`);
+            mostrarModalReporteErrores(`Importación completada: Se ingresaron ${totalInsertados} donante(s) al sistema (${incompletos} con campos faltantes señalados en rojo en la tabla), y se omitieron o rechazaron ${errores.length} fila(s).`);
         } else {
             const extraMsg = incompletos > 0 ? ` (${incompletos} registro(s) con campos vacíos marcados en rojo para completar)` : '';
             mostrarNotificacion('exito', 'Importación Exitosa', `Se agregaron ${totalInsertados} nuevo(s) donante(s) correctamente.${extraMsg}`);

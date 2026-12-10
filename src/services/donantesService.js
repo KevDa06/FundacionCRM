@@ -89,36 +89,54 @@ export const insertar = async (payload) => {
 
     // Si el fallo fue por clave única duplicada, procesar individualmente para que los válidos no se pierdan
     if (esDuplicado) {
-        console.warn('Detectado conflicto de clave única en lote de donantes. Recuperando registros válidos fila por fila...');
         const insertados = [];
         const omitidosDuplicados = [];
+        const fallidos = [];
 
         for (const item of datosSaneados) {
             try {
                 const resIndividual = await supabaseClient.from('donantes').insert(item).select(COLUMNAS_SELECT_DONANTES);
                 if (!resIndividual.error && resIndividual.data) {
-                    insertados.push(Array.isArray(resIndividual.data) ? resIndividual.data[0] : resIndividual.data);
+                    const registro = Array.isArray(resIndividual.data) ? resIndividual.data[0] : resIndividual.data;
+                    if (registro) insertados.push(registro);
                 } else if (resIndividual.error) {
-                    const indMsg = String(resIndividual.error.message || '').toLowerCase();
-                    if (resIndividual.error.code === '23505' || indMsg.includes('unique')) {
+                    const indMsg = String(resIndividual.error.message || resIndividual.error.details || '').toLowerCase();
+                    if (resIndividual.error.code === '23505' || indMsg.includes('unique') || indMsg.includes('duplicate')) {
                         omitidosDuplicados.push({ item, motivo: 'Documento ya existente en la base de datos' });
                     } else {
-                        console.warn('Error en donante individual:', resIndividual.error);
+                        fallidos.push({
+                            item,
+                            error: resIndividual.error,
+                            motivo: resIndividual.error.message || 'Error al insertar donante'
+                        });
                     }
                 }
             } catch (errInd) {
-                console.warn('Excepción al insertar donante individual:', errInd);
+                fallidos.push({
+                    item,
+                    error: errInd,
+                    motivo: errInd?.message || 'Excepción al insertar donante'
+                });
             }
         }
 
         return {
             data: insertados,
-            error: insertados.length === 0 && omitidosDuplicados.length > 0 ? resBatch.error : null,
-            duplicadosOmitidos: omitidosDuplicados
+            error: insertados.length === 0 ? (fallidos[0]?.error || resBatch.error) : null,
+            duplicadosOmitidos: omitidosDuplicados,
+            fallidos
         };
     }
 
-    return resBatch;
+    return {
+        ...resBatch,
+        duplicadosOmitidos: [],
+        fallidos: datosSaneados.map(item => ({
+            item,
+            error: resBatch.error,
+            motivo: resBatch.error?.message || 'Error al insertar lote de donantes'
+        }))
+    };
 };
 
 export const actualizar = (id, payload) => {

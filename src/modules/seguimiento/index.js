@@ -502,16 +502,25 @@ export function calcularMetricasSeguimiento(tipoPeriodo, anio, valorPeriodo, mes
         return p !== 'ocasional' && p !== '' && p !== 'ninguna';
     });
 
+    const donacionesPorDonante = new Map();
+    for (const d of donaciones) {
+        if (!d || d.donante_id === null || d.donante_id === undefined) continue;
+        const fechaISO = extraerFechaISO(d.fecha);
+        if (!fechaISO || fechaISO < infoPeriodo.inicioStr || fechaISO > infoPeriodo.finStr) continue;
+        const key = String(d.donante_id);
+        let lista = donacionesPorDonante.get(key);
+        if (!lista) {
+            lista = [];
+            donacionesPorDonante.set(key, lista);
+        }
+        lista.push(d);
+    }
+
     const listaDonadores = [];
     let totalMontoRecaudadoCOP = 0;
 
     donantesValidos.forEach(donante => {
-        const donacionesEnPeriodo = donaciones.filter(d => {
-            if (!d || d.donante_id === null || d.donante_id === undefined) return false;
-            if (String(d.donante_id) !== String(donante.id)) return false;
-            const fechaISO = extraerFechaISO(d.fecha);
-            return Boolean(fechaISO && fechaISO >= infoPeriodo.inicioStr && fechaISO <= infoPeriodo.finStr);
-        });
+        const donacionesEnPeriodo = donacionesPorDonante.get(String(donante.id)) || [];
 
         const dono = donacionesEnPeriodo.length > 0;
         const montoPeriodoCOP = donacionesEnPeriodo.reduce(
@@ -872,11 +881,22 @@ export function renderizarTablaOcasionales(infoPeriodoPrecalculada = null) {
         else labelPeriodo.innerText = 'Histórico total acumulado';
     }
 
+    const todasDonacionesPorDonante = new Map();
+    for (const d of donaciones) {
+        if (!d || d.donante_id === null || d.donante_id === undefined) continue;
+        const key = String(d.donante_id);
+        let lista = todasDonacionesPorDonante.get(key);
+        if (!lista) {
+            lista = [];
+            todasDonacionesPorDonante.set(key, lista);
+        }
+        lista.push(d);
+    }
+
     const listaOcasionales = [];
 
     donantesOcasionales.forEach(donante => {
-        const todasDonaciones = donaciones
-            .filter(d => d && d.donante_id !== null && d.donante_id !== undefined && String(d.donante_id) === String(donante.id))
+        const todasDonaciones = [...(todasDonacionesPorDonante.get(String(donante.id)) || [])]
             .sort((a, b) => extraerFechaISO(b.fecha).localeCompare(extraerFechaISO(a.fecha)));
 
         let donacionesPeriodo = todasDonaciones;

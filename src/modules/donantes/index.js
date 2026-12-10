@@ -30,6 +30,23 @@ import {
     editarDonanteDesdeDetalle,
     registrarDonacionDesdeDetalle
 } from './detalleModal.js';
+import {
+    paginarLista,
+    renderizarControlesPaginacion,
+    REGISTROS_POR_PAGINA_DEFAULT
+} from '../../utils/paginacion.js';
+
+let paginaActualDonantes = 1;
+
+export function resetearPaginacionDonantes() {
+    paginaActualDonantes = 1;
+}
+
+export function cambiarPaginaDonantes(nuevaPagina) {
+    const p = parseInt(nuevaPagina, 10);
+    paginaActualDonantes = Number.isFinite(p) && p >= 1 ? p : 1;
+    renderizarTablaDonantes();
+}
 
 export function abrirModalDonante(id = null) {
     if (id ? !tienePermiso('editar_donantes') : !tienePermiso('crear_donantes')) {
@@ -347,10 +364,12 @@ export function restablecerFiltrosDonantes() {
     if (selectEstado) selectEstado.value = '';
     if (selectOrden) selectOrden.value = 'nombre_asc';
 
+    paginaActualDonantes = 1;
     renderizarTablaDonantes();
 }
 
 export function filtrarTablaDonantes() {
+    paginaActualDonantes = 1;
     renderizarTablaDonantes();
 }
 
@@ -406,15 +425,28 @@ export function renderizarTablaDonantes() {
             else if (key === 'periodicidad' && selectPeri) selectPeri.value = '';
             else if (key === 'estado' && selectEstado) selectEstado.value = '';
             else if (key === 'orden' && selectOrden) selectOrden.value = 'nombre_asc';
+            paginaActualDonantes = 1;
             renderizarTablaDonantes();
         },
         restablecerFiltrosDonantes
     );
 
+    const paginacion = paginarLista(filtrados, paginaActualDonantes, REGISTROS_POR_PAGINA_DEFAULT);
+    paginaActualDonantes = paginacion.paginaActual;
+
+    const paginacionEl = document.getElementById('donantes-paginacion');
+    renderizarControlesPaginacion(paginacionEl, paginacion, (nuevaPagina) => {
+        cambiarPaginaDonantes(nuevaPagina);
+    });
+
     const resumenEl = document.getElementById('donantes-resumen-resultados');
     if (resumenEl) {
         const sufijo = filtrados.length === 1 ? 'registro' : 'registros';
-        resumenEl.textContent = `Mostrando ${filtrados.length} de ${totalBase} ${sufijo}`;
+        if (paginacion.totalPaginas > 1) {
+            resumenEl.textContent = `Mostrando ${paginacion.desdeIndice}–${paginacion.hastaIndice} de ${filtrados.length} ${sufijo} (Total: ${totalBase})`;
+        } else {
+            resumenEl.textContent = `Mostrando ${filtrados.length} de ${totalBase} ${sufijo}`;
+        }
     }
 
     if (filtrados.length === 0) {
@@ -422,7 +454,7 @@ export function renderizarTablaDonantes() {
         return;
     }
 
-    filtrados.forEach(d => {
+    paginacion.itemsPagina.forEach(d => {
         const tr = document.createElement('tr');
 
         const docVacio = !d.documento || String(d.documento).trim() === '';

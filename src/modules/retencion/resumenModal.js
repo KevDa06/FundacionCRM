@@ -16,10 +16,41 @@ export function mostrarModalResumenInicio() {
 
     const { globalDonantes, globalDonaciones, globalRecordatorios } = store;
 
-    // 1. DONANTES QUE NO HAN DONADO (Evaluación predictiva y ciclo vencido)
-    const idsConDonaciones = new Set(
-        (globalDonaciones || []).filter(d => d && d.donante_id).map(d => String(d.donante_id))
-    );
+    const donantes = Array.isArray(globalDonantes) ? globalDonantes : [];
+    const donaciones = Array.isArray(globalDonaciones) ? globalDonaciones : [];
+    const recordatorios = Array.isArray(globalRecordatorios) ? globalRecordatorios : [];
+
+    const donantesPorId = new Map();
+    for (const d of donantes) {
+        if (d && d.id !== null && d.id !== undefined) {
+            donantesPorId.set(String(d.id).toLowerCase(), d);
+        }
+    }
+
+    const donacionesPorDonante = new Map();
+    for (const don of donaciones) {
+        if (!don || don.donante_id === null || don.donante_id === undefined) continue;
+        const key = String(don.donante_id).toLowerCase();
+        let lista = donacionesPorDonante.get(key);
+        if (!lista) {
+            lista = [];
+            donacionesPorDonante.set(key, lista);
+        }
+        lista.push(don);
+    }
+
+    const recsPorDonante = new Map();
+    for (const r of recordatorios) {
+        if (!r || r.donante_id === null || r.donante_id === undefined) continue;
+        if (r.estado_recordatorio === 'Gestionado' || !r.fecha_recordatorio) continue;
+        const key = String(r.donante_id).toLowerCase();
+        let lista = recsPorDonante.get(key);
+        if (!lista) {
+            lista = [];
+            recsPorDonante.set(key, lista);
+        }
+        lista.push(r);
+    }
 
     const selectorUmbral = document.getElementById('selector-umbral-alertas');
     const umbralDias = selectorUmbral ? (parseInt(selectorUmbral.value, 10) || 30) : 30;
@@ -29,40 +60,96 @@ export function mostrarModalResumenInicio() {
     let countCicloVencido = 0;
     const listaDonantesPrioritarios = [];
 
-    // Donantes activos sin ninguna donación registrada
-    (globalDonantes || []).filter(d => d && d.estado === 'Activo').forEach(donante => {
-        if (!idsConDonaciones.has(String(donante.id))) {
-            mapaNoHanDonado.set(String(donante.id), { donante, tipo: 'sin_aportes' });
-            countSinAportes++;
-            if (listaDonantesPrioritarios.length < 3) {
-                listaDonantesPrioritarios.push({
-                    id: donante.id,
-                    nombre: donante.nombre || 'Donante sin nombre',
-                    motivo: 'Nuevo sin aportes',
-                    telefono: donante.telefono || '',
-                    periodicidad: donante.periodicidad || 'No definida'
-                });
-            }
-        }
-    });
+    let totalCumpleanos7D = 0;
+    let cumpleHoy = 0;
+    let cumpleProximos7 = 0;
+    const listaCumpleanosPrioritarios = [];
 
-    // Donantes activos con ciclo de aporte vencido
-    (globalDonantes || []).filter(d => d && d.estado === 'Activo').forEach(donante => {
-        const alerta = evaluarAlertaRetencionDonante(donante, globalDonaciones, umbralDias);
-        if (alerta && !mapaNoHanDonado.has(String(donante.id))) {
-            mapaNoHanDonado.set(String(donante.id), { donante, tipo: 'ciclo_vencido' });
-            countCicloVencido++;
-            if (listaDonantesPrioritarios.length < 3) {
-                listaDonantesPrioritarios.push({
-                    id: donante.id,
-                    nombre: donante.nombre || 'Donante',
-                    motivo: `${alerta.dias_ausencia ?? alerta.diasVencido ?? 0}d de retraso`,
-                    telefono: donante.telefono || '',
-                    periodicidad: donante.periodicidad || 'Recurrente'
-                });
+    let totalProximos3D = 0;
+    let proxHoy = 0;
+    let prox1a3d = 0;
+    const listaProximosPrioritarios = [];
+
+    // Pasada única O(D) usando índices en memoria
+    for (const donante of donantes) {
+        if (!donante) continue;
+        const keyDonante = String(donante.id ?? '').toLowerCase();
+        const donDonante = donacionesPorDonante.get(keyDonante) || [];
+        const recsDonante = recsPorDonante.get(keyDonante) || [];
+
+        if (donante.estado === 'Activo') {
+            if (donDonante.length === 0) {
+                mapaNoHanDonado.set(String(donante.id), { donante, tipo: 'sin_aportes' });
+                countSinAportes++;
+                if (listaDonantesPrioritarios.length < 3) {
+                    listaDonantesPrioritarios.push({
+                        id: donante.id,
+                        nombre: donante.nombre || 'Donante sin nombre',
+                        motivo: 'Nuevo sin aportes',
+                        telefono: donante.telefono || '',
+                        periodicidad: donante.periodicidad || 'No definida'
+                    });
+                }
+            } else {
+                const alerta = evaluarAlertaRetencionDonante(donante, donDonante, umbralDias);
+                if (alerta && !mapaNoHanDonado.has(String(donante.id))) {
+                    mapaNoHanDonado.set(String(donante.id), { donante, tipo: 'ciclo_vencido' });
+                    countCicloVencido++;
+                    if (listaDonantesPrioritarios.length < 3) {
+                        listaDonantesPrioritarios.push({
+                            id: donante.id,
+                            nombre: donante.nombre || 'Donante',
+                            motivo: `${alerta.dias_ausencia ?? alerta.diasVencido ?? 0}d de retraso`,
+                            telefono: donante.telefono || '',
+                            periodicidad: donante.periodicidad || 'Recurrente'
+                        });
+                    }
+                }
+            }
+
+            const infoProx = donante._flagProximaDonacion || calcularProximaDonacionEsperada(donante, donDonante, recsDonante);
+            if (infoProx && infoProx.diasFaltantes >= 0 && infoProx.diasFaltantes <= 3) {
+                totalProximos3D++;
+                if (infoProx.diasFaltantes === 0) proxHoy++;
+                else prox1a3d++;
+
+                if (listaProximosPrioritarios.length < 3) {
+                    listaProximosPrioritarios.push({
+                        id: donante.id,
+                        nombre: donante.nombre,
+                        telefono: donante.telefono || '',
+                        monto: infoProx.montoEstimado,
+                        moneda: infoProx.monedaEstimada || 'COP',
+                        diasFaltantes: infoProx.diasFaltantes,
+                        fechaEsperadaStr: infoProx.fechaEsperadaStr,
+                        motivo: infoProx.motivo,
+                        plazo: infoProx.diasFaltantes === 0 ? '¡Hoy!' : infoProx.diasFaltantes === 1 ? 'Mañana' : `En ${infoProx.diasFaltantes}d`
+                    });
+                }
             }
         }
-    });
+
+        if (donante.fecha_nac) {
+            const diasFaltantes = calcularDiasProximoCumple(donante.fecha_nac);
+            if (diasFaltantes >= 0 && diasFaltantes <= 7) {
+                totalCumpleanos7D++;
+                if (diasFaltantes === 0) {
+                    cumpleHoy++;
+                } else {
+                    cumpleProximos7++;
+                }
+
+                if (listaCumpleanosPrioritarios.length < 3) {
+                    listaCumpleanosPrioritarios.push({
+                        id: donante.id,
+                        nombre: donante.nombre,
+                        telefono: donante.telefono || '',
+                        plazo: diasFaltantes === 0 ? '¡Hoy!' : `En ${diasFaltantes}d`
+                    });
+                }
+            }
+        }
+    }
 
     const totalNoHanDonado = mapaNoHanDonado.size;
 
@@ -72,12 +159,12 @@ export function mostrarModalResumenInicio() {
     let recProximos7 = 0;
     const listaRecordatoriosPrioritarios = [];
 
-    (globalRecordatorios || []).forEach(r => {
-        if (!r || !r.fecha_recordatorio) return;
-        if (r.estado_recordatorio === 'Gestionado') return;
+    for (const r of recordatorios) {
+        if (!r || !r.fecha_recordatorio) continue;
+        if (r.estado_recordatorio === 'Gestionado') continue;
 
         const info = calcularInfoPlazoRecordatorio(r.fecha_recordatorio);
-        if (!info) return;
+        if (!info) continue;
 
         if (info.dias >= 0 && info.dias <= 7) {
             totalRecordatorios7D++;
@@ -88,71 +175,18 @@ export function mostrarModalResumenInicio() {
             }
 
             if (listaRecordatoriosPrioritarios.length < 3) {
-                const donRec = (globalDonantes || []).find(d => d && (d.id === r.donante_id || (r.donante_id && String(d.id).toLowerCase() === String(r.donante_id).toLowerCase())));
+                const donRec = r.donante_id ? donantesPorId.get(String(r.donante_id).toLowerCase()) : null;
                 const nombreDonante = donRec?.nombre || r.donantes?.nombre || (r.donante_id ? 'Donante asignado' : 'General');
                 listaRecordatoriosPrioritarios.push({
                     donanteId: donRec?.id || '',
                     donante: nombreDonante,
-                    nota: r.nota || 'Llamada de seguimiento',
+                    nota: r.nota_recordatorio || r.nota || 'Llamada de seguimiento',
                     plazo: info.dias === 0 ? 'Hoy' : `En ${info.dias}d`,
                     telefono: donRec?.telefono || r.donantes?.telefono || ''
                 });
             }
         }
-    });
-
-    // 3. CUMPLEAÑOS (Hoy y Próximos 7 días)
-    let totalCumpleanos7D = 0;
-    let cumpleHoy = 0;
-    let cumpleProximos7 = 0;
-    const listaCumpleanosPrioritarios = [];
-
-    (globalDonantes || []).forEach(donante => {
-        if (!donante || !donante.fecha_nac) return;
-        const diasFaltantes = calcularDiasProximoCumple(donante.fecha_nac);
-        if (diasFaltantes >= 0 && diasFaltantes <= 7) {
-            totalCumpleanos7D++;
-            if (diasFaltantes === 0) {
-                cumpleHoy++;
-            } else {
-                cumpleProximos7++;
-            }
-
-            if (listaCumpleanosPrioritarios.length < 3) {
-                listaCumpleanosPrioritarios.push({
-                    id: donante.id,
-                    nombre: donante.nombre,
-                    telefono: donante.telefono || '',
-                    plazo: diasFaltantes === 0 ? '¡Hoy!' : `En ${diasFaltantes}d`
-                });
-            }
-        }
-    });
-
-    // 4. PRÓXIMAS DONACIONES ESPERADAS (≤ 3 Días - Background Check)
-    let totalProximos3D = 0;
-    const listaProximosPrioritarios = [];
-
-    (globalDonantes || []).filter(d => d && d.estado === 'Activo').forEach(donante => {
-        const info = donante._flagProximaDonacion || calcularProximaDonacionEsperada(donante, globalDonaciones, globalRecordatorios);
-        if (info && info.diasFaltantes >= 0 && info.diasFaltantes <= 3) {
-            totalProximos3D++;
-
-            if (listaProximosPrioritarios.length < 3) {
-                listaProximosPrioritarios.push({
-                    id: donante.id,
-                    nombre: donante.nombre,
-                    telefono: donante.telefono || '',
-                    monto: info.montoEstimado,
-                    moneda: info.monedaEstimada || 'COP',
-                    diasFaltantes: info.diasFaltantes,
-                    fechaEsperadaStr: info.fechaEsperadaStr,
-                    motivo: info.motivo,
-                    plazo: info.diasFaltantes === 0 ? '¡Hoy!' : info.diasFaltantes === 1 ? 'Mañana' : `En ${info.diasFaltantes}d`
-                });
-            }
-        }
-    });
+    }
 
     // Actualización de Elementos de Métricas en el DOM
     const metricaNoDonaronEl = document.getElementById('resumen-no-donaron-metrica');
@@ -172,6 +206,20 @@ export function mostrarModalResumenInicio() {
         }
     }
 
+    const proxDonTotalEl = document.getElementById('resumen-prox-don-total');
+    if (proxDonTotalEl) {
+        proxDonTotalEl.innerText = `${totalProximos3D} próxima${totalProximos3D === 1 ? '' : 's'}`;
+    }
+    const proxDonHoyEl = document.getElementById('resumen-prox-don-hoy');
+    if (proxDonHoyEl) proxDonHoyEl.innerText = String(proxHoy);
+    const proxDon1a3El = document.getElementById('resumen-prox-don-1a3d');
+    if (proxDon1a3El) proxDon1a3El.innerText = String(prox1a3d);
+
+    const rec7dHoyEl = document.getElementById('resumen-rec-7d-hoy');
+    if (rec7dHoyEl) rec7dHoyEl.innerText = String(recHoy);
+    const rec7dProxEl = document.getElementById('resumen-rec-7d-proximos');
+    if (rec7dProxEl) rec7dProxEl.innerText = String(recProximos7);
+
     const metricaRecEl = document.getElementById('resumen-recordatorios-metrica');
     if (metricaRecEl) {
         metricaRecEl.innerText = `${totalRecordatorios7D} en semana`;
@@ -186,6 +234,11 @@ export function mostrarModalResumenInicio() {
             desgloseRecEl.innerText = `(${recProximos7} en los próximos 7 días)`;
         }
     }
+
+    const cumple7dHoyEl = document.getElementById('resumen-cumple-7d-hoy');
+    if (cumple7dHoyEl) cumple7dHoyEl.innerText = String(cumpleHoy);
+    const cumple7dProxEl = document.getElementById('resumen-cumple-7d-proximos');
+    if (cumple7dProxEl) cumple7dProxEl.innerText = String(cumpleProximos7);
 
     const metricaCumpleEl = document.getElementById('resumen-cumpleanos-metrica');
     if (metricaCumpleEl) {
@@ -284,20 +337,20 @@ export function cerrarModalResumenInicio() {
 }
 
 export function cambiarTabResumen(tabName) {
-    const vistaPanel = document.getElementById('resumen-tab-panel');
-    const vistaHist = document.getElementById('resumen-tab-historial');
-    const btnTabPanel = document.getElementById('btn-tab-resumen-panel');
+    const vistaPanel = document.getElementById('tab-resumen-contenido-operativo') || document.getElementById('resumen-tab-panel');
+    const vistaHist = document.getElementById('tab-resumen-contenido-historial') || document.getElementById('resumen-tab-historial');
+    const btnTabPanel = document.getElementById('btn-tab-resumen-operativo') || document.getElementById('btn-tab-resumen-panel');
     const btnTabHist = document.getElementById('btn-tab-resumen-historial');
 
     if (tabName === 'historial') {
         if (vistaPanel) vistaPanel.classList.add('hidden');
         if (vistaHist) vistaHist.classList.remove('hidden');
         if (btnTabHist) {
-            btnTabHist.classList.add('bg-white', 'text-blue-700', 'shadow-xs');
+            btnTabHist.classList.add('bg-white', 'text-blue-700', 'shadow-2xs', 'shadow-xs');
             btnTabHist.classList.remove('text-slate-600', 'hover:text-slate-900');
         }
         if (btnTabPanel) {
-            btnTabPanel.classList.remove('bg-white', 'text-blue-700', 'shadow-xs');
+            btnTabPanel.classList.remove('bg-white', 'text-blue-700', 'shadow-2xs', 'shadow-xs');
             btnTabPanel.classList.add('text-slate-600', 'hover:text-slate-900');
         }
         renderizarHistorialNotificacionesResumen();
@@ -305,11 +358,11 @@ export function cambiarTabResumen(tabName) {
         if (vistaPanel) vistaPanel.classList.remove('hidden');
         if (vistaHist) vistaHist.classList.add('hidden');
         if (btnTabPanel) {
-            btnTabPanel.classList.add('bg-white', 'text-blue-700', 'shadow-xs');
+            btnTabPanel.classList.add('bg-white', 'text-blue-700', 'shadow-2xs', 'shadow-xs');
             btnTabPanel.classList.remove('text-slate-600', 'hover:text-slate-900');
         }
         if (btnTabHist) {
-            btnTabHist.classList.remove('bg-white', 'text-blue-700', 'shadow-xs');
+            btnTabHist.classList.remove('bg-white', 'text-blue-700', 'shadow-2xs', 'shadow-xs');
             btnTabHist.classList.add('text-slate-600', 'hover:text-slate-900');
         }
     }

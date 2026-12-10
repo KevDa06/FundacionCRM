@@ -10,7 +10,7 @@ import {
 import { crearBotonNombreDonanteHTML } from '../../src/utils/ui.js';
 
 const DONANTES_MUESTRA = [
-    { id: 'd1', nombre: 'María Camila Restrepo', documento: '1013459819', correo: 'maria@ejemplo.org', estado: 'Activo' },
+    { id: 'd1', nombre: 'María Camila Restrepo', documento: '1099887766', correo: 'maria@ejemplo.org', estado: 'Activo' },
     { id: 'd2', nombre: 'Fundación Aliada S.A.S.', documento: '900123456-7', correo: 'contacto@aliada.co', estado: 'Activo' },
     { id: 'd3', nombre: 'Carlos Andrés Pérez', documento: '79888111', correo: 'carlos@ejemplo.org', estado: 'Inactivo' },
     { id: 'd4', nombre: 'Ana Gómez', documento: '52111222', correo: 'ana1@ejemplo.org', estado: 'Activo' },
@@ -36,14 +36,14 @@ describe('Buscador de Donantes en Donaciones y Nombres Clicables', () => {
         assert.equal(filtrarDonantesCombobox(activos, '').length, 4);
         assert.deepEqual(filtrarDonantesCombobox(activos, 'maria').map(d => d.id), ['d1']);
         assert.deepEqual(filtrarDonantesCombobox(activos, '900123').map(d => d.id), ['d2']);
-        assert.deepEqual(filtrarDonantesCombobox(activos, 'camila 1013').map(d => d.id), ['d1']);
+        assert.deepEqual(filtrarDonantesCombobox(activos, 'camila 1099').map(d => d.id), ['d1']);
         assert.deepEqual(filtrarDonantesCombobox(activos, 'inexistente'), []);
     });
 
     it('resolverCoincidenciaExactaDonante debe resolver coincidencia única por documento o etiqueta sin falsos positivos en homónimos', () => {
         const activos = obtenerOpcionesDonantesParaDonacion(DONANTES_MUESTRA);
 
-        const porDoc = resolverCoincidenciaExactaDonante(activos, '1.013.459.819');
+        const porDoc = resolverCoincidenciaExactaDonante(activos, '1.099.887.766');
         assert.equal(porDoc?.id, 'd1');
 
         const porEtiqueta = resolverCoincidenciaExactaDonante(activos, formatearEtiquetaDonante(DONANTES_MUESTRA[3]));

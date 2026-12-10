@@ -485,7 +485,7 @@ export async function confirmarCambiarPassword() {
     const btnConfirmar = document.getElementById('btn-confirmar-cambiar-pwd');
 
     const id = inputId ? inputId.value : '';
-    const nuevaPassword = inputPwd ? inputPwd.value.trim() : '';
+    const nuevaPassword = inputPwd ? String(inputPwd.value ?? '') : '';
 
     if (!nuevaPassword || nuevaPassword.length < 6) {
         mostrarNotificacion('alerta', 'Contraseña débil', 'La nueva contraseña debe contener al menos 6 caracteres.');

@@ -1,6 +1,6 @@
 import { supabaseClient } from './supabase.js';
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
-import { DOCUMENTO_DESARROLLADOR_OCULTO } from '../config/constants.js';
+import { ROL_OCULTO_SISTEMA } from '../config/constants.js';
 
 // Estado del usuario actualmente autenticado en memoria
 let usuarioActual = null;
@@ -64,15 +64,7 @@ export function esUsuarioOcultoCRM(registro) {
     if (!registro || typeof registro !== 'object') return false;
 
     const rol = String(registro.rol || registro.usuario_rol || '').trim().toLowerCase();
-    if (rol === 'desarrollador') return true;
-
-    const doc = normalizarDocumento(registro.documento || registro.usuario_documento || '');
-    if (doc === DOCUMENTO_DESARROLLADOR_OCULTO) return true;
-
-    const email = String(registro.email || registro.usuario_email || '').trim().toLowerCase();
-    if (email === `${DOCUMENTO_DESARROLLADOR_OCULTO}@auth.fundacion.local`) return true;
-
-    return false;
+    return rol === ROL_OCULTO_SISTEMA;
 }
 
 /**
@@ -144,7 +136,7 @@ export async function cargarPerfilUsuario(authUserId) {
             .maybeSingle();
 
         if (error) {
-            console.error('Error al cargar perfil de usuario:', error);
+            console.error('Error al cargar perfil de usuario:', error.message || error.code || 'error');
             return null;
         }
 
@@ -161,8 +153,8 @@ export async function cargarPerfilUsuario(authUserId) {
             usuarioActual = data;
         }
         return data;
-    } catch (e) {
-        console.error('Error inesperado al obtener perfil:', e);
+    } catch (_e) {
+        console.error('Error inesperado al obtener perfil de usuario.');
         return null;
     }
 }
@@ -175,11 +167,11 @@ export async function cargarPerfilUsuario(authUserId) {
  */
 export async function iniciarSesionConDocumento(documento, password) {
     const docNormalizado = normalizarDocumento(documento);
-    // Contraseña en texto plano tal cual la escribe el usuario en el input (sin hash ni transformaciones)
-    const passwordLimpia = String(password || '').trim();
+    // Contraseña en texto plano exacta (sin .trim() ni alteraciones)
+    const passwordExacta = String(password ?? '');
 
     // 1. Validar campos vacíos
-    if (!docNormalizado || !passwordLimpia) {
+    if (!docNormalizado || !passwordExacta) {
         return {
             exito: false,
             tipo: 'validacion',
@@ -199,20 +191,33 @@ export async function iniciarSesionConDocumento(documento, password) {
         };
     }
 
-    // 3. Autenticar con Supabase Auth con timeout de seguridad (6s)
+    // 3. Autenticar con Supabase Auth con control seguro de timeout (sin sesiones huérfanas si resuelve tarde)
+    let authTimeoutId = null;
+    let authTimedOut = false;
+
     try {
         const authPromise = supabaseClient.auth.signInWithPassword({
             email: emailParaAuth,
-            password: passwordLimpia
+            password: passwordExacta
+        }).then((res) => {
+            if (authTimedOut && res?.data?.session) {
+                supabaseClient.auth.signOut().catch(() => {});
+            }
+            return res;
         });
 
-        const { data: authData, error: authError } = await Promise.race([
-            authPromise,
-            new Promise((_, reject) => setTimeout(() => reject(new Error('Tiempo de espera agotado al conectar con el servicio de autenticación.')), 6000))
-        ]);
+        const timeoutAuthPromise = new Promise((_, reject) => {
+            authTimeoutId = setTimeout(() => {
+                authTimedOut = true;
+                reject(new Error('Tiempo de espera agotado al conectar con el servicio de autenticación.'));
+            }, 6000);
+        });
+
+        const { data: authData, error: authError } = await Promise.race([authPromise, timeoutAuthPromise]);
+        if (authTimeoutId) clearTimeout(authTimeoutId);
 
         if (authError) {
-            console.warn('Fallo de autenticación Supabase:', authError.message);
+            console.warn('Fallo de autenticación:', authError.code || authError.status || 'credenciales');
             const errInfo = clasificarErrorSupabase(authError);
             if (errInfo.esRed) {
                 return {
@@ -242,13 +247,27 @@ export async function iniciarSesionConDocumento(documento, password) {
 
         // 4. Cargar y verificar el perfil real desde public.profiles (fail-closed)
         let perfil = null;
+        let perfilTimeoutId = null;
+        let perfilTimedOut = false;
         try {
-            perfil = await Promise.race([
-                cargarPerfilUsuario(authData.user.id),
-                new Promise((_, reject) => setTimeout(() => reject(new Error('Perfil timeout')), 5000))
-            ]);
-        } catch (perfilErr) {
-            console.error('Error al verificar el perfil en base de datos:', perfilErr);
+            const perfilPromise = cargarPerfilUsuario(authData.user.id).then((res) => {
+                if (perfilTimedOut && res) {
+                    limpiarUsuarioActual();
+                    supabaseClient.auth.signOut().catch(() => {});
+                }
+                return res;
+            });
+            const timeoutPerfilPromise = new Promise((_, reject) => {
+                perfilTimeoutId = setTimeout(() => {
+                    perfilTimedOut = true;
+                    reject(new Error('Perfil timeout'));
+                }, 5000);
+            });
+            perfil = await Promise.race([perfilPromise, timeoutPerfilPromise]);
+            if (perfilTimeoutId) clearTimeout(perfilTimeoutId);
+        } catch (_perfilErr) {
+            if (perfilTimeoutId) clearTimeout(perfilTimeoutId);
+            console.error('Error al verificar el perfil en base de datos.');
             await supabaseClient.auth.signOut().catch(() => {});
             limpiarUsuarioActual();
             return {
@@ -305,8 +324,9 @@ export async function iniciarSesionConDocumento(documento, password) {
             session: authData.session
         };
 
-    } catch (err) {
-        console.error('Error inesperado durante login:', err);
+    } catch (_err) {
+        if (authTimeoutId) clearTimeout(authTimeoutId);
+        console.error('Error inesperado durante inicio de sesión.');
         return {
             exito: false,
             tipo: 'red',

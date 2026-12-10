@@ -64,7 +64,8 @@ import {
     verDetalleDonante,
     actualizarMetricasDetalle,
     editarDonanteDesdeDetalle,
-    registrarDonacionDesdeDetalle
+    registrarDonacionDesdeDetalle,
+    cambiarPaginaDonantes
 } from '../modules/donantes/index.js';
 
 import {
@@ -73,7 +74,8 @@ import {
     confirmarEliminarDonacion,
     filtrarTablaDonaciones,
     restablecerFiltrosDonaciones,
-    imprimirRecibo
+    imprimirRecibo,
+    cambiarPaginaDonaciones
 } from '../modules/donaciones/index.js';
 
 import {
@@ -142,7 +144,8 @@ import {
 import {
     cargarYRenderizarAuditoria,
     filtrarTablaAuditoria,
-    verDetalleAuditoria
+    verDetalleAuditoria,
+    cambiarPaginaAuditoria
 } from '../modules/auditoria/index.js';
 
 import {
@@ -321,8 +324,10 @@ export function registrarPuenteWindow() {
         // Filtros y Renderizado de Tablas
         filtrarTablaDonantes,
         restablecerFiltrosDonantes,
+        cambiarPaginaDonantes,
         filtrarTablaDonaciones,
         restablecerFiltrosDonaciones,
+        cambiarPaginaDonaciones,
         filtrarTablaDonantesDebounced,
         filtrarTablaDonacionesDebounced,
         renderizarTablaSeguimientoDonaronDebounced,
@@ -402,6 +407,7 @@ export function registrarPuenteWindow() {
         cargarYRenderizarAuditoria,
         filtrarTablaAuditoria,
         verDetalleAuditoria,
+        cambiarPaginaAuditoria,
         toggleVisibilidadPasswordUsuario,
 
         // Tutoriales y Guía Interactiva

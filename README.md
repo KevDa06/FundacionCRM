@@ -104,6 +104,8 @@ Las migraciones en `supabase/migrations/` deben ejecutarse en orden cronológico
 
 ## ⚙️ 6. Comandos de Desarrollo, Pruebas y Calidad
 
+Usa **Node.js 22 (22.13 o posterior dentro de la rama 22)** y **npm 10 u 11**. El mínimo de Node corresponde a ESLint 10. Con nvm, ejecuta `nvm install` y `nvm use` desde la raíz. En Codex o en un entorno sin nvm, selecciona un binario compatible y confirma con `node --version` y `npm --version`. Para una instalación limpia, usa `npm ci` con el `package-lock.json` versionado.
+
 ```bash
 npm ci                    # Instalar dependencias exactas del lockfile
 npm run dev               # Servidor de desarrollo (puerto 3000)
@@ -112,7 +114,13 @@ npm test                  # Suites unitarias y Vitest (excluye tests/integration
 npm run test:vitest       # Ejecutar únicamente suites unitarias Vitest
 npm run test:integration  # Pruebas RLS reales contra Supabase aislado (falla explícitamente si faltan variables TEST_*)
 npm run build             # Compilación de producción (dist/)
+npm audit --json          # Avisos conocidos del registro npm
 ```
+
+
+GitHub Actions lee la versión de Node desde `.nvmrc`. Para un futuro despliegue autorizado en Vercel, verifica que el proyecto use Node.js 22.x. La instalación del repositorio se define en `vercel.json` mediante `npm ci`.
+
+La Edge Function se comprueba por separado con Deno 2.5.6. Los comandos, la línea base, la preparación de Supabase de pruebas y el plan de recuperación están en la [guía técnica de Fase 2](docs/fase-02.md).
 
 ---
 

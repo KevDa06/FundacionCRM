@@ -2,7 +2,10 @@
 // Permite al Administrador gestionar cuentas de usuario de forma segura con la service_role key en el servidor.
 // El navegador NUNCA recibe credenciales administrativas.
 
+// Preserve the pinned URL imports used by the Supabase Edge Function.
+// deno-lint-ignore no-import-prefix
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
+// deno-lint-ignore no-import-prefix
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 
 // Lista blanca explícita de orígenes permitidos (producción en Vercel + desarrollo local + variable ALLOWED_ORIGINS)
@@ -117,7 +120,7 @@ serve(async (req) => {
     // - La cuenta oculta con rol 'desarrollador' no puede ser modificada desde el CRM.
     // - Un Administrador NO puede quitarle el rol de admin, modificar la cuenta, ni desactivar a ningún otro Administrador
     //   que haya sido creado antes que él o que esté por encima/al mismo nivel jerárquico inicial.
-    async function validarJerarquia(solicitanteId: string, targetId: string) {
+    const validarJerarquia = async (solicitanteId: string, targetId: string) => {
       const { data: targetProfile } = await adminClient
         .from("profiles")
         .select("id, rol, documento, created_at")
@@ -163,7 +166,7 @@ serve(async (req) => {
       }
 
       return { permitido: true };
-    }
+    };
 
     // 4. Procesar la solicitud según la acción
     const body = await req.json();
@@ -241,8 +244,6 @@ serve(async (req) => {
         );
       }
 
-      let newUserId: string;
-
       // Crear cuenta individual en Supabase Auth (sin sobrescribir cuentas existentes)
       const { data: newUserData, error: createError } = await adminClient.auth.admin.createUser({
         email: internalEmail,
@@ -273,7 +274,7 @@ serve(async (req) => {
         );
       }
 
-      newUserId = newUserData.user.id;
+      const newUserId = newUserData.user.id;
 
       // Crear o actualizar en public.profiles
       const { error: upsertError } = await adminClient
@@ -418,6 +419,7 @@ serve(async (req) => {
         try {
           await adminClient.auth.admin.signOut(userId);
         } catch (_ignore) {
+          // Preserve the best-effort session cleanup behavior.
         }
       }
 
@@ -470,7 +472,7 @@ serve(async (req) => {
 
   } catch (err) {
     return new Response(
-      JSON.stringify({ error: err.message || "Error interno del servidor." }),
+      JSON.stringify({ error: (err as Error).message || "Error interno del servidor." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

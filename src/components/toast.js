@@ -13,51 +13,51 @@ const ESTILOS_TIPO = {
     exito: {
         nombre: 'Éxito',
         icon: 'fa-circle-check',
-        colorIcon: 'text-emerald-600',
-        bgIcon: 'bg-emerald-50 border-emerald-200',
-        borderCard: 'border-emerald-200/80',
-        bgBar: 'bg-emerald-500',
-        btnClass: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+        colorIcon: 'text-[#16A34A]',
+        bgIcon: 'bg-[#F0FDF4] border-[#BBF7D0]',
+        borderCard: 'border-[#BBF7D0]',
+        bgBar: 'bg-[#16A34A]',
+        btnClass: 'bg-[#16A34A] hover:bg-[#15803D] text-white',
         labelBtn: 'Aceptar'
     },
     alerta: {
         nombre: 'Atención',
         icon: 'fa-triangle-exclamation',
-        colorIcon: 'text-amber-600',
-        bgIcon: 'bg-amber-50 border-amber-200',
-        borderCard: 'border-amber-200/80',
-        bgBar: 'bg-amber-500',
-        btnClass: 'bg-[#FCD116] hover:bg-[#E5BC05] text-[#002347]',
+        colorIcon: 'text-[#92400E]',
+        bgIcon: 'bg-[#FEFCE8] border-[#FDE047]',
+        borderCard: 'border-[#FDE047]',
+        bgBar: 'bg-[#EAB308]',
+        btnClass: 'bg-[#FACC15] hover:bg-[#EAB308] text-[#0F172A]',
         labelBtn: 'Entendido'
     },
     peligro: {
         nombre: 'Error / Crítico',
         icon: 'fa-circle-exclamation',
-        colorIcon: 'text-rose-600',
-        bgIcon: 'bg-rose-50 border-rose-200',
-        borderCard: 'border-rose-200/80',
-        bgBar: 'bg-rose-500',
-        btnClass: 'bg-rose-600 hover:bg-rose-700 text-white',
+        colorIcon: 'text-[#DC2626]',
+        bgIcon: 'bg-[#FEF2F2] border-[#FECACA]',
+        borderCard: 'border-[#FECACA]',
+        bgBar: 'bg-[#DC2626]',
+        btnClass: 'bg-[#DC2626] hover:bg-[#B91C1C] text-white',
         labelBtn: 'Cerrar'
     },
     informacion: {
         nombre: 'Información',
         icon: 'fa-circle-info',
-        colorIcon: 'text-blue-600',
-        bgIcon: 'bg-blue-50 border-blue-200',
-        borderCard: 'border-blue-200/80',
-        bgBar: 'bg-blue-500',
-        btnClass: 'bg-blue-600 hover:bg-blue-700 text-white',
+        colorIcon: 'text-[#2563EB]',
+        bgIcon: 'bg-[#EFF6FF] border-[#BFDBFE]',
+        borderCard: 'border-[#BFDBFE]',
+        bgBar: 'bg-[#2563EB]',
+        btnClass: 'bg-[#003B73] hover:bg-[#002D5A] text-white',
         labelBtn: 'Aceptar'
     },
     info: {
         nombre: 'Información',
         icon: 'fa-circle-info',
-        colorIcon: 'text-blue-600',
-        bgIcon: 'bg-blue-50 border-blue-200',
-        borderCard: 'border-blue-200/80',
-        bgBar: 'bg-blue-500',
-        btnClass: 'bg-blue-600 hover:bg-blue-700 text-white',
+        colorIcon: 'text-[#2563EB]',
+        bgIcon: 'bg-[#EFF6FF] border-[#BFDBFE]',
+        borderCard: 'border-[#BFDBFE]',
+        bgBar: 'bg-[#2563EB]',
+        btnClass: 'bg-[#003B73] hover:bg-[#002D5A] text-white',
         labelBtn: 'Aceptar'
     }
 };
@@ -142,7 +142,7 @@ function mostrarToastFlotante(tipo, titulo, mensaje, opciones = {}) {
             <div class="flex-1 min-w-0 pr-1">
                 <div class="flex items-center justify-between gap-2 mb-0.5">
                     <h4 class="text-sm font-bold text-slate-800 truncate">${escaparHTML(titulo)}</h4>
-                    <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ${config.bgIcon} ${config.colorIcon}">${config.nombre}</span>
+                    <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border ${config.bgIcon} ${config.colorIcon}">${config.nombre}</span>
                 </div>
                 <p class="text-xs text-slate-600 leading-relaxed break-words line-clamp-3">${escaparHTML(mensaje)}</p>
             </div>
@@ -252,7 +252,7 @@ function mostrarModalConfirmacion(tipo, titulo, mensaje, callbackConfirmacion, o
         <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-fade-in @container" style="max-height: 90vh;">
             <div class="p-6 sm:p-8 flex-1 min-h-0 flex flex-col">
                 <div class="flex justify-between items-center shrink-0 mb-4">
-                    <span class="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full ${config.bgIcon} ${config.colorIcon}">
+                    <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md border ${config.bgIcon} ${config.colorIcon}">
                         ${config.nombre}
                     </span>
                     <button type="button" id="btn-cerrar-modal-notif-x" class="min-touch-target -mr-2 -mt-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-blue-600" aria-label="Cerrar cuadro de diálogo">

@@ -6,6 +6,8 @@ import { tienePermiso, esUsuarioOcultoCRM } from '../../utils/permissions.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escapeHTML, escaparHTML } from '../../utils/formatters.js';
 import { mostrarNotificacion } from '../../components/toast.js';
+import { registrarFocoAperturaModal } from '../../components/modal.js';
+import { renderizarSkeletonTabla } from '../../components/ui/helpers.js';
 import {
     paginarLista,
     renderizarControlesPaginacion,
@@ -117,8 +119,8 @@ export function formatearValorAuditoria(campo, valor) {
 
     if (typeof valor === 'boolean') {
         return valor
-            ? '<span class="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-100/80 px-2 py-0.5 rounded-full text-xs"><i class="fa-solid fa-check text-[10px]"></i> Sí / Activo</span>'
-            : '<span class="inline-flex items-center gap-1 text-rose-700 font-bold bg-rose-100/80 px-2 py-0.5 rounded-full text-xs"><i class="fa-solid fa-xmark text-[10px]"></i> No / Inactivo</span>';
+            ? '<span class="ui-badge ui-badge-success"><i class="fa-solid fa-check text-[10px]" aria-hidden="true"></i> Sí / Activo</span>'
+            : '<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-xmark text-[10px]" aria-hidden="true"></i> No / Inactivo</span>';
     }
 
     const cMinus = String(campo || '').toLowerCase();
@@ -360,7 +362,11 @@ export async function cargarYRenderizarAuditoria({ desde, hasta, limite, mantene
     const reqId = ++consultaAuditoriaSeq;
     const tbody = document.getElementById('tbody-auditoria');
     if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium"><i class="fa-solid fa-circle-notch fa-spin text-xl text-purple-500 mb-2 block"></i> Consultando registros de auditoría...</td></tr>`;
+        if (typeof document?.createDocumentFragment === 'function' && typeof tbody.appendChild === 'function') {
+            renderizarSkeletonTabla(tbody, 6, 5);
+        } else {
+            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium"><i class="fa-solid fa-circle-notch fa-spin text-xl text-[#003B73] mb-2 block"></i> Consultando registros de auditoría...</td></tr>`;
+        }
     }
 
     const tablaSelect = document.getElementById('filtro-auditoria-tabla');
@@ -523,33 +529,33 @@ export function renderizarTablaAuditoria() {
 
         let badgeOp;
         if (a.operacion === 'INSERT') {
-            badgeOp = '<span class="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-bold">INSERT</span>';
+            badgeOp = '<span class="ui-badge ui-badge-success">INSERT</span>';
         } else if (a.operacion === 'UPDATE') {
-            badgeOp = '<span class="bg-amber-100 text-amber-700 px-2.5 py-0.5 rounded-full text-xs font-bold">UPDATE</span>';
+            badgeOp = '<span class="ui-badge ui-badge-warn">UPDATE</span>';
         } else if (a.operacion === 'DELETE') {
-            badgeOp = '<span class="bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full text-xs font-bold">DELETE</span>';
+            badgeOp = '<span class="ui-badge ui-badge-danger">DELETE</span>';
         } else {
-            badgeOp = `<span class="bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full text-xs font-bold">${escaparHTML(a.operacion || '-')}</span>`;
+            badgeOp = `<span class="ui-badge ui-badge-neutral">${escaparHTML(a.operacion || '-')}</span>`;
         }
 
         let usuarioTexto = escapeHTML(a.usuario_nombre || a.usuario_email || 'Sistema');
         if (a.usuario_documento) {
-            usuarioTexto += ` <span class="text-xs text-slate-400">(${escaparHTML(a.usuario_documento)})</span>`;
+            usuarioTexto += ` <span class="text-xs text-slate-500 font-mono-tabular">(${escaparHTML(a.usuario_documento)})</span>`;
         }
 
-        const tablaBadge = `<span class="bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md text-xs font-mono font-medium">${escaparHTML(a.tabla || '-')}</span>`;
+        const tablaBadge = `<span class="bg-slate-100 text-slate-800 border border-slate-200 px-2 py-0.5 rounded-md text-xs font-mono-tabular font-medium">${escaparHTML(a.tabla || '-')}</span>`;
         const recIdCorto = a.registro_id ? (a.registro_id.length > 10 ? a.registro_id.substring(0, 8) + '...' : a.registro_id) : '-';
 
         return `
             <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition-colors">
-                <td class="px-6 py-3.5 text-xs text-slate-600 font-mono font-medium" data-label="Fecha">${escaparHTML(fecha)}</td>
-                <td class="px-6 py-3.5 text-xs text-slate-800 font-semibold" data-label="Usuario">${usuarioTexto}</td>
-                <td class="px-6 py-3.5" data-label="Módulo">${tablaBadge}</td>
-                <td class="px-6 py-3.5" data-label="Operación">${badgeOp}</td>
-                <td class="px-6 py-3.5 font-mono text-xs text-slate-500" data-label="Registro" title="${escaparHTML(a.registro_id || '')}">${escaparHTML(recIdCorto)}</td>
-                <td class="px-6 py-3.5 text-right" data-label="Detalle">
+                <td class="px-5 py-3.5 text-xs text-slate-600 font-mono-tabular" data-label="Fecha">${escaparHTML(fecha)}</td>
+                <td class="px-5 py-3.5 text-xs text-slate-800 font-semibold" data-label="Usuario">${usuarioTexto}</td>
+                <td class="px-5 py-3.5" data-label="Módulo">${tablaBadge}</td>
+                <td class="px-5 py-3.5" data-label="Operación">${badgeOp}</td>
+                <td class="px-5 py-3.5 font-mono-tabular text-xs text-slate-500" data-label="Registro" title="${escaparHTML(a.registro_id || '')}">${escaparHTML(recIdCorto)}</td>
+                <td class="px-5 py-3.5 text-right" data-label="Detalle">
                     <button type="button" data-audit-id="${escaparHTML(a.id || idx)}" data-audit-idx="${idx}" class="ui-icon-btn" title="Ver detalle" aria-label="Ver detalle de auditoría">
-                        <i class="fa-solid fa-eye text-xs"></i>
+                        <i class="fa-solid fa-eye text-xs" aria-hidden="true"></i>
                     </button>
                 </td>
             </tr>
@@ -582,13 +588,13 @@ export function verDetalleAuditoria(indice) {
     if (opEl) {
         let badgeOp;
         if (a.operacion === 'INSERT') {
-            badgeOp = '<span class="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-bold">INSERT</span>';
+            badgeOp = '<span class="ui-badge ui-badge-success">INSERT</span>';
         } else if (a.operacion === 'UPDATE') {
-            badgeOp = '<span class="bg-amber-100 text-amber-700 px-2.5 py-0.5 rounded-full text-xs font-bold">UPDATE</span>';
+            badgeOp = '<span class="ui-badge ui-badge-warn">UPDATE</span>';
         } else if (a.operacion === 'DELETE') {
-            badgeOp = '<span class="bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full text-xs font-bold">DELETE</span>';
+            badgeOp = '<span class="ui-badge ui-badge-danger">DELETE</span>';
         } else {
-            badgeOp = `<span class="bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full text-xs font-bold">${escaparHTML(a.operacion || '-')}</span>`;
+            badgeOp = `<span class="ui-badge ui-badge-neutral">${escaparHTML(a.operacion || '-')}</span>`;
         }
         opEl.innerHTML = badgeOp;
     }
@@ -627,5 +633,8 @@ export function verDetalleAuditoria(indice) {
     }
 
     const modal = document.getElementById('modal-detalle-auditoria');
-    if (modal) modal.classList.remove('hidden');
+    if (modal) {
+        modal.classList.remove('hidden');
+        registrarFocoAperturaModal('modal-detalle-auditoria');
+    }
 }

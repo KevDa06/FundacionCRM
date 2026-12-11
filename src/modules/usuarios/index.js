@@ -6,7 +6,14 @@ import { getUsuarioActual, tienePermiso, puedeModificarUsuario, esUsuarioOcultoC
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escapeHTML, escaparHTML } from '../../utils/formatters.js';
 import { mostrarNotificacion } from '../../components/toast.js';
-import { cerrarModal } from '../../components/modal.js';
+import { cerrarModal, registrarFocoAperturaModal } from '../../components/modal.js';
+import {
+    crearAvatarInicialesHTML,
+    crearBadgeEstadoHTML,
+    renderizarSkeletonTabla,
+    mostrarErrorCampo,
+    limpiarErroresFormulario
+} from '../../components/ui/helpers.js';
 
 let listaUsuariosGlobal = [];
 
@@ -65,7 +72,7 @@ export function actualizarUIPerfilUsuario(usuario) {
     if (seccionAdmin) seccionAdmin.classList.toggle('hidden', !tieneSeccionAdmin);
     if (btnTabUsuarios) btnTabUsuarios.classList.toggle('hidden', !puedeAdminUsuarios);
     if (btnTabAuditoria) btnTabAuditoria.classList.toggle('hidden', !puedeVerAuditoria);
-    if (labelAyuda) labelAyuda.classList.toggle('hidden', tieneSeccionAdmin);
+    if (labelAyuda) labelAyuda.classList.remove('hidden');
 
     const puedeCrearDonantes = tienePermiso('crear_donantes');
     const puedeEditarDonantes = tienePermiso('editar_donantes');
@@ -126,7 +133,11 @@ export async function cargarYRenderizarUsuarios() {
 
     const tbody = document.getElementById('tbody-usuarios');
     if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium"><i class="fa-solid fa-circle-notch fa-spin text-xl text-blue-500 mb-2 block"></i> Cargando usuarios...</td></tr>`;
+        if (typeof document?.createDocumentFragment === 'function' && typeof tbody.appendChild === 'function') {
+            renderizarSkeletonTabla(tbody, 6, 4);
+        } else {
+            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium"><i class="fa-solid fa-circle-notch fa-spin text-xl text-[#003B73] mb-2 block"></i> Cargando usuarios...</td></tr>`;
+        }
     }
 
     try {
@@ -211,19 +222,14 @@ export function filtrarTablaUsuarios() {
 
         let badgeRol;
         if (u.rol === 'admin') {
-            badgeRol = '<span class="bg-purple-100 text-purple-700 px-2.5 py-1 rounded-full text-xs font-bold shadow-sm">Administrador</span>';
+            badgeRol = '<span class="ui-badge ui-badge-brand">Administrador</span>';
         } else if (u.rol === 'operador') {
-            badgeRol = '<span class="bg-blue-100 text-blue-700 px-2.5 py-1 rounded-full text-xs font-bold shadow-sm">Operador</span>';
+            badgeRol = '<span class="ui-badge ui-badge-info">Operador</span>';
         } else {
-            badgeRol = '<span class="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full text-xs font-bold shadow-sm">Lector</span>';
+            badgeRol = '<span class="ui-badge ui-badge-neutral">Lector</span>';
         }
 
-        let badgeEstado;
-        if (u.activo) {
-            badgeEstado = '<span class="inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full text-xs font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Activo</span>';
-        } else {
-            badgeEstado = '<span class="inline-flex items-center gap-1 bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full text-xs font-bold"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Inactivo</span>';
-        }
+        const badgeEstado = crearBadgeEstadoHTML(u.activo ? 'Activo' : 'Inactivo');
 
         const esMismoUsuario = usuarioSesion && usuarioSesion.id === u.id;
         const checkJerarquia = puedeModificarUsuario(usuarioSesion, u);
@@ -236,51 +242,58 @@ export function filtrarTablaUsuarios() {
         if (!jerarquiaPermitida) {
             btnCambiarRol = `
                 <button type="button" disabled class="ui-icon-btn opacity-30 cursor-not-allowed text-slate-300" title="Acceso Denegado: No tienes permisos para modificar el rol de un administrador de mayor o igual jerarquía." aria-label="Cambiar rol no permitido">
-                    <i class="fa-solid fa-shield-halved"></i>
+                    <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
                 </button>
             `;
             btnCambiarPassword = `
                 <button type="button" disabled class="ui-icon-btn warn opacity-30 cursor-not-allowed text-slate-300" title="Acceso Denegado: No tienes permisos para modificar a un administrador de mayor o igual jerarquía." aria-label="Restablecer contraseña no permitido">
-                    <i class="fa-solid fa-key"></i>
+                    <i class="fa-solid fa-key" aria-hidden="true"></i>
                 </button>
             `;
             btnToggleEstado = `
                 <button type="button" disabled class="ui-icon-btn opacity-30 cursor-not-allowed text-slate-300" title="Acceso Denegado: No tienes permisos para desactivar a un administrador de mayor o igual jerarquía." aria-label="Modificar estado no permitido">
-                    <i class="fa-solid fa-user-lock"></i>
+                    <i class="fa-solid fa-user-lock" aria-hidden="true"></i>
                 </button>
             `;
         } else {
             btnCambiarRol = `
-                <button type="button" data-accion="cambiar-rol" data-user-id="${idSeguro}" class="ui-icon-btn" title="Cambiar Rol" aria-label="Cambiar rol">
-                    <i class="fa-solid fa-shield-halved"></i>
+                <button type="button" data-accion="cambiar-rol" data-user-id="${idSeguro}" class="ui-icon-btn" title="Cambiar Rol" aria-label="Cambiar rol de ${nombreSeguro}">
+                    <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
                 </button>
             `;
             btnCambiarPassword = `
-                <button type="button" data-accion="cambiar-password" data-user-id="${idSeguro}" class="ui-icon-btn warn" title="Restablecer Contraseña" aria-label="Restablecer contraseña">
-                    <i class="fa-solid fa-key"></i>
+                <button type="button" data-accion="cambiar-password" data-user-id="${idSeguro}" class="ui-icon-btn warn" title="Restablecer Contraseña" aria-label="Restablecer contraseña de ${nombreSeguro}">
+                    <i class="fa-solid fa-key" aria-hidden="true"></i>
                 </button>
             `;
             if (u.activo) {
-                btnToggleEstado = `<button type="button" data-accion="toggle-estado" data-user-id="${idSeguro}" class="ui-icon-btn danger" title="Desactivar usuario" aria-label="Desactivar usuario"><i class="fa-solid fa-user-slash"></i></button>`;
+                btnToggleEstado = `<button type="button" data-accion="toggle-estado" data-user-id="${idSeguro}" class="ui-icon-btn danger" title="Desactivar usuario" aria-label="Desactivar a ${nombreSeguro}"><i class="fa-solid fa-user-slash" aria-hidden="true"></i></button>`;
             } else {
-                btnToggleEstado = `<button type="button" data-accion="toggle-estado" data-user-id="${idSeguro}" class="ui-icon-btn" title="Activar usuario" aria-label="Activar usuario"><i class="fa-solid fa-user-check"></i></button>`;
+                btnToggleEstado = `<button type="button" data-accion="toggle-estado" data-user-id="${idSeguro}" class="ui-icon-btn" title="Activar usuario" aria-label="Activar a ${nombreSeguro}"><i class="fa-solid fa-user-check" aria-hidden="true"></i></button>`;
             }
         }
 
         return `
             <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition-colors">
-                <td class="px-6 py-4" data-label="Usuario">
-                    <div class="font-bold text-slate-800">${nombreSeguro}</div>
-                    ${esMismoUsuario ? '<span class="text-[10px] text-blue-600 font-semibold bg-blue-50 px-2 py-0.5 rounded-full">Tu cuenta actual</span>' : ''}
+                <td class="px-5 py-4" data-label="Usuario">
+                    <div class="flex items-center gap-3">
+                        ${crearAvatarInicialesHTML(u.nombre, u.id, 'sm')}
+                        <div class="min-w-0">
+                            <div class="font-semibold text-slate-900 text-sm">${nombreSeguro}</div>
+                            ${esMismoUsuario ? '<span class="ui-badge ui-badge-info mt-0.5">Tu cuenta actual</span>' : ''}
+                        </div>
+                    </div>
                 </td>
-                <td class="px-6 py-4 font-mono text-sm text-slate-600" data-label="Documento">${docSeguro}</td>
-                <td class="px-6 py-4" data-label="Rol">${badgeRol}</td>
-                <td class="px-6 py-4" data-label="Estado">${badgeEstado}</td>
-                <td class="px-6 py-4 text-xs text-slate-500" data-label="Registrado">${escapeHTML(fechaReg)}</td>
-                <td class="px-6 py-4 text-right space-x-1" data-label="Acciones">
-                    ${btnCambiarRol}
-                    ${btnCambiarPassword}
-                    ${btnToggleEstado}
+                <td class="px-5 py-4 font-mono-tabular text-xs text-slate-600" data-label="Documento">${docSeguro}</td>
+                <td class="px-5 py-4" data-label="Rol">${badgeRol}</td>
+                <td class="px-5 py-4" data-label="Estado">${badgeEstado}</td>
+                <td class="px-5 py-4 font-mono-tabular text-xs text-slate-500" data-label="Registrado">${escapeHTML(fechaReg)}</td>
+                <td class="px-5 py-4 text-right whitespace-nowrap" data-label="Acciones">
+                    <div class="inline-flex items-center justify-end gap-1">
+                        ${btnCambiarRol}
+                        ${btnCambiarPassword}
+                        ${btnToggleEstado}
+                    </div>
                 </td>
             </tr>
         `;
@@ -293,11 +306,15 @@ export function abrirModalNuevoUsuario() {
         return;
     }
     const form = document.getElementById('form-usuario');
-    if (form) form.reset();
+    if (form) {
+        form.reset?.();
+        limpiarErroresFormulario(form);
+    }
     const modal = document.getElementById('modal-usuario');
     if (modal) modal.classList.remove('hidden');
+    registrarFocoAperturaModal('modal-usuario');
     const inputNombre = document.getElementById('usuario-nombre');
-    if (inputNombre) inputNombre.focus();
+    if (inputNombre) inputNombre.focus?.();
 }
 
 export async function guardarUsuario() {
@@ -305,6 +322,9 @@ export async function guardarUsuario() {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'No tienes autorización para registrar usuarios.');
         return;
     }
+
+    const form = document.getElementById('form-usuario');
+    limpiarErroresFormulario(form);
 
     const inputNombre = document.getElementById('usuario-nombre');
     const inputDoc = document.getElementById('usuario-documento');
@@ -318,28 +338,36 @@ export async function guardarUsuario() {
     const rol = selectRol ? selectRol.value : 'operador';
 
     if (!nombre) {
+        mostrarErrorCampo(inputNombre, 'Ingresa el nombre completo del usuario.');
         mostrarNotificacion('alerta', 'Campo requerido', 'Por favor ingresa el nombre completo del usuario.');
-        if (inputNombre) inputNombre.focus();
+        if (inputNombre) inputNombre.focus?.();
         return;
     }
 
     if (!documento) {
+        mostrarErrorCampo(inputDoc, 'Ingresa el documento de identidad.');
         mostrarNotificacion('alerta', 'Campo requerido', 'Por favor ingresa el documento de identidad.');
-        if (inputDoc) inputDoc.focus();
+        if (inputDoc) inputDoc.focus?.();
         return;
     }
 
     if (!password || password.length < 6) {
+        mostrarErrorCampo(inputPwd, 'La contraseña debe tener como mínimo 6 caracteres.');
         mostrarNotificacion('alerta', 'Contraseña débil', 'La contraseña inicial debe tener como mínimo 6 caracteres.');
-        if (inputPwd) inputPwd.focus();
+        if (inputPwd) inputPwd.focus?.();
         return;
     }
 
+    const labelSpan = btnGuardar?.querySelector?.('.btn-content');
     let textoOriginal = '';
     if (btnGuardar) {
-        textoOriginal = btnGuardar.innerHTML;
         btnGuardar.disabled = true;
-        btnGuardar.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i> Creando usuario...';
+        if (labelSpan) {
+            btnGuardar.classList?.add('is-loading');
+        } else {
+            textoOriginal = btnGuardar.innerHTML;
+            btnGuardar.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i> Creando usuario...';
+        }
     }
 
     try {
@@ -359,7 +387,11 @@ export async function guardarUsuario() {
     } finally {
         if (btnGuardar) {
             btnGuardar.disabled = false;
-            btnGuardar.innerHTML = textoOriginal;
+            if (labelSpan) {
+                btnGuardar.classList?.remove('is-loading');
+            } else {
+                btnGuardar.innerHTML = textoOriginal;
+            }
         }
     }
 }
@@ -390,6 +422,7 @@ export function abrirModalCambiarRol(id, nombre, documento, rolActual) {
 
     const modal = document.getElementById('modal-cambiar-rol');
     if (modal) modal.classList.remove('hidden');
+    registrarFocoAperturaModal('modal-cambiar-rol');
 }
 
 export async function confirmarCambiarRol() {
@@ -416,11 +449,16 @@ export async function confirmarCambiarRol() {
         return;
     }
 
+    const labelSpan = btnConfirmar?.querySelector?.('.btn-content');
     let textoOriginal = '';
     if (btnConfirmar) {
-        textoOriginal = btnConfirmar.innerHTML;
         btnConfirmar.disabled = true;
-        btnConfirmar.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i> Actualizando...';
+        if (labelSpan) {
+            btnConfirmar.classList?.add('is-loading');
+        } else {
+            textoOriginal = btnConfirmar.innerHTML;
+            btnConfirmar.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i> Actualizando...';
+        }
     }
 
     try {
@@ -440,7 +478,11 @@ export async function confirmarCambiarRol() {
     } finally {
         if (btnConfirmar) {
             btnConfirmar.disabled = false;
-            btnConfirmar.innerHTML = textoOriginal;
+            if (labelSpan) {
+                btnConfirmar.classList?.remove('is-loading');
+            } else {
+                btnConfirmar.innerHTML = textoOriginal;
+            }
         }
     }
 }
@@ -470,8 +512,12 @@ export function abrirModalCambiarPassword(id, nombre, documento) {
     if (inputPwd) inputPwd.value = '';
 
     const modal = document.getElementById('modal-cambiar-password');
-    if (modal) modal.classList.remove('hidden');
-    if (inputPwd) inputPwd.focus();
+    if (modal) {
+        limpiarErroresFormulario(modal);
+        modal.classList.remove('hidden');
+        registrarFocoAperturaModal('modal-cambiar-password');
+    }
+    if (inputPwd) inputPwd.focus?.();
 }
 
 export async function confirmarCambiarPassword() {
@@ -479,6 +525,9 @@ export async function confirmarCambiarPassword() {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Solo administradores pueden restablecer contraseñas.');
         return;
     }
+
+    const modalPwd = document.getElementById('modal-cambiar-password');
+    limpiarErroresFormulario(modalPwd);
 
     const inputId = document.getElementById('cambiar-pwd-user-id');
     const inputPwd = document.getElementById('cambiar-pwd-nueva');
@@ -488,8 +537,9 @@ export async function confirmarCambiarPassword() {
     const nuevaPassword = inputPwd ? String(inputPwd.value ?? '') : '';
 
     if (!nuevaPassword || nuevaPassword.length < 6) {
+        mostrarErrorCampo(inputPwd, 'La contraseña debe tener al menos 6 caracteres.');
         mostrarNotificacion('alerta', 'Contraseña débil', 'La nueva contraseña debe contener al menos 6 caracteres.');
-        if (inputPwd) inputPwd.focus();
+        if (inputPwd) inputPwd.focus?.();
         return;
     }
 
@@ -502,11 +552,16 @@ export async function confirmarCambiarPassword() {
         return;
     }
 
+    const labelSpan = btnConfirmar?.querySelector?.('.btn-content');
     let textoOriginal = '';
     if (btnConfirmar) {
-        textoOriginal = btnConfirmar.innerHTML;
         btnConfirmar.disabled = true;
-        btnConfirmar.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i> Actualizando...';
+        if (labelSpan) {
+            btnConfirmar.classList?.add('is-loading');
+        } else {
+            textoOriginal = btnConfirmar.innerHTML;
+            btnConfirmar.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i> Actualizando...';
+        }
     }
 
     try {
@@ -525,7 +580,11 @@ export async function confirmarCambiarPassword() {
     } finally {
         if (btnConfirmar) {
             btnConfirmar.disabled = false;
-            btnConfirmar.innerHTML = textoOriginal;
+            if (labelSpan) {
+                btnConfirmar.classList?.remove('is-loading');
+            } else {
+                btnConfirmar.innerHTML = textoOriginal;
+            }
         }
     }
 }

@@ -33,13 +33,13 @@ export const TUTORIAL_SECCIONES = [
                 setup: 'closeSidebar',
                 target: '#btn-menu-sidebar',
                 placement: 'bottom',
-                titulo: 'Abrir el menú principal',
-                queEs: 'Este botón abre el menú lateral desde cualquier pantalla de la aplicación.',
+                titulo: 'Alternar el menú lateral',
+                queEs: 'En escritorio contrae o expande la barra lateral fija para ganar espacio, y en pantallas móviles abre el panel lateral de navegación.',
                 comoUsar: [
-                    'Haz clic en el botón de las tres líneas en la esquina superior izquierda.',
-                    'Elige la sección a la que quieras ir y el menú se cerrará automáticamente.'
+                    'Haz clic en el botón del menú en la esquina superior izquierda.',
+                    'Elige cualquier sección de la barra lateral para cambiar de módulo al instante.'
                 ],
-                ejemplo: 'Si estás revisando el tablero general y quieres consultar un comprobante, abre este menú y entra a Donaciones.'
+                ejemplo: 'Si estás revisando una tabla ancha de donaciones en portátil, contrae la barra lateral para aprovechar todo el ancho de pantalla.'
             },
             {
                 id: 'nav-sidebar-modulos',
@@ -200,12 +200,12 @@ export const TUTORIAL_SECCIONES = [
                 target: '#donantes-filtros-barra',
                 placement: 'bottom',
                 titulo: 'Buscar, filtrar y ordenar el directorio',
-                queEs: 'Combina búsqueda general (nombre, documento, teléfono, correo o notas) con filtros de vinculación, tipo, periodicidad y estado, además de ordenamiento independiente y chips removibles.',
+                queEs: 'Combina búsqueda general con limpieza rápida, una bandeja desplegable de Filtros (vinculación, tipo, periodicidad y estado) y ordenamiento por selector o encabezados de tabla.',
                 comoUsar: [
-                    'Escribe cualquier dato en el buscador y combínalo con los filtros de Vinculación (Padrino, Beneficiario, Ambos o Sin clasificación), Tipo, Periodicidad o Estado.',
-                    'Cambia el selector "Ordenar" (A → Z, Z → A, más recientes, más antiguos o última actualización) y usa "Restablecer" o la × de cada chip activo para limpiar filtros.'
+                    'Escribe cualquier dato en el buscador o pulsa el botón "Filtros" para desplegar criterios de Vinculación, Tipo, Periodicidad y Estado.',
+                    'Haz clic en los encabezados ordenables de la tabla o cambia el selector "Ordenar", y usa la × de cada chip activo para limpiar filtros.'
                 ],
-                ejemplo: 'Filtra por Vinculación "Padrino y Beneficiario" y ordena por "Creación: más recientes" para auditar rápidamente los registros multi-rol ingresados.'
+                ejemplo: 'Abre "Filtros", selecciona Vinculación "Padrino y Beneficiario" y ordena por "Creación: más recientes" para auditar los registros multi-rol.'
             },
             {
                 id: 'donantes-tabla-crud',
@@ -213,13 +213,13 @@ export const TUTORIAL_SECCIONES = [
                 permisosAny: ['editar_donantes', 'eliminar_donantes'],
                 target: '#tabla-donantes-wrap',
                 placement: 'top',
-                titulo: 'Vinculación, ficha 360° y acciones por fila',
-                queEs: 'Muestra cada persona con su documento, badges de vinculación, contacto, periodicidad, estado y botones para consultar, editar o eliminar.',
+                titulo: 'Vinculación, panel lateral 360° y acciones por fila',
+                queEs: 'Muestra cada persona con sus iniciales, documento, badges de vinculación, contacto, periodicidad, estado y botones para consultar, editar o eliminar.',
                 comoUsar: [
                     'Identifica de un vistazo en la columna Vinculación si la persona es Padrino, Beneficiario, ambos o figura Sin clasificación.',
-                    'Haz clic en el nombre o en el ícono de detalle (ojo) para abrir la ficha 360° con su historial y total aportado, o usa el lápiz para actualizar sus datos.'
+                    'Haz clic en el nombre o en el ícono de detalle (ojo) para abrir el panel lateral 360° con su historial, línea de tiempo y total aportado.'
                 ],
-                ejemplo: 'Antes de llamar a un benefactor, abre su ficha 360° para revisar su vinculación, cuándo fue su última donación y sus notas guardadas.'
+                ejemplo: 'Antes de llamar a un benefactor, abre su panel lateral 360° para revisar su vinculación, actividad reciente y notas guardadas.'
             },
             {
                 id: 'donantes-tabla-lector',
@@ -266,12 +266,12 @@ export const TUTORIAL_SECCIONES = [
                 target: '#donaciones-filtros-barra',
                 placement: 'bottom',
                 titulo: 'Filtrar y ordenar donaciones de forma combinada',
-                queEs: 'Permite buscar por donante, documento, comprobante, monto, destinación o notas, y combinar filtros por destinación, vinculación, medio, moneda, mes o rango de fechas.',
+                queEs: 'Permite buscar por donante, documento, comprobante, monto, destinación o notas, y desplegar Filtros avanzados por destinación, vinculación, medio, moneda, mes o rango de fechas.',
                 comoUsar: [
-                    'Usa los selectores combinables (Destinación, Vinculación, Medio, Moneda, Mes o Desde/Hasta) y el selector "Ordenar" (por fecha, mayor/menor monto o nombre).',
+                    'Usa el buscador superior, despliega "Filtros" para combinar criterios avanzados y ordena desde el selector o los encabezados de la tabla.',
                     'Revisa los chips de filtros activos debajo de la barra para quitar criterios individuales con × o restablecer todo en un clic.'
                 ],
-                ejemplo: 'Filtra por Moneda "USD" + Vinculación "Padrino" y ordena por "Monto: mayor a menor" para revisar aportes internacionales.'
+                ejemplo: 'Despliega "Filtros", selecciona Moneda "USD" + Vinculación "Padrino" y haz clic en la columna Monto para ordenar de mayor a menor.'
             },
             {
                 id: 'donaciones-tabla-crud',

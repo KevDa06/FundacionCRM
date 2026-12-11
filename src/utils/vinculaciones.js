@@ -166,7 +166,7 @@ export function renderizarBadgesVinculacionHTML(personaOVinculaciones, { variant
 
     if (roles.length === 0) {
         if (varianteOscura) {
-            return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-white/10 text-slate-200 border border-white/20">Sin clasificación</span>';
+            return '<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white/10 text-slate-200 border border-white/20">Sin clasificación</span>';
         }
         return '<span class="ui-badge ui-badge-neutral">Sin clasificación</span>';
     }
@@ -175,15 +175,15 @@ export function renderizarBadgesVinculacionHTML(personaOVinculaciones, { variant
         const seguro = escaparHTML(rol);
         if (rol === ROLES_VINCULACION.PADRINO) {
             if (varianteOscura) {
-                return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-indigo-500/25 text-indigo-100 border border-indigo-300/40 inline-flex items-center gap-1"><i class="fa-solid fa-hand-holding-heart text-[9px]"></i> ${seguro}</span>`;
+                return `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-500/25 text-indigo-100 border border-indigo-300/35 inline-flex items-center gap-1"><i class="fa-solid fa-hand-holding-heart text-[10px]" aria-hidden="true"></i><span>${seguro}</span></span>`;
             }
-            return `<span class="ui-badge bg-indigo-50 text-indigo-800 border border-indigo-200"><i class="fa-solid fa-hand-holding-heart text-[10px] text-indigo-600"></i> ${seguro}</span>`;
+            return `<span class="ui-badge ui-badge-brand"><i class="fa-solid fa-hand-holding-heart text-[10px] text-[#2563EB]" aria-hidden="true"></i><span>${seguro}</span></span>`;
         }
         if (varianteOscura) {
-            return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-teal-500/25 text-teal-100 border border-teal-300/40 inline-flex items-center gap-1"><i class="fa-solid fa-people-roof text-[9px]"></i> ${seguro}</span>`;
+            return `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-400/20 text-emerald-100 border border-emerald-300/35 inline-flex items-center gap-1"><i class="fa-solid fa-people-roof text-[10px]" aria-hidden="true"></i><span>${seguro}</span></span>`;
         }
-        return `<span class="ui-badge bg-teal-50 text-teal-800 border border-teal-200"><i class="fa-solid fa-people-roof text-[10px] text-teal-600"></i> ${seguro}</span>`;
+        return `<span class="ui-badge ui-badge-success"><i class="fa-solid fa-people-roof text-[10px] text-[#16A34A]" aria-hidden="true"></i><span>${seguro}</span></span>`;
     });
 
-    return `<div class="inline-flex flex-wrap items-center gap-1">${badges.join('')}</div>`;
+    return `<div class="inline-flex flex-wrap items-center gap-1.5">${badges.join('')}</div>`;
 }

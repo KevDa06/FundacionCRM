@@ -7,6 +7,7 @@ import { escaparHTML, escapeHTML, sanitizarUrlSegura } from '../../utils/formatt
 import { calcularDiasProximoCumple, calcularEdadProxima, formatearFechaCumple, esCumpleSinAnio } from '../../utils/dates.js';
 import { generarEnlaceWhatsApp } from '../retencion/index.js';
 import { crearBotonNombreDonanteHTML } from '../../utils/ui.js';
+import { crearAvatarInicialesHTML } from '../../components/ui/helpers.js';
 
 export function renderizarModuloCumpleanos() {
     const tbody = document.getElementById('tbody-cumpleanos');
@@ -105,58 +106,66 @@ export function renderizarModuloCumpleanos() {
 
         let badgeProximidad;
         if (d.diasFaltantes === 0) {
-            badgeProximidad = '<span class="px-3 py-1 bg-amber-500 text-[#002347] rounded-full text-xs font-extrabold shadow-sm animate-pulse">¡Hoy! 🎂</span>';
+            badgeProximidad = '<span class="ui-badge bg-[#FACC15] text-[#422006] border border-[#EAB308] tabular-nums"><i class="fa-solid fa-cake-candles text-[10px]" aria-hidden="true"></i><span>Hoy</span></span>';
         } else if (d.diasFaltantes === 1) {
-            badgeProximidad = '<span class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-bold shadow-sm">Mañana</span>';
+            badgeProximidad = '<span class="ui-badge ui-badge-brand tabular-nums">Mañana</span>';
         } else if (d.diasFaltantes <= 7) {
-            badgeProximidad = `<span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-bold shadow-sm">En ${escapeHTML(d.diasFaltantes)} días</span>`;
+            badgeProximidad = `<span class="ui-badge ui-badge-success tabular-nums">En ${escapeHTML(d.diasFaltantes)} días</span>`;
         } else {
-            badgeProximidad = `<span class="px-3 py-1 bg-slate-100 text-slate-700 rounded-full text-xs font-medium">En ${escapeHTML(d.diasFaltantes)} días</span>`;
+            badgeProximidad = `<span class="ui-badge ui-badge-neutral tabular-nums">En ${escapeHTML(d.diasFaltantes)} días</span>`;
         }
 
-        const mensajeCumple = `¡Hola ${d.nombre}! De parte de todo el equipo de nuestra Fundación queremos desearte un muy Feliz Cumpleaños 🎉🎂. Agradecemos inmensamente tu apoyo y compromiso. ¡Que tengas un día maravilloso lleno de bendiciones!`;
+        const mensajeCumple = `¡Hola ${d.nombre}! De parte de todo el equipo de nuestra Fundación queremos desearte un muy Feliz Cumpleaños. Agradecemos inmensamente tu apoyo y compromiso. ¡Que tengas un día maravilloso lleno de bendiciones!`;
         const linkWhatsApp = sanitizarUrlSegura(generarEnlaceWhatsApp(d.telefono, mensajeCumple));
         const emailMsg = encodeURIComponent(mensajeCumple);
-        const linkEmail = d.correo ? sanitizarUrlSegura(`mailto:${encodeURIComponent(d.correo)}?subject=${encodeURIComponent('¡Feliz Cumpleaños de parte de la Fundación! 🎂')}&body=${emailMsg}`) : '#';
+        const linkEmail = d.correo ? sanitizarUrlSegura(`mailto:${encodeURIComponent(d.correo)}?subject=${encodeURIComponent('¡Feliz Cumpleaños de parte de la Fundación!')}&body=${emailMsg}`) : '#';
+        const nombreSeguro = escaparHTML(d.nombre || 'donante');
 
         tr.innerHTML = `
-            <td class="px-6 py-4">
-                ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-bold text-slate-800 text-sm' })}
-                <div class="text-xs text-slate-400 font-mono">${escaparHTML(d.documento || 'Sin documento')}</div>
+            <td class="px-5 py-4">
+                <div class="flex items-center gap-3">
+                    ${crearAvatarInicialesHTML(d.nombre, d.id, 'sm')}
+                    <div class="min-w-0">
+                        ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-semibold text-slate-900 text-sm' })}
+                        <div class="text-xs text-slate-500 font-mono-tabular">${escaparHTML(d.documento || 'Sin documento')}</div>
+                    </div>
+                </div>
             </td>
-            <td class="px-6 py-4">
+            <td class="px-5 py-4">
                 <span class="font-semibold text-slate-800">${escaparHTML(d.fechaCumpleTexto)}</span>
                 ${esCumpleSinAnio(d.fecha_nac)
-                    ? '<div class="text-[11px] text-amber-600 font-medium inline-flex items-center gap-1 mt-0.5"><i class="fa-solid fa-cake-candles text-[10px]"></i> Solo día y mes (Sin año)</div>'
-                    : `<div class="text-[11px] text-slate-400 font-mono">Nac: ${escaparHTML(d.fecha_nac)}</div>`}
+                    ? '<div class="text-[11px] text-amber-700 font-medium inline-flex items-center gap-1 mt-0.5"><i class="fa-solid fa-cake-candles text-[10px]" aria-hidden="true"></i> Solo día y mes (Sin año)</div>'
+                    : `<div class="text-[11px] text-slate-500 font-mono-tabular">Nac: ${escaparHTML(d.fecha_nac)}</div>`}
             </td>
-            <td class="px-6 py-4">
+            <td class="px-5 py-4">
                 ${badgeProximidad}
             </td>
-            <td class="px-6 py-4 font-bold text-slate-700">
-                ${d.edad ? `${escaparHTML(d.edad)} años` : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500">Sin año</span>'}
+            <td class="px-5 py-4 font-semibold text-slate-700 tabular-nums">
+                ${d.edad ? `${escaparHTML(d.edad)} años` : '<span class="ui-badge ui-badge-neutral">Sin año</span>'}
             </td>
-            <td class="px-6 py-4 text-xs">
-                <div class="text-slate-700 font-medium">${d.telefono ? escaparHTML(d.telefono) : '<span class="text-slate-400 italic">Sin teléfono</span>'}</div>
-                <div class="text-slate-400 truncate max-w-[180px]">${d.correo ? escaparHTML(d.correo) : '<span class="text-slate-400 italic">Sin correo</span>'}</div>
+            <td class="px-5 py-4 text-xs">
+                <div class="text-slate-700 font-medium tabular-nums">${d.telefono ? escaparHTML(d.telefono) : '<span class="text-slate-400 italic">Sin teléfono</span>'}</div>
+                <div class="text-slate-500 truncate max-w-[180px]">${d.correo ? escaparHTML(d.correo) : '<span class="text-slate-400 italic">Sin correo</span>'}</div>
             </td>
-            <td class="px-6 py-4 text-right space-x-2">
-                ${linkWhatsApp !== '#' ? `
-                    <a href="${escapeHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold shadow-sm transition-all" title="Felicitar por WhatsApp">
-                        <i class="fa-brands fa-whatsapp text-sm"></i>
-                        <span>Felicitar</span>
-                    </a>
-                ` : `
-                    <button type="button" disabled class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 text-slate-400 rounded-xl text-xs font-medium cursor-not-allowed">
-                        <i class="fa-brands fa-whatsapp text-sm"></i>
-                        <span>Sin cel</span>
-                    </button>
-                `}
-                ${linkEmail !== '#' ? `
-                    <a href="${escapeHTML(linkEmail)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center p-2 text-blue-600 hover:bg-blue-50 rounded-xl border border-blue-200 transition-colors" title="Enviar correo">
-                        <i class="fa-solid fa-envelope text-xs"></i>
-                    </a>
-                ` : ''}
+            <td class="px-5 py-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center justify-end gap-1.5">
+                    ${linkWhatsApp !== '#' ? `
+                        <a href="${escapeHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-accent" title="Felicitar por WhatsApp" aria-label="Felicitar por WhatsApp a ${nombreSeguro}">
+                            <i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i>
+                            <span>Felicitar</span>
+                        </a>
+                    ` : `
+                        <button type="button" disabled class="btn btn-sm bg-slate-100 text-slate-400 cursor-not-allowed">
+                            <i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i>
+                            <span>Sin tel</span>
+                        </button>
+                    `}
+                    ${linkEmail !== '#' ? `
+                        <a href="${escapeHTML(linkEmail)}" target="_blank" rel="noopener noreferrer" class="ui-icon-btn" title="Enviar correo" aria-label="Enviar correo a ${nombreSeguro}">
+                            <i class="fa-solid fa-envelope text-xs" aria-hidden="true"></i>
+                        </a>
+                    ` : ''}
+                </div>
             </td>
         `;
         tbody.appendChild(tr);

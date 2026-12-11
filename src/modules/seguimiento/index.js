@@ -7,6 +7,7 @@ import { escaparHTML, escapeHTML, formatearMoneda, normalizarACOP, sanitizarUrlS
 import { generarEnlaceWhatsApp } from '../retencion/index.js';
 import { generarInformeSeguimientoExcel } from './exportacion.js';
 import { crearBotonNombreDonanteHTML } from '../../utils/ui.js';
+import { crearAvatarInicialesHTML } from '../../components/ui/helpers.js';
 import { verDetalleDonante } from '../donantes/detalleModal.js';
 import {
     obtenerVinculacionesPersona,
@@ -581,16 +582,16 @@ function actualizarEstiloFiltroVistaSeguimiento(infoPeriodo) {
     const btnNoDonaron = document.getElementById('btn-vista-nodonaron');
     const tituloTabla = document.getElementById('titulo-tabla-seguimiento');
 
-    const baseBtn = 'px-3 py-1.5 rounded-lg transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600';
+    const baseBtn = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]';
     if (estadoVistaSeguimiento === 'donaron') {
-        if (btnDonaron) btnDonaron.className = `${baseBtn} bg-white text-emerald-700 shadow-sm`;
-        if (btnNoDonaron) btnNoDonaron.className = `${baseBtn} text-slate-600 hover:text-slate-800`;
+        if (btnDonaron) btnDonaron.className = `${baseBtn} bg-white text-[#16A34A] border border-slate-200 shadow-xs`;
+        if (btnNoDonaron) btnNoDonaron.className = `${baseBtn} text-slate-600 hover:text-slate-900`;
         if (tituloTabla && infoPeriodo) {
             tituloTabla.innerText = `Donantes que Donaron en ${infoPeriodo.enPeriodoTexto}`;
         }
     } else {
-        if (btnDonaron) btnDonaron.className = `${baseBtn} text-slate-600 hover:text-slate-800`;
-        if (btnNoDonaron) btnNoDonaron.className = `${baseBtn} bg-white text-rose-700 shadow-sm`;
+        if (btnDonaron) btnDonaron.className = `${baseBtn} text-slate-600 hover:text-slate-900`;
+        if (btnNoDonaron) btnNoDonaron.className = `${baseBtn} bg-white text-[#DC2626] border border-slate-200 shadow-xs`;
         if (tituloTabla && infoPeriodo) {
             tituloTabla.innerText = `Donantes con Donación Pendiente en ${infoPeriodo.enPeriodoTexto}`;
         }
@@ -754,7 +755,7 @@ export function renderizarTablaSeguimientoDonaron(metricasPrecalculadas = null, 
         const tr = document.createElement('tr');
         tr.className = 'border-b border-slate-100 hover:bg-slate-50 transition-colors';
 
-        const badgePer = `<span class="bg-blue-50 text-blue-700 border border-blue-100 px-2.5 py-1 rounded-md text-xs font-semibold">${escaparHTML(d.periodicidad)}</span>`;
+        const badgePer = `<span class="ui-badge ui-badge-brand">${escaparHTML(d.periodicidad)}</span>`;
         const badgesVinculacion = renderizarBadgesVinculacionHTML(d.vinculaciones ?? d);
         const badgesDestinaciones = renderizarDestinacionesBadgesHTML(d.destinacionesPeriodo, d.dono);
 
@@ -763,17 +764,17 @@ export function renderizarTablaSeguimientoDonaron(metricasPrecalculadas = null, 
 
         if (d.dono) {
             aporteInfo = `
-                <div class="font-extrabold text-emerald-600 text-sm">${escapeHTML(formatearMoneda(d.totalMontoPeriodoCOP, store.monedaActual, store.tasasCambio, store.locMoneda))}</div>
-                <div class="text-[11px] text-slate-400 font-medium">${escaparHTML(d.cantidadDonaciones)} aporte${d.cantidadDonaciones > 1 ? 's' : ''}</div>
+                <div class="font-bold text-[#16A34A] text-sm tabular-nums">${escapeHTML(formatearMoneda(d.totalMontoPeriodoCOP, store.monedaActual, store.tasasCambio, store.locMoneda))}</div>
+                <div class="text-[11px] text-slate-500 font-medium tabular-nums">${escaparHTML(d.cantidadDonaciones)} aporte${d.cantidadDonaciones > 1 ? 's' : ''}</div>
             `;
             const fechasOrdenadas = [...(d.donacionesPeriodo || [])]
                 .map(x => extraerFechaISO(x?.fecha) || x?.fecha || '')
                 .filter(Boolean)
                 .sort((a, b) => b.localeCompare(a));
             const fechas = fechasOrdenadas.map(f => escaparHTML(f)).join(', ');
-            fechasInfo = `<span class="text-xs font-medium text-slate-700">${fechas || '-'}</span>`;
+            fechasInfo = `<span class="font-mono-tabular text-xs text-slate-700">${fechas || '-'}</span>`;
         } else {
-            aporteInfo = '<span class="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200/60 px-2.5 py-1 rounded-md">Sin aporte</span>';
+            aporteInfo = '<span class="ui-badge ui-badge-danger">Sin aporte</span>';
             fechasInfo = '<span class="text-xs text-slate-400 italic font-medium">Pendiente</span>';
         }
 
@@ -787,25 +788,32 @@ export function renderizarTablaSeguimientoDonaron(metricasPrecalculadas = null, 
         const nombreSeguro = escaparHTML(d.nombre || 'donante');
 
         tr.innerHTML = `
-            <td class="px-6 py-4">
-                ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-bold text-slate-800 text-sm' })}
-                <div class="text-xs text-slate-400 font-medium">${d.tipo === 'Juridica' ? 'Persona Jurídica' : 'Persona Natural'}</div>
+            <td class="px-5 py-4">
+                <div class="flex items-center gap-3">
+                    ${crearAvatarInicialesHTML(d.nombre, d.id, 'sm')}
+                    <div class="min-w-0">
+                        ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-semibold text-slate-900 text-sm' })}
+                        <div class="text-xs text-slate-500">${d.tipo === 'Juridica' ? 'Persona Jurídica' : 'Persona Natural'}</div>
+                    </div>
+                </div>
             </td>
-            <td class="px-6 py-4 font-mono text-xs text-slate-600 font-medium">${escaparHTML(d.documento || '-')}</td>
-            <td class="px-6 py-4">${badgesVinculacion}</td>
-            <td class="px-6 py-4">${badgePer}</td>
-            <td class="px-6 py-4">${aporteInfo}</td>
-            <td class="px-6 py-4">${badgesDestinaciones}</td>
-            <td class="px-6 py-4">${fechasInfo}</td>
-            <td class="px-6 py-4 text-right space-x-2">
-                ${linkWhatsApp !== '#' ? `
-                    <a href="${escapeHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg border border-emerald-200 shadow-sm transition-colors text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" title="${d.dono ? 'Agradecer por WhatsApp' : 'Contactar por WhatsApp'}" aria-label="${d.dono ? `Agradecer por WhatsApp a ${nombreSeguro}` : `Contactar por WhatsApp a ${nombreSeguro}`}">
-                        <i class="fa-brands fa-whatsapp text-base"></i>
-                    </a>
-                ` : ''}
-                <button type="button" data-accion="ver-detalle" data-donante-id="${idSeguro}" class="inline-flex items-center justify-center p-2 text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200 shadow-sm transition-colors text-xs font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600" title="Ver ficha del donante" aria-label="Ver ficha de ${nombreSeguro}">
-                    <i class="fa-solid fa-eye text-xs"></i>
-                </button>
+            <td class="px-5 py-4 font-mono-tabular text-xs text-slate-600">${escaparHTML(d.documento || '-')}</td>
+            <td class="px-5 py-4">${badgesVinculacion}</td>
+            <td class="px-5 py-4">${badgePer}</td>
+            <td class="px-5 py-4">${aporteInfo}</td>
+            <td class="px-5 py-4">${badgesDestinaciones}</td>
+            <td class="px-5 py-4">${fechasInfo}</td>
+            <td class="px-5 py-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center justify-end gap-1.5">
+                    ${linkWhatsApp !== '#' ? `
+                        <a href="${escapeHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" class="ui-icon-btn text-[#16A34A] hover:bg-emerald-50" title="${d.dono ? 'Agradecer por WhatsApp' : 'Contactar por WhatsApp'}" aria-label="${d.dono ? `Agradecer por WhatsApp a ${nombreSeguro}` : `Contactar por WhatsApp a ${nombreSeguro}`}">
+                            <i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i>
+                        </a>
+                    ` : ''}
+                    <button type="button" data-accion="ver-detalle" data-donante-id="${idSeguro}" class="ui-icon-btn" title="Ver ficha del donante" aria-label="Ver ficha de ${nombreSeguro}">
+                        <i class="fa-solid fa-eye text-xs" aria-hidden="true"></i>
+                    </button>
+                </div>
             </td>
         `;
         tbody.appendChild(tr);
@@ -821,16 +829,16 @@ export function cambiarSubTabSeguimiento(subtab) {
     const secPer = document.getElementById('subseccion-periodicos');
     const secOca = document.getElementById('subseccion-ocasionales');
 
-    const baseSubtab = 'px-5 py-3 text-sm font-bold border-b-2 transition-colors flex items-center space-x-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600';
+    const baseSubtab = 'px-5 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer min-h-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]';
 
     if (subTabSeguimientoActiva === 'periodicos') {
-        if (btnPer) btnPer.className = `${baseSubtab} border-blue-600 text-blue-600`;
-        if (btnOca) btnOca.className = `${baseSubtab} border-transparent text-slate-500 hover:text-slate-700`;
+        if (btnPer) btnPer.className = `${baseSubtab} border-[#003B73] text-[#003B73]`;
+        if (btnOca) btnOca.className = `${baseSubtab} border-transparent text-slate-500 hover:text-slate-800`;
         if (secPer) secPer.classList.remove('hidden');
         if (secOca) secOca.classList.add('hidden');
     } else {
-        if (btnPer) btnPer.className = `${baseSubtab} border-transparent text-slate-500 hover:text-slate-700`;
-        if (btnOca) btnOca.className = `${baseSubtab} border-blue-600 text-blue-600`;
+        if (btnPer) btnPer.className = `${baseSubtab} border-transparent text-slate-500 hover:text-slate-800`;
+        if (btnOca) btnOca.className = `${baseSubtab} border-[#003B73] text-[#003B73]`;
         if (secPer) secPer.classList.add('hidden');
         if (secOca) secOca.classList.remove('hidden');
         renderizarTablaOcasionales();
@@ -989,40 +997,47 @@ export function renderizarTablaOcasionales(infoPeriodoPrecalculada = null) {
         const idSeguro = escaparHTML(d.id);
         const nombreSeguro = escaparHTML(d.nombre || 'donante');
         const estadoBadge = d.estado && d.estado !== 'Activo'
-            ? ` <span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">${escaparHTML(d.estado)}</span>`
+            ? ` <span class="ui-badge ui-badge-neutral">${escaparHTML(d.estado)}</span>`
             : '';
         const badgesVinculacion = renderizarBadgesVinculacionHTML(d.vinculaciones ?? d);
         const badgesDestinaciones = renderizarDestinacionesBadgesHTML(d.destinacionesPeriodo, d.totalAportesPeriodo > 0);
 
         tr.innerHTML = `
-            <td class="px-6 py-4">
-                <div class="flex items-center flex-wrap gap-1">
-                    ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-bold text-slate-800 text-sm' })}
-                    ${estadoBadge}
+            <td class="px-5 py-4">
+                <div class="flex items-center gap-3">
+                    ${crearAvatarInicialesHTML(d.nombre, d.id, 'sm')}
+                    <div class="min-w-0">
+                        <div class="flex items-center flex-wrap gap-1.5">
+                            ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-semibold text-slate-900 text-sm' })}
+                            ${estadoBadge}
+                        </div>
+                        <div class="text-xs text-slate-500">${d.tipo === 'Juridica' ? 'Persona Jurídica' : 'Persona Natural'}</div>
+                    </div>
                 </div>
-                <div class="text-xs text-slate-400 font-medium">${d.tipo === 'Juridica' ? 'Empresa' : 'Persona Natural'}</div>
             </td>
-            <td class="px-6 py-4 font-mono text-xs text-slate-600 font-medium">${escaparHTML(d.documento || '-')}</td>
-            <td class="px-6 py-4">${badgesVinculacion}</td>
-            <td class="px-6 py-4 text-xs text-slate-600">
-                <div>${d.telefono ? escaparHTML(d.telefono) : '<span class="text-slate-400 italic">Sin tel</span>'}</div>
-                <div class="text-slate-400 truncate max-w-[150px] font-medium">${escaparHTML(d.correo || '')}</div>
+            <td class="px-5 py-4 font-mono-tabular text-xs text-slate-600">${escaparHTML(d.documento || '-')}</td>
+            <td class="px-5 py-4">${badgesVinculacion}</td>
+            <td class="px-5 py-4 text-xs text-slate-600">
+                <div class="tabular-nums">${d.telefono ? escaparHTML(d.telefono) : '<span class="text-slate-400 italic">Sin tel</span>'}</div>
+                <div class="text-slate-400 truncate max-w-[150px]">${escaparHTML(d.correo || '')}</div>
             </td>
-            <td class="px-6 py-4">
-                <span class="font-bold ${d.totalAportesPeriodo > 0 ? 'text-blue-600' : 'text-slate-400'}">${escaparHTML(d.totalAportesPeriodo)} aporte${d.totalAportesPeriodo !== 1 ? 's' : ''}</span>
+            <td class="px-5 py-4">
+                <span class="font-semibold tabular-nums ${d.totalAportesPeriodo > 0 ? 'text-[#003B73]' : 'text-slate-400'}">${escaparHTML(d.totalAportesPeriodo)} aporte${d.totalAportesPeriodo !== 1 ? 's' : ''}</span>
             </td>
-            <td class="px-6 py-4 font-bold text-slate-700">${escapeHTML(formatearMoneda(d.montoPeriodoCOP, store.monedaActual, store.tasasCambio, store.locMoneda))}</td>
-            <td class="px-6 py-4">${badgesDestinaciones}</td>
-            <td class="px-6 py-4 text-xs font-medium text-slate-600">${escaparHTML(d.ultimaDonacion)}</td>
-            <td class="px-6 py-4 text-right space-x-2">
-                ${linkWhatsApp !== '#' ? `
-                    <a href="${escapeHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg border border-emerald-200 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" title="Contactar por WhatsApp" aria-label="Contactar por WhatsApp a ${nombreSeguro}">
-                        <i class="fa-brands fa-whatsapp text-sm"></i>
-                    </a>
-                ` : ''}
-                <button type="button" data-accion="ver-detalle" data-donante-id="${idSeguro}" class="inline-flex items-center justify-center p-2 text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200 transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600" title="Ver ficha" aria-label="Ver ficha de ${nombreSeguro}">
-                    <i class="fa-solid fa-eye text-xs"></i>
-                </button>
+            <td class="px-5 py-4 font-bold text-slate-800 tabular-nums">${escapeHTML(formatearMoneda(d.montoPeriodoCOP, store.monedaActual, store.tasasCambio, store.locMoneda))}</td>
+            <td class="px-5 py-4">${badgesDestinaciones}</td>
+            <td class="px-5 py-4 font-mono-tabular text-xs text-slate-600">${escaparHTML(d.ultimaDonacion)}</td>
+            <td class="px-5 py-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center justify-end gap-1.5">
+                    ${linkWhatsApp !== '#' ? `
+                        <a href="${escapeHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" class="ui-icon-btn text-[#16A34A] hover:bg-emerald-50" title="Contactar por WhatsApp" aria-label="Contactar por WhatsApp a ${nombreSeguro}">
+                            <i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i>
+                        </a>
+                    ` : ''}
+                    <button type="button" data-accion="ver-detalle" data-donante-id="${idSeguro}" class="ui-icon-btn" title="Ver ficha" aria-label="Ver ficha de ${nombreSeguro}">
+                        <i class="fa-solid fa-eye text-xs" aria-hidden="true"></i>
+                    </button>
+                </div>
             </td>
         `;
         tbody.appendChild(tr);

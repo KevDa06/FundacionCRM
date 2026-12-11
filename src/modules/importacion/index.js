@@ -782,8 +782,8 @@ export function mostrarModalReporteErrores(mensajeResumen) {
                     <h3 class="font-bold text-lg text-slate-800">Reporte de Errores / Observaciones</h3>
                     <p class="text-xs text-slate-500 mt-1">${escaparHTML(mensajeResumen)}</p>
                 </div>
-                <button onclick="cerrarModalReporteErrores()" class="text-slate-400 hover:text-rose-500 bg-white p-2 rounded-full shadow-sm border border-slate-200 transition-colors">
-                    <i class="fa-solid fa-xmark w-4 h-4 flex items-center justify-center"></i>
+                <button type="button" onclick="cerrarModalReporteErrores()" class="ui-icon-btn" aria-label="Cerrar reporte de errores">
+                    <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
                 </button>
             </div>
 
@@ -908,12 +908,12 @@ export function abrirReporteEnNuevaVentana() {
     metaCharset.setAttribute('charset', 'UTF-8');
     const style = doc.createElement('style');
     style.textContent = `
-        body { font-family: 'Nunito Sans Variable', 'Nunito Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 24px; color: #002347; background: #F7F9FC; }
+        body { font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 24px; color: #0F172A; background: #F8FAFC; }
         h2 { color: #003B73; font-weight: 700; margin-bottom: 8px; }
-        table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,59,115,0.1); }
-        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #EEF3F8; font-size: 14px; }
-        th { background: #EEF3F8; text-transform: uppercase; font-size: 12px; color: #4A6480; }
-        .fila { font-weight: bold; color: #CE1126; font-family: monospace; }
+        table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; border: 1px solid #E2E8F0; }
+        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #E2E8F0; font-size: 14px; }
+        th { background: #F8FAFC; text-transform: uppercase; font-size: 12px; color: #64748B; }
+        .fila { font-weight: 600; color: #DC2626; font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
     `;
     doc.head.appendChild(metaCharset);
     doc.head.appendChild(style);

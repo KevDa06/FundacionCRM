@@ -30,7 +30,7 @@ export function renderizarDestinaciones() {
 
     store.globalDestinaciones.forEach((d, i) => {
         const item = document.createElement('div');
-        item.className = 'flex items-center space-x-2 bg-slate-100 text-slate-700 px-3 py-1.5 rounded-full text-sm font-semibold';
+        item.className = 'inline-flex items-center gap-2 bg-slate-100 border border-slate-200 text-slate-800 px-3 py-1.5 rounded-lg text-sm font-medium';
 
         const span = document.createElement('span');
         span.textContent = d;
@@ -39,10 +39,11 @@ export function renderizarDestinaciones() {
         if (puedeAdminDestinaciones) {
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'text-slate-400 hover:text-rose-600 transition-colors p-1 leading-none flex items-center justify-center min-w-[24px] min-h-[24px] rounded-full focus-visible:outline-2 focus-visible:outline-rose-500';
+            btn.className = 'ui-icon-btn danger !w-6 !h-6';
             btn.title = 'Eliminar Destinación';
+            btn.setAttribute('aria-label', `Eliminar destinación ${d}`);
             btn.onclick = () => eliminarDestinacion(i);
-            btn.innerHTML = '<i class="fa-solid fa-times text-[10px]"></i>';
+            btn.innerHTML = '<i class="fa-solid fa-times text-[10px]" aria-hidden="true"></i>';
             item.appendChild(btn);
         }
 
@@ -62,7 +63,7 @@ export function renderizarDestinaciones() {
     }
     if (selT) {
         const valorPrevio = selT.value || '';
-        selT.innerHTML = '<option value="">Cualquier Destinación</option><option value="incompletas">⚠️ Con campos faltantes</option>';
+        selT.innerHTML = '<option value="">Cualquier Destinación</option><option value="incompletas">Con campos faltantes</option>';
         store.globalDestinaciones.forEach(d => {
             const opt = document.createElement('option');
             opt.value = d;

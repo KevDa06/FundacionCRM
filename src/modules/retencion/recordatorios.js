@@ -9,9 +9,14 @@ import { escaparHTML, escapeHTML, formatearMonedaEstatica, sanitizarUrlSegura } 
 import { obtenerFechaActualLocal, esFechaValida } from '../../utils/dates.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
-import { cerrarModal } from '../../components/modal.js';
+import { cerrarModal, registrarFocoAperturaModal } from '../../components/modal.js';
 import { generarEnlaceWhatsApp } from './whatsapp.js';
 import { crearBotonNombreDonanteHTML } from '../../utils/ui.js';
+import {
+    crearAvatarInicialesHTML,
+    mostrarErrorCampo,
+    limpiarErroresFormulario
+} from '../../components/ui/helpers.js';
 
 export function calcularInfoPlazoRecordatorio(fechaRecordatorioStr) {
     if (!fechaRecordatorioStr) {
@@ -20,7 +25,7 @@ export function calcularInfoPlazoRecordatorio(fechaRecordatorioStr) {
             dias: 0,
             diasAbs: 0,
             texto: 'Sin fecha',
-            badgeClass: 'bg-slate-100 text-slate-700 border-slate-200'
+            badgeClass: 'ui-badge ui-badge-neutral'
         };
     }
 
@@ -65,7 +70,7 @@ export function calcularInfoPlazoRecordatorio(fechaRecordatorioStr) {
             dias: 0,
             diasAbs: 0,
             texto: strLimpio || 'Pendiente',
-            badgeClass: 'bg-slate-100 text-slate-700 border-slate-200'
+            badgeClass: 'ui-badge ui-badge-neutral'
         };
     }
 
@@ -77,8 +82,8 @@ export function calcularInfoPlazoRecordatorio(fechaRecordatorioStr) {
             categoria: 'hoy',
             dias: 0,
             diasAbs: 0,
-            texto: '¡Hoy!',
-            badgeClass: 'bg-amber-100 text-amber-800 border-amber-200'
+            texto: 'Hoy',
+            badgeClass: 'ui-badge bg-[#FEFCE8] text-[#854D0E] border border-[#FEF08A]'
         };
     } else if (diffDias < 0) {
         const diasAbs = Math.abs(diffDias);
@@ -87,7 +92,7 @@ export function calcularInfoPlazoRecordatorio(fechaRecordatorioStr) {
             dias: diffDias,
             diasAbs: diasAbs,
             texto: `Vencido hace ${diasAbs} día${diasAbs === 1 ? '' : 's'}`,
-            badgeClass: 'bg-rose-100 text-rose-800 border-rose-200'
+            badgeClass: 'ui-badge ui-badge-danger'
         };
     } else {
         return {
@@ -95,7 +100,7 @@ export function calcularInfoPlazoRecordatorio(fechaRecordatorioStr) {
             dias: diffDias,
             diasAbs: diffDias,
             texto: `En ${diffDias} día${diffDias === 1 ? '' : 's'}`,
-            badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200'
+            badgeClass: 'ui-badge ui-badge-success'
         };
     }
 }
@@ -276,33 +281,41 @@ export function renderizarTablaRecordatorios() {
         const idRecSeguro = escaparHTML(r.id);
         const estadoActual = r.estado_recordatorio || 'Pendiente';
 
-        const badgePlazo = `<span class="px-2 py-0.5 rounded text-xs font-semibold border ${infoPlazo.badgeClass}">${escaparHTML(infoPlazo.texto)}</span>`;
+        const badgePlazo = `<span class="${infoPlazo.badgeClass} tabular-nums">${escaparHTML(infoPlazo.texto)}</span>`;
 
         const ultimaDonacion = keyDonante ? ultimaDonacionPorDonante.get(keyDonante) : null;
 
         const donacionInfoHtml = `
             <div class="text-xs">
-                <span class="font-bold text-slate-700">${escapeHTML(donante.periodicidad || 'Ocasional')}</span>
-                ${r.monto_recordatorio ? `<div class="text-emerald-700 font-bold mt-0.5">Esp: ${escapeHTML(formatearMonedaEstatica(r.monto_recordatorio, 'COP'))}</div>` : ''}
-                <div class="text-[11px] text-slate-400 mt-0.5">Última: ${ultimaDonacion ? `${escapeHTML(ultimaDonacion.fecha)} (${escapeHTML(formatearMonedaEstatica(ultimaDonacion.monto, ultimaDonacion.moneda_aporte))})` : 'Sin registros previos'}</div>
+                <span class="font-semibold text-slate-800">${escapeHTML(donante.periodicidad || 'Ocasional')}</span>
+                ${r.monto_recordatorio ? `<div class="text-[#16A34A] font-bold mt-0.5 tabular-nums">Esp: ${escapeHTML(formatearMonedaEstatica(r.monto_recordatorio, 'COP'))}</div>` : ''}
+                <div class="text-[11px] text-slate-500 mt-0.5 tabular-nums">Última: ${ultimaDonacion ? `${escapeHTML(ultimaDonacion.fecha)} (${escapeHTML(formatearMonedaEstatica(ultimaDonacion.monto, ultimaDonacion.moneda_aporte))})` : 'Sin registros previos'}</div>
             </div>
         `;
 
-        const badgeEstadoClass = estadoActual === 'Gestionado' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-            estadoActual === 'Mensaje enviado' ? 'bg-blue-50 text-blue-700 border-blue-200' :
-            'bg-amber-50 text-amber-700 border-amber-200';
-        const iconoEstadoTexto = estadoActual === 'Gestionado' ? '✅ Gestionado' :
-            estadoActual === 'Mensaje enviado' ? '✉️ Mensaje enviado' :
-            '⏳ Pendiente';
+        const badgeEstadoClass = estadoActual === 'Gestionado' ? 'ui-badge-success' :
+            estadoActual === 'Mensaje enviado' ? 'ui-badge-info' :
+            'ui-badge-warn';
+        const iconoEstadoHtml = estadoActual === 'Gestionado'
+            ? '<i class="fa-solid fa-circle-check text-[10px]" aria-hidden="true"></i><span>Gestionado</span>'
+            : estadoActual === 'Mensaje enviado'
+                ? '<i class="fa-solid fa-envelope-circle-check text-[10px]" aria-hidden="true"></i><span>Mensaje enviado</span>'
+                : '<i class="fa-solid fa-clock text-[10px]" aria-hidden="true"></i><span>Pendiente</span>';
+
+        const selectEstadoClass = estadoActual === 'Gestionado'
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+            : estadoActual === 'Mensaje enviado'
+                ? 'border-blue-200 bg-blue-50 text-[#003B73]'
+                : 'border-amber-200 bg-amber-50 text-amber-800';
 
         const selectEstadoHtml = puedeEditarRec ? `
-            <select data-accion="cambiar-estado-recordatorio" data-rec-id="${idRecSeguro}" class="text-xs font-semibold px-2.5 py-1.5 rounded border outline-none cursor-pointer ${badgeEstadoClass}">
-                <option value="Pendiente" ${estadoActual === 'Pendiente' ? 'selected' : ''}>⏳ Pendiente</option>
-                <option value="Mensaje enviado" ${estadoActual === 'Mensaje enviado' ? 'selected' : ''}>✉️ Mensaje enviado</option>
-                <option value="Gestionado" ${estadoActual === 'Gestionado' ? 'selected' : ''}>✅ Gestionado</option>
+            <select data-accion="cambiar-estado-recordatorio" data-rec-id="${idRecSeguro}" aria-label="Estado del recordatorio de ${escapeHTML(donante.nombre || 'donante')}" class="ui-select h-9 text-xs font-semibold px-2.5 py-1.5 rounded-lg cursor-pointer ${selectEstadoClass}">
+                <option value="Pendiente" ${estadoActual === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
+                <option value="Mensaje enviado" ${estadoActual === 'Mensaje enviado' ? 'selected' : ''}>Mensaje enviado</option>
+                <option value="Gestionado" ${estadoActual === 'Gestionado' ? 'selected' : ''}>Gestionado</option>
             </select>
         ` : `
-            <span class="inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded border ${badgeEstadoClass}">${iconoEstadoTexto}</span>
+            <span class="ui-badge ${badgeEstadoClass}">${iconoEstadoHtml}</span>
         `;
 
         let plazoTexto;
@@ -314,51 +327,59 @@ export function renderizarTablaRecordatorios() {
         const mensajeWhatsApp = `Hola ${donante.nombre}, te saludamos cordialmente de la Fundación. Nos comunicamos para recordar tu valioso compromiso de donación ${plazoTexto}${montoTexto}. Tu aporte constante transforma vidas y nos permite continuar nuestra misión social. Si ya realizaste tu donación, te damos las gracias infinitas. ¡Quedamos atentos a cualquier inquietud!`;
 
         const linkWhatsApp = donante.telefono ? sanitizarUrlSegura(generarEnlaceWhatsApp(donante.telefono, mensajeWhatsApp)) : '#';
+        const nombreSeguro = escaparHTML(donante.nombre || 'donante');
 
         tr.innerHTML = `
-            <td class="px-6 py-4">
-                ${crearBotonNombreDonanteHTML(donanteIdDetalle, donante.nombre, { className: 'font-bold text-slate-800 text-sm' })}
-                <div class="text-[11px] text-slate-400 font-mono mt-0.5">CC/NIT: ${escaparHTML(donante.documento || '-')}</div>
-                ${r.nota_recordatorio ? `<div class="text-[11px] text-slate-500 italic mt-1 bg-slate-100/60 px-2 py-0.5 rounded max-w-xs truncate" title="${escaparHTML(r.nota_recordatorio)}"><i class="fa-regular fa-note-sticky mr-1"></i>${escaparHTML(r.nota_recordatorio)}</div>` : ''}
+            <td class="px-5 py-4">
+                <div class="flex items-start gap-3">
+                    ${crearAvatarInicialesHTML(donante.nombre, donanteIdDetalle || r.id, 'sm')}
+                    <div class="min-w-0">
+                        ${crearBotonNombreDonanteHTML(donanteIdDetalle, donante.nombre, { className: 'font-semibold text-slate-900 text-sm' })}
+                        <div class="text-[11px] text-slate-500 font-mono-tabular mt-0.5">CC/NIT: ${escaparHTML(donante.documento || '-')}</div>
+                        ${r.nota_recordatorio ? `<div class="text-[11px] text-slate-600 mt-1 bg-slate-100/80 px-2 py-0.5 rounded-md max-w-xs truncate" title="${escaparHTML(r.nota_recordatorio)}"><i class="fa-regular fa-note-sticky mr-1" aria-hidden="true"></i>${escaparHTML(r.nota_recordatorio)}</div>` : ''}
+                    </div>
+                </div>
             </td>
-            <td class="px-6 py-4 font-mono text-xs font-bold text-slate-700">
+            <td class="px-5 py-4 font-mono-tabular text-xs font-semibold text-slate-700">
                 ${escaparHTML(r.fecha_recordatorio)}
             </td>
-            <td class="px-6 py-4">
+            <td class="px-5 py-4">
                 ${badgePlazo}
             </td>
-            <td class="px-6 py-4">
+            <td class="px-5 py-4">
                 ${donacionInfoHtml}
             </td>
-            <td class="px-6 py-4">
-                <div class="text-xs text-slate-700 font-medium">${donante.telefono ? escaparHTML(donante.telefono) : '<span class="text-slate-400 italic">Sin teléfono</span>'}</div>
-                ${donante.correo ? `<div class="text-[11px] text-slate-400 truncate max-w-[150px]">${escaparHTML(donante.correo)}</div>` : ''}
+            <td class="px-5 py-4">
+                <div class="text-xs text-slate-700 font-medium tabular-nums">${donante.telefono ? escaparHTML(donante.telefono) : '<span class="text-slate-400 italic">Sin teléfono</span>'}</div>
+                ${donante.correo ? `<div class="text-[11px] text-slate-500 truncate max-w-[150px]">${escaparHTML(donante.correo)}</div>` : ''}
             </td>
-            <td class="px-6 py-4">
+            <td class="px-5 py-4">
                 ${selectEstadoHtml}
             </td>
-            <td class="px-6 py-4 text-right space-x-1.5 whitespace-nowrap">
-                ${linkWhatsApp !== '#' ? `
-                    <a href="${escapeHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" data-accion="whatsapp-enviado" data-rec-id="${idRecSeguro}" class="btn btn-sm btn-accent" title="Enviar recordatorio preformateado por WhatsApp">
-                        <i class="fa-brands fa-whatsapp text-sm"></i>
-                        <span>WhatsApp</span>
-                    </a>
-                ` : `
-                    <button type="button" data-accion="sin-telefono" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 text-slate-400 rounded-xl text-xs font-bold cursor-not-allowed">
-                        <i class="fa-brands fa-whatsapp text-sm"></i>
-                        <span>WhatsApp</span>
+            <td class="px-5 py-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center justify-end gap-1.5">
+                    ${linkWhatsApp !== '#' ? `
+                        <a href="${escapeHTML(linkWhatsApp)}" target="_blank" rel="noopener noreferrer" data-accion="whatsapp-enviado" data-rec-id="${idRecSeguro}" class="btn btn-sm btn-accent" title="Enviar recordatorio preformateado por WhatsApp" aria-label="Enviar recordatorio por WhatsApp a ${nombreSeguro}">
+                            <i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i>
+                            <span>WhatsApp</span>
+                        </a>
+                    ` : `
+                        <button type="button" data-accion="sin-telefono" class="btn btn-sm bg-slate-100 text-slate-400 cursor-not-allowed" aria-label="Sin teléfono registrado">
+                            <i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i>
+                            <span>WhatsApp</span>
+                        </button>
+                    `}
+                    ${puedeEditarRec ? `
+                    <button type="button" data-accion="editar-recordatorio" data-rec-id="${idRecSeguro}" class="ui-icon-btn" title="Editar recordatorio" aria-label="Editar recordatorio de ${nombreSeguro}">
+                        <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
                     </button>
-                `}
-                ${puedeEditarRec ? `
-                <button type="button" data-accion="editar-recordatorio" data-rec-id="${idRecSeguro}" class="inline-flex items-center p-2 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-xl border border-slate-200 shadow-sm transition-colors text-xs" title="Editar recordatorio">
-                    <i class="fa-solid fa-pen text-xs"></i>
-                </button>
-                ` : ''}
-                ${puedeEliminarRec ? `
-                <button type="button" data-accion="eliminar-recordatorio" data-rec-id="${idRecSeguro}" class="inline-flex items-center p-2 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-xl border border-slate-200 shadow-sm transition-colors text-xs" title="Eliminar recordatorio">
-                    <i class="fa-solid fa-trash-can text-xs"></i>
-                </button>
-                ` : ''}
+                    ` : ''}
+                    ${puedeEliminarRec ? `
+                    <button type="button" data-accion="eliminar-recordatorio" data-rec-id="${idRecSeguro}" class="ui-icon-btn danger" title="Eliminar recordatorio" aria-label="Eliminar recordatorio de ${nombreSeguro}">
+                        <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
+                    </button>
+                    ` : ''}
+                </div>
             </td>
         `;
 
@@ -425,6 +446,16 @@ export function abrirModalProgramarRecordatorio(donanteId = null, recordatorioId
         }
     }
 
+    const formRec = document.getElementById('form-recordatorio-donacion') || modal;
+    limpiarErroresFormulario(formRec);
+
+    const setLabelGuardar = (texto) => {
+        if (!btnGuardar) return;
+        const labelSpan = btnGuardar.querySelector?.('.btn-content');
+        if (labelSpan) labelSpan.textContent = texto;
+        else btnGuardar.innerText = texto;
+    };
+
     if (rec) {
         store.editandoRecordatorioId = rec.id;
         if (inputRecId) inputRecId.value = rec.id;
@@ -437,7 +468,7 @@ export function abrirModalProgramarRecordatorio(donanteId = null, recordatorioId
 
         const donante = rec.donantes || store.globalDonantes.find(d => d.id === rec.donante_id);
         if (tituloModal) tituloModal.innerText = donante ? `Recordatorio: ${donante.nombre}` : 'Editar Recordatorio';
-        if (btnGuardar) btnGuardar.innerText = 'Guardar Cambios';
+        setLabelGuardar('Guardar Cambios');
 
         if (inputFecha) inputFecha.value = rec.fecha_recordatorio || obtenerFechaActualLocal();
         if (selectEstado) selectEstado.value = rec.estado_recordatorio || 'Pendiente';
@@ -453,7 +484,7 @@ export function abrirModalProgramarRecordatorio(donanteId = null, recordatorioId
             selectDonante.disabled = true;
         }
         if (tituloModal) tituloModal.innerText = `Recordatorio: ${targetDonante.nombre}`;
-        if (btnGuardar) btnGuardar.innerText = 'Guardar Recordatorio';
+        setLabelGuardar('Guardar Recordatorio');
         if (inputFecha) inputFecha.value = obtenerFechaActualLocal();
         if (selectEstado) selectEstado.value = 'Pendiente';
         if (inputMonto) inputMonto.value = '';
@@ -468,7 +499,7 @@ export function abrirModalProgramarRecordatorio(donanteId = null, recordatorioId
             selectDonante.value = '';
         }
         if (tituloModal) tituloModal.innerText = 'Programar Recordatorio de Donación';
-        if (btnGuardar) btnGuardar.innerText = 'Guardar Recordatorio';
+        setLabelGuardar('Guardar Recordatorio');
         if (inputFecha) inputFecha.value = obtenerFechaActualLocal();
         if (selectEstado) selectEstado.value = 'Pendiente';
         if (inputMonto) inputMonto.value = '';
@@ -476,6 +507,7 @@ export function abrirModalProgramarRecordatorio(donanteId = null, recordatorioId
     }
 
     modal.classList.remove('hidden');
+    registrarFocoAperturaModal('modal-recordatorio-donacion');
 }
 
 export async function guardarRecordatorio() {
@@ -484,19 +516,29 @@ export async function guardarRecordatorio() {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para guardar recordatorios.');
         return;
     }
+    const modal = document.getElementById('modal-recordatorio-donacion');
+    const formRec = document.getElementById('form-recordatorio-donacion') || modal;
+    limpiarErroresFormulario(formRec);
+
     const selectDonante = document.getElementById('recordatorio-select-donante');
     const donanteId = selectDonante ? selectDonante.value : '';
     if (!donanteId) {
+        mostrarErrorCampo(selectDonante, 'Selecciona el donante para programar el recordatorio.');
+        selectDonante?.focus?.();
         return mostrarNotificacion('alerta', 'Faltan Datos', 'Debes seleccionar un donante.');
     }
 
     const inputFecha = document.getElementById('recordatorio-fecha');
     const fechaVal = inputFecha ? inputFecha.value.trim() : '';
     if (!fechaVal) {
+        mostrarErrorCampo(inputFecha, 'Ingresa una fecha válida para el recordatorio.');
+        inputFecha?.focus?.();
         return mostrarNotificacion('alerta', 'Faltan Datos', 'Debes indicar una fecha de recordatorio.');
     }
 
     if (!esFechaValida(fechaVal)) {
+        mostrarErrorCampo(inputFecha, 'La fecha ingresada no es válida.');
+        inputFecha?.focus?.();
         return mostrarNotificacion('alerta', 'Fecha Inválida', 'Ingresa una fecha de recordatorio válida.');
     }
 
@@ -513,10 +555,15 @@ export async function guardarRecordatorio() {
     store.guardandoRecordatorio = true;
 
     const btnGuardar = document.getElementById('btn-guardar-recordatorio');
-    const txtOriginal = btnGuardar ? btnGuardar.innerText : 'Guardar Recordatorio';
+    const labelSpan = btnGuardar?.querySelector?.('.btn-content');
+    const txtOriginal = labelSpan ? labelSpan.textContent : (btnGuardar ? btnGuardar.innerText : 'Guardar Recordatorio');
     if (btnGuardar) {
         btnGuardar.disabled = true;
-        btnGuardar.innerText = 'Guardando...';
+        if (labelSpan) {
+            btnGuardar.classList?.add('is-loading');
+        } else {
+            btnGuardar.innerText = 'Guardando...';
+        }
     }
 
     const payload = {
@@ -584,7 +631,12 @@ export async function guardarRecordatorio() {
         store.guardandoRecordatorio = false;
         if (btnGuardar) {
             btnGuardar.disabled = false;
-            btnGuardar.innerText = txtOriginal;
+            btnGuardar.classList?.remove('is-loading');
+            if (labelSpan) {
+                labelSpan.textContent = txtOriginal;
+            } else {
+                btnGuardar.innerText = txtOriginal;
+            }
         }
     }
 }

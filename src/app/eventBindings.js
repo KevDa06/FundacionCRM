@@ -27,7 +27,7 @@ import {
 
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { mostrarNotificacion, cerrarNotificacion, limpiarTodosLosToasts } from '../components/toast.js';
-import { cerrarModal } from '../components/modal.js';
+import { cerrarModal, cerrarModalActivoPorEscape, manejarFocusTrapModal } from '../components/modal.js';
 import { gestionarBoton } from '../utils/ui.js';
 import { ejecutarBotonIdempotente } from '../components/ui/button.js';
 
@@ -36,7 +36,8 @@ import {
     setCurrentView,
     renderView,
     cambiarTab,
-    toggleSidebar
+    toggleSidebar,
+    toggleSidebarCollapse
 } from '../controllers/navigation.js';
 
 import {
@@ -65,7 +66,10 @@ import {
     actualizarMetricasDetalle,
     editarDonanteDesdeDetalle,
     registrarDonacionDesdeDetalle,
-    cambiarPaginaDonantes
+    cambiarPaginaDonantes,
+    toggleFiltrosAvanzadosDonantes,
+    ordenarDonantesPorColumna,
+    limpiarBusquedaDonantes
 } from '../modules/donantes/index.js';
 
 import {
@@ -75,7 +79,10 @@ import {
     filtrarTablaDonaciones,
     restablecerFiltrosDonaciones,
     imprimirRecibo,
-    cambiarPaginaDonaciones
+    cambiarPaginaDonaciones,
+    toggleFiltrosAvanzadosDonaciones,
+    ordenarDonacionesPorColumna,
+    limpiarBusquedaDonaciones
 } from '../modules/donaciones/index.js';
 
 import {
@@ -184,10 +191,19 @@ function debounce(fn, espera = 200) {
 }
 
 function manejarKeydownGlobal(e) {
+    if (e.key === 'Tab') {
+        manejarFocusTrapModal(e);
+        return;
+    }
     if (e.key === 'Escape') {
         if (manejarEscapeTutorial()) return;
+        const modalNotif = typeof document !== 'undefined' ? document.getElementById('modal-notificacion') : null;
+        if (modalNotif && !modalNotif.classList.contains('hidden')) {
+            cerrarNotificacion();
+            return;
+        }
+        if (cerrarModalActivoPorEscape()) return;
         cerrarModalReporteErrores();
-        cerrarNotificacion();
         cerrarModalResumenInicio();
         toggleSidebar(false);
     }
@@ -198,11 +214,9 @@ function manejarOnlineGlobal() {
         const statusEl = document.getElementById('status-db');
         if (statusEl) {
             statusEl.innerText = 'Sistema en línea';
-            statusEl.classList.remove('text-rose-700');
-            statusEl.classList.add('text-emerald-700');
+            statusEl.className = 'text-xs font-semibold text-[#15803D]';
             if (statusEl.previousElementSibling) {
-                statusEl.previousElementSibling.classList.remove('bg-rose-500');
-                statusEl.previousElementSibling.classList.add('bg-emerald-500');
+                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-[#16A34A] shrink-0';
             }
         }
     }
@@ -213,12 +227,10 @@ function manejarOfflineGlobal() {
     if (typeof document !== 'undefined') {
         const statusEl = document.getElementById('status-db');
         if (statusEl) {
-            statusEl.innerText = 'Sin Conexión';
-            statusEl.classList.remove('text-emerald-700');
-            statusEl.classList.add('text-rose-700');
+            statusEl.innerText = 'Sin conexión';
+            statusEl.className = 'text-xs font-semibold text-[#DC2626]';
             if (statusEl.previousElementSibling) {
-                statusEl.previousElementSibling.classList.remove('bg-emerald-500');
-                statusEl.previousElementSibling.classList.add('bg-rose-500');
+                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-[#DC2626] shrink-0';
             }
         }
     }
@@ -293,6 +305,7 @@ export function registrarPuenteWindow() {
         renderView,
         cambiarTab,
         toggleSidebar,
+        toggleSidebarCollapse,
         togglePasswordVisibility,
         verificarPassword,
         cerrarSesion,
@@ -325,9 +338,15 @@ export function registrarPuenteWindow() {
         filtrarTablaDonantes,
         restablecerFiltrosDonantes,
         cambiarPaginaDonantes,
+        toggleFiltrosAvanzadosDonantes,
+        ordenarDonantesPorColumna,
+        limpiarBusquedaDonantes,
         filtrarTablaDonaciones,
         restablecerFiltrosDonaciones,
         cambiarPaginaDonaciones,
+        toggleFiltrosAvanzadosDonaciones,
+        ordenarDonacionesPorColumna,
+        limpiarBusquedaDonaciones,
         filtrarTablaDonantesDebounced,
         filtrarTablaDonacionesDebounced,
         renderizarTablaSeguimientoDonaronDebounced,

@@ -162,12 +162,14 @@ export async function verificarPassword() {
     }
 
     verificandoLogin = true;
-    let textoOriginal = '';
+    const textoOriginal = btnSubmit ? btnSubmit.innerHTML : '';
+    const usaStackBtn = Boolean(btnSubmit?.classList?.contains?.('btn-grid-stack') || btnSubmit?.querySelector?.('.btn-spinner'));
     if (btnSubmit) {
-        textoOriginal = btnSubmit.innerHTML;
         btnSubmit.disabled = true;
-        btnSubmit.classList.add('opacity-70', 'cursor-not-allowed');
-        btnSubmit.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-2"></i> Verificando credenciales...';
+        btnSubmit.classList.add('is-loading', 'opacity-80', 'cursor-not-allowed');
+        if (!usaStackBtn) {
+            btnSubmit.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-2"></i> Verificando credenciales...';
+        }
     }
 
     const epochInicio = getSesionEpoch();
@@ -220,8 +222,10 @@ export async function verificarPassword() {
         verificandoLogin = false;
         if (btnSubmit) {
             btnSubmit.disabled = false;
-            btnSubmit.classList.remove('opacity-70', 'cursor-not-allowed');
-            btnSubmit.innerHTML = textoOriginal;
+            btnSubmit.classList.remove('is-loading', 'opacity-80', 'cursor-not-allowed');
+            if (!usaStackBtn) {
+                btnSubmit.innerHTML = textoOriginal;
+            }
         }
     }
 }

@@ -28,7 +28,8 @@ import { mostrarNotificacion } from '../components/toast.js';
 
 import {
     setCurrentView,
-    renderView
+    renderView,
+    restaurarEstadoSidebarEscritorio
 } from '../controllers/navigation.js';
 
 import {
@@ -128,6 +129,7 @@ export async function ejecutarArranqueAplicacion(hooks = {}) {
 
     // 2. Indicadores Visuales de Modo Mock vs Producción
     actualizarIndicadorMockUI(isMockActive);
+    restaurarEstadoSidebarEscritorio();
 
     // 3. Verificación de Conectividad con Servidor
     if (!isMockActive) {

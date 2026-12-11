@@ -1,6 +1,6 @@
 /**
  * Controlador de Navegación y Enrutamiento (FundaciónCRM)
- * Gestiona el intercambio de vistas, pestañas, subpestañas y estado del menú lateral.
+ * Gestiona el intercambio de vistas, pestañas, subpestañas y estado del menú lateral (drawer móvil y colapso en escritorio).
  */
 import { store } from '../state/store.js';
 import { STORAGE_KEYS, TITULOS_VISTAS, VISTAS } from '../config/constants.js';
@@ -16,6 +16,8 @@ import { cambiarSubTabAlertas } from '../modules/retencion/index.js';
 import { renderizarDestinaciones } from '../modules/destinaciones/index.js';
 import { cargarYRenderizarUsuarios } from '../modules/usuarios/index.js';
 import { cargarYRenderizarAuditoria } from '../modules/auditoria/index.js';
+
+const SIDEBAR_COLLAPSE_KEY = 'crm_sidebar_collapsed';
 
 let currentView = VISTAS.DASHBOARD;
 let subTabAlertasActiva = 'alertas';
@@ -37,13 +39,12 @@ export function setSubTabAlertasActiva(subtab) {
 }
 
 /**
- * Abre o cierra el menú lateral responsivo
+ * Abre o cierra el menú lateral en móviles / tabletas (drawer responsivo).
  */
 export function toggleSidebar(forzarEstado = null) {
     if (typeof document === 'undefined') return;
     const sidebar = document.getElementById('sidebar');
     const overlay = document.getElementById('sidebar-overlay');
-
     if (!sidebar) return;
 
     const estaAbierto = !sidebar.classList.contains('-translate-x-full');
@@ -53,13 +54,49 @@ export function toggleSidebar(forzarEstado = null) {
         sidebar.classList.remove('-translate-x-full');
         sidebar.classList.add('translate-x-0');
         if (overlay) overlay.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
+        document.body.classList.add('overflow-hidden', 'lg:overflow-auto');
     } else {
         sidebar.classList.add('-translate-x-full');
         sidebar.classList.remove('translate-x-0');
         if (overlay) overlay.classList.add('hidden');
-        document.body.classList.remove('overflow-hidden');
+        document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
     }
+}
+
+/**
+ * Colapsa o expande el menú lateral persistente en escritorio (lg+).
+ */
+export function toggleSidebarCollapse(forzarColapsado = null) {
+    if (typeof document === 'undefined') return;
+    const sidebar = document.getElementById('sidebar');
+    const btnCollapse = document.getElementById('btn-collapse-sidebar');
+    if (!sidebar) return;
+
+    const actualmenteColapsado = sidebar.classList.contains('sidebar-collapsed');
+    const colapsar = forzarColapsado !== null ? Boolean(forzarColapsado) : !actualmenteColapsado;
+
+    sidebar.classList.toggle('sidebar-collapsed', colapsar);
+    if (btnCollapse) {
+        btnCollapse.setAttribute('aria-expanded', colapsar ? 'false' : 'true');
+        btnCollapse.setAttribute('title', colapsar ? 'Expandir menú lateral' : 'Contraer menú lateral');
+    }
+
+    try {
+        localStorage.setItem(SIDEBAR_COLLAPSE_KEY, colapsar ? '1' : '0');
+    } catch (_e) { /* noop */ }
+}
+
+/**
+ * Restaura la preferencia visual de colapso del sidebar en escritorio.
+ */
+export function restaurarEstadoSidebarEscritorio() {
+    if (typeof document === 'undefined') return;
+    try {
+        const guardado = localStorage.getItem(SIDEBAR_COLLAPSE_KEY);
+        if (guardado === '1') {
+            toggleSidebarCollapse(true);
+        }
+    } catch (_e) { /* noop */ }
 }
 
 /**
@@ -103,13 +140,14 @@ export function cambiarTab(tabId) {
 
     if (typeof document === 'undefined') return;
 
-    const baseSidebarBtnClasses = 'sidebar-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2';
-    const inactiveSidebarBtnClasses = `${baseSidebarBtnClasses} font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900`;
-    const activeSidebarBtnClasses = `${baseSidebarBtnClasses} bg-blue-50 text-[#003366] font-semibold border-l-4 border-[#003366] rounded-l-none`;
+    const baseSidebarBtnClasses = 'sidebar-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-1';
+    const inactiveSidebarBtnClasses = `${baseSidebarBtnClasses} font-medium text-slate-600 hover:bg-slate-100 hover:text-[#0F172A] border border-transparent`;
+    const activeSidebarBtnClasses = `${baseSidebarBtnClasses} bg-[#EFF6FF] text-[#003B73] font-semibold border border-[#BFDBFE]`;
 
     document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
     document.querySelectorAll('aside nav button').forEach(el => {
         el.className = inactiveSidebarBtnClasses;
+        el.removeAttribute('aria-current');
     });
 
     const targetTab = document.getElementById(`tab-${tabId}`);
@@ -121,11 +159,12 @@ export function cambiarTab(tabId) {
     const targetBtn = document.getElementById(`btn-tab-${tabId}`);
     if (targetBtn) {
         targetBtn.className = activeSidebarBtnClasses;
+        targetBtn.setAttribute('aria-current', 'page');
     }
 
     const headerTitle = document.getElementById('header-titulo-vista');
     if (headerTitle) {
-        headerTitle.innerText = TITULOS_VISTAS[tabId] || 'Panel';
+        headerTitle.innerText = TITULOS_VISTAS[tabId] || 'Panel General';
     }
 
     // Despacho de renderizadores específicos de módulo

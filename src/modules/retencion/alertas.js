@@ -8,6 +8,7 @@ import { calcularDiasDesdeFecha, sumarMesesCalendario } from '../../utils/dates.
 import { generarEnlaceWhatsApp } from './whatsapp.js';
 import { renderizarTablaRecordatorios } from './recordatorios.js';
 import { crearBotonNombreDonanteHTML } from '../../utils/ui.js';
+import { crearAvatarInicialesHTML } from '../../components/ui/helpers.js';
 
 export const MESES_POR_PERIODICIDAD = {
     'mensual': 1,
@@ -149,21 +150,31 @@ export function renderizarTablaAlertas() {
         const linkWa = sanitizarUrlSegura(generarEnlaceWhatsApp(d.telefono, msg));
         const linkMail = d.correo ? sanitizarUrlSegura(`mailto:${encodeURIComponent(d.correo)}?subject=${encodeURIComponent(esSinAportes ? 'Bienvenido a la Fundación' : 'Agradecimiento y Seguimiento')}&body=${encodeURIComponent(msg)}`) : '#';
 
+        const nombreSeguro = escaparHTML(d.nombre || 'donante');
         tr.innerHTML = `
-            <td class="px-6 py-4">
-                ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-bold text-slate-800' })}
-                <div class="text-[11px] text-slate-500 font-mono">${escaparHTML(d.documento)}</div>
+            <td class="px-5 py-4">
+                <div class="flex items-center gap-3">
+                    ${crearAvatarInicialesHTML(d.nombre, d.id, 'sm')}
+                    <div class="min-w-0">
+                        ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-semibold text-slate-900 text-sm' })}
+                        <div class="text-[11px] text-slate-500 font-mono-tabular">${escaparHTML(d.documento || '-')}</div>
+                    </div>
+                </div>
             </td>
-            <td class="px-6 py-4 font-medium ${esSinAportes ? 'text-amber-700 font-semibold' : 'text-slate-600'}">${escaparHTML(d.ultima_donacion)}</td>
-            <td class="px-6 py-4 font-bold text-rose-600">${escaparHTML(d.dias_ausencia)} días</td>
-            <td class="px-6 py-4 text-sm font-medium text-slate-600">${escaparHTML(d.periodicidad || 'Ocasional')}</td>
-            <td class="px-6 py-4 text-right space-x-2">
-                ${linkWa !== '#' ? `
-                    <a href="${escaparHTML(linkWa)}" target="_blank" rel="noopener noreferrer" class="inline-block p-2 text-emerald-500 hover:bg-emerald-50 rounded-lg shadow-sm border border-emerald-100 transition-colors" title="WhatsApp"><i class="fa-brands fa-whatsapp text-lg"></i></a>
-                ` : ''}
-                ${linkMail !== '#' ? `
-                    <a href="${escaparHTML(linkMail)}" target="_blank" rel="noopener noreferrer" class="inline-block p-2 text-blue-500 hover:bg-blue-50 rounded-lg shadow-sm border border-blue-100 transition-colors" title="Email"><i class="fa-solid fa-envelope text-lg"></i></a>
-                ` : ''}
+            <td class="px-5 py-4 font-mono-tabular text-xs ${esSinAportes ? 'text-amber-700 font-semibold' : 'text-slate-600'}">${escaparHTML(d.ultima_donacion)}</td>
+            <td class="px-5 py-4">
+                <span class="ui-badge ui-badge-danger tabular-nums">${escaparHTML(d.dias_ausencia)} días</span>
+            </td>
+            <td class="px-5 py-4 text-sm font-medium text-slate-600">${escaparHTML(d.periodicidad || 'Ocasional')}</td>
+            <td class="px-5 py-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center justify-end gap-1.5">
+                    ${linkWa !== '#' ? `
+                        <a href="${escaparHTML(linkWa)}" target="_blank" rel="noopener noreferrer" class="ui-icon-btn text-[#16A34A] hover:bg-emerald-50" title="Contactar por WhatsApp" aria-label="Contactar por WhatsApp a ${nombreSeguro}"><i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i></a>
+                    ` : ''}
+                    ${linkMail !== '#' ? `
+                        <a href="${escaparHTML(linkMail)}" target="_blank" rel="noopener noreferrer" class="ui-icon-btn" title="Enviar correo" aria-label="Enviar correo a ${nombreSeguro}"><i class="fa-solid fa-envelope text-xs" aria-hidden="true"></i></a>
+                    ` : ''}
+                </div>
             </td>
         `;
         tbody.appendChild(tr);
@@ -186,16 +197,18 @@ export function cambiarSubTabAlertas(subtab) {
     const secRec = document.getElementById('subseccion-alertas-recordatorios');
     const headerTitle = document.getElementById('header-titulo-vista');
 
+    const baseSubtab = 'px-5 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer min-h-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]';
+
     if (subtab === 'alertas') {
-        if (btnAlertas) btnAlertas.className = 'px-5 py-3 text-sm font-bold border-b-2 border-rose-600 text-rose-600 transition-colors flex items-center space-x-2';
-        if (btnRec) btnRec.className = 'px-5 py-3 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition-colors flex items-center space-x-2';
+        if (btnAlertas) btnAlertas.className = `${baseSubtab} border-[#DC2626] text-[#DC2626]`;
+        if (btnRec) btnRec.className = `${baseSubtab} border-transparent text-slate-500 hover:text-slate-800`;
         if (secAlertas) secAlertas.classList.remove('hidden');
         if (secRec) secRec.classList.add('hidden');
         if (headerTitle) headerTitle.innerText = 'Centro de Retención';
         renderizarTablaAlertas();
     } else {
-        if (btnAlertas) btnAlertas.className = 'px-5 py-3 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition-colors flex items-center space-x-2';
-        if (btnRec) btnRec.className = 'px-5 py-3 text-sm font-bold border-b-2 border-blue-600 text-blue-600 transition-colors flex items-center space-x-2';
+        if (btnAlertas) btnAlertas.className = `${baseSubtab} border-transparent text-slate-500 hover:text-slate-800`;
+        if (btnRec) btnRec.className = `${baseSubtab} border-[#003B73] text-[#003B73]`;
         if (secAlertas) secAlertas.classList.add('hidden');
         if (secRec) secRec.classList.remove('hidden');
         if (headerTitle) headerTitle.innerText = 'Recordatorios de Donación';

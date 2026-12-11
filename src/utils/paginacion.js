@@ -79,7 +79,7 @@ export function renderizarControlesPaginacion(containerEl, meta, onPageChange) {
     containerEl.classList.remove('hidden');
 
     const info = document.createElement('span');
-    info.className = 'text-xs font-medium text-slate-500';
+    info.className = 'text-xs font-medium text-slate-600 tabular-nums';
     info.textContent = `Página ${meta.paginaActual} de ${meta.totalPaginas} (${meta.desdeIndice}–${meta.hastaIndice} de ${meta.totalRegistros})`;
     containerEl.appendChild(info);
 
@@ -96,11 +96,11 @@ export function renderizarControlesPaginacion(containerEl, meta, onPageChange) {
         if (activo) btn.setAttribute('aria-current', 'page');
 
         if (activo) {
-            btn.className = 'px-2.5 py-1 rounded-md text-xs font-bold bg-[#003B73] text-white border border-[#003B73] cursor-default';
+            btn.className = 'min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums bg-[#003B73] text-white border border-[#003B73] cursor-default';
         } else if (deshabilitado) {
-            btn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed';
+            btn.className = 'min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium tabular-nums bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed';
         } else {
-            btn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 cursor-pointer transition-colors';
+            btn.className = 'min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium tabular-nums bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 border border-slate-200 cursor-pointer transition-colors';
         }
         return btn;
     };

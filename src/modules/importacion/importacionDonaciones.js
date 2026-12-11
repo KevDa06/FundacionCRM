@@ -473,7 +473,7 @@ function renderPreview(valid, errors) {
             const tdBadge = document.createElement('td');
             tdBadge.className = 'px-4 py-3';
             const spanBadge = document.createElement('span');
-            spanBadge.className = 'px-2 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-bold';
+            spanBadge.className = 'ui-badge ui-badge-danger';
             spanBadge.textContent = 'Error';
             tdBadge.appendChild(spanBadge);
             tr.appendChild(tdBadge);
@@ -497,7 +497,7 @@ function renderPreview(valid, errors) {
         tr.appendChild(crearCeldaTexto(nombreMostrar, 'px-4 py-3 font-medium text-slate-800'));
 
         const tdMonto = document.createElement('td');
-        tdMonto.className = 'px-4 py-3 font-bold text-emerald-600';
+        tdMonto.className = 'px-4 py-3 font-bold text-[#16A34A] tabular-nums';
         if (p && p.monto > 0) tdMonto.textContent = `${p.monto.toLocaleString('es-CO')} ${p.moneda_aporte}`;
         else tdMonto.appendChild(crearSpanAlerta('$0 (Sin monto)'));
         tr.appendChild(tdMonto);
@@ -512,11 +512,11 @@ function renderPreview(valid, errors) {
         tdEstado.className = 'px-4 py-3';
         const spanEstado = document.createElement('span');
         if (item.warnings && item.warnings.length > 0) {
-            spanEstado.className = 'px-2 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-bold border border-amber-200';
+            spanEstado.className = 'ui-badge ui-badge-warn tabular-nums';
             spanEstado.title = `Campos vacíos: ${item.warnings.join(', ')}`;
             spanEstado.textContent = `Campos vacíos (${item.warnings.length})`;
         } else {
-            spanEstado.className = 'px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold';
+            spanEstado.className = 'ui-badge ui-badge-success';
             spanEstado.textContent = 'Válida';
         }
         tdEstado.appendChild(spanEstado);

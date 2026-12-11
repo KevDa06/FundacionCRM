@@ -10,6 +10,7 @@ import * as donacionesService from '../services/donacionesService.js';
 import * as recordatoriosService from '../services/recordatoriosService.js';
 import { mostrarErrorConexionDB, actualizarIndicadorMockUI } from '../components/dbErrorScreen.js';
 import { mostrarNotificacion } from '../components/toast.js';
+import { setSkeletonKPIs } from '../components/ui/helpers.js';
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { ejecutarVerificacionSegundoPlano } from '../services/backgroundCheckService.js';
 
@@ -26,6 +27,7 @@ import { getSubTabAlertasActiva } from './navigation.js';
  * Carga todos los datos maestros desde Supabase o el Mock Client local
  */
 export async function cargarDatosSupabase() {
+    setSkeletonKPIs(true);
     try {
         if (supabaseInitError) {
             mostrarErrorConexionDB({
@@ -41,7 +43,7 @@ export async function cargarDatosSupabase() {
 
         const statusEl = typeof document !== 'undefined' ? document.getElementById('status-db') : null;
         if (!isMockActive && statusEl) {
-            statusEl.innerText = 'Sincronizando DB...';
+            statusEl.innerText = 'Sincronizando...';
         }
 
         const [resDonantes, resDonaciones, resRecordatorios] = await Promise.all([
@@ -121,14 +123,16 @@ export async function cargarDatosSupabase() {
         console.error('Error al sincronizar Supabase:', err);
         const statusEl = typeof document !== 'undefined' ? document.getElementById('status-db') : null;
         if (statusEl) {
-            statusEl.innerText = 'Error Conexión';
-            statusEl.className = 'text-xs font-semibold text-rose-700';
+            statusEl.innerText = 'Error de conexión';
+            statusEl.className = 'text-xs font-semibold text-[#DC2626]';
             if (statusEl.previousElementSibling) {
-                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-rose-500';
+                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-[#DC2626] shrink-0';
             }
         }
         const infoError = clasificarErrorSupabase(err);
         mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
+    } finally {
+        setSkeletonKPIs(false);
     }
 }
 

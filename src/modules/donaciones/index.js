@@ -20,9 +20,87 @@ import {
     renderizarControlesPaginacion,
     REGISTROS_POR_PAGINA_DEFAULT
 } from '../../utils/paginacion.js';
+import {
+    crearAvatarInicialesHTML,
+    renderizarSkeletonTabla,
+    mostrarErrorCampo,
+    limpiarErroresFormulario,
+    actualizarEstadoBotonLimpiar
+} from '../../components/ui/helpers.js';
 
 let paginaActualDonaciones = 1;
 let consultaDonacionesSeq = 0;
+
+function actualizarIndicadoresOrdenDonaciones(ordenActual = 'fecha_desc') {
+    if (typeof document === 'undefined') return;
+    const tablaWrap = document.getElementById('tabla-donaciones-wrap');
+    const botones = tablaWrap?.querySelectorAll?.('.ui-th-sort[data-sort-col]') || [];
+    const [campoActivo, dirActiva] = String(ordenActual || 'fecha_desc').split('_');
+
+    botones.forEach((btn) => {
+        const col = btn.getAttribute('data-sort-col');
+        const esActivo = col === campoActivo;
+        btn.setAttribute('data-sort-active', esActivo ? 'true' : 'false');
+        const icono = btn.querySelector?.('i');
+        if (icono) {
+            if (!esActivo) {
+                icono.className = 'fa-solid fa-sort text-[10px] text-slate-400';
+            } else if (dirActiva === 'asc') {
+                icono.className = 'fa-solid fa-sort-up text-[10px] text-[#003B73]';
+            } else {
+                icono.className = 'fa-solid fa-sort-down text-[10px] text-[#003B73]';
+            }
+        }
+    });
+}
+
+export function toggleFiltrosAvanzadosDonaciones(forzarEstado = null) {
+    if (typeof document === 'undefined') return;
+    const panel = document.getElementById('donaciones-filtros-avanzados');
+    const btn = document.getElementById('btn-toggle-filtros-avanzados-donaciones');
+    if (!panel) return;
+    const mostrar = forzarEstado !== null ? Boolean(forzarEstado) : panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !mostrar);
+    if (btn) {
+        btn.setAttribute('aria-expanded', mostrar ? 'true' : 'false');
+        btn.classList.toggle('bg-blue-50', mostrar);
+        btn.classList.toggle('border-[#2563EB]', mostrar);
+        btn.classList.toggle('text-[#003B73]', mostrar);
+    }
+}
+
+export function ordenarDonacionesPorColumna(campo = 'fecha') {
+    if (typeof document === 'undefined') return;
+    const selectOrden = document.getElementById('orden-donaciones');
+    if (!selectOrden) return;
+
+    const actual = String(selectOrden.value || 'fecha_desc');
+    let siguiente = `${campo}_desc`;
+    if (campo === 'fecha') {
+        siguiente = actual === 'fecha_desc' ? 'fecha_asc' : 'fecha_desc';
+    } else if (campo === 'monto') {
+        siguiente = actual === 'monto_desc' ? 'monto_asc' : 'monto_desc';
+    }
+
+    const existeOpcion = Array.from(selectOrden.options || []).some(opt => opt.value === siguiente);
+    if (existeOpcion) {
+        selectOrden.value = siguiente;
+    }
+    paginaActualDonaciones = 1;
+    return renderizarTablaDonaciones();
+}
+
+export function limpiarBusquedaDonaciones() {
+    if (typeof document === 'undefined') return;
+    const input = document.getElementById('buscar-donacion');
+    if (input) {
+        input.value = '';
+        input.focus?.();
+    }
+    actualizarEstadoBotonLimpiar('buscar-donacion', 'btn-limpiar-buscar-donacion');
+    paginaActualDonaciones = 1;
+    return renderizarTablaDonaciones();
+}
 
 export function resetearPaginacionDonaciones() {
     paginaActualDonaciones = 1;
@@ -427,6 +505,7 @@ export function abrirModalDonacion(id = null, preselectedDonanteId = null) {
     if (form) {
         form.reset();
         form.noValidate = true;
+        limpiarErroresFormulario(form);
     }
     store.editandoDonacionId = id;
 
@@ -438,10 +517,18 @@ export function abrirModalDonacion(id = null, preselectedDonanteId = null) {
 
     const tituloEl = document.getElementById('titulo-modal-donacion');
     const btnGuardarEl = document.getElementById('btn-guardar-donacion');
+    const setBtnLabel = (texto) => {
+        if (!btnGuardarEl) return;
+        btnGuardarEl.disabled = false;
+        btnGuardarEl.classList?.remove('is-loading', 'opacity-70', 'cursor-not-allowed');
+        const labelSpan = btnGuardarEl.querySelector?.('.btn-content');
+        if (labelSpan) labelSpan.textContent = texto;
+        else btnGuardarEl.innerText = texto;
+    };
 
     if (id) {
         if (tituloEl) tituloEl.innerText = 'Editar Donación';
-        if (btnGuardarEl) btnGuardarEl.innerText = 'Guardar Cambios';
+        setBtnLabel('Guardar Cambios');
 
         const d = store.globalDonaciones.find(x => x.id === id);
         if (d) {
@@ -480,7 +567,7 @@ export function abrirModalDonacion(id = null, preselectedDonanteId = null) {
         }
     } else {
         if (tituloEl) tituloEl.innerText = 'Registrar Donación';
-        if (btnGuardarEl) btnGuardarEl.innerText = 'Registrar Aporte';
+        setBtnLabel('Registrar Aporte');
         poblarSelectDonantes(preselectedDonanteId || null);
         if (fechaInput) fechaInput.value = hoyLocal;
         const monedaSelect = document.getElementById('donacion-moneda');
@@ -500,7 +587,10 @@ export async function guardarDonacion() {
         return;
     }
     const form = document.getElementById('form-donacion');
-    if (form) form.noValidate = true;
+    if (form) {
+        form.noValidate = true;
+        limpiarErroresFormulario(form);
+    }
 
     const donanteInput = document.getElementById('donacion-donante');
     const buscarDonanteInput = document.getElementById('donacion-donante-buscar');
@@ -515,6 +605,7 @@ export async function guardarDonacion() {
     }
 
     if (!donanteId) {
+        if (buscarDonanteInput) mostrarErrorCampo(buscarDonanteInput, 'Selecciona un donante válido de la lista.');
         mostrarNotificacion('alerta', 'Faltan Datos', 'Debes seleccionar un donante de la lista.');
         if (buscarDonanteInput) {
             buscarDonanteInput.focus();
@@ -526,14 +617,19 @@ export async function guardarDonacion() {
     const montoInput = document.getElementById('donacion-monto');
     const montoVal = parseFloat(montoInput ? montoInput.value : '');
     if (isNaN(montoVal) || montoVal <= 0) {
+        if (montoInput) mostrarErrorCampo(montoInput, 'Ingresa un monto mayor a 0.');
         return mostrarNotificacion('alerta', 'Monto Inválido', 'El monto de la donación debe ser un número mayor a 0.');
     }
 
     const inputFecha = document.getElementById('donacion-fecha');
     const fechaVal = inputFecha && inputFecha.value ? inputFecha.value.trim() : '';
-    if (!fechaVal) return mostrarNotificacion('alerta', 'Faltan Datos', 'Debes indicar la fecha de recepción.');
+    if (!fechaVal) {
+        if (inputFecha) mostrarErrorCampo(inputFecha, 'Indica la fecha de recepción.');
+        return mostrarNotificacion('alerta', 'Faltan Datos', 'Debes indicar la fecha de recepción.');
+    }
 
     if (!esFechaValida(fechaVal)) {
+        if (inputFecha) mostrarErrorCampo(inputFecha, 'Fecha no válida.');
         mostrarNotificacion('alerta', 'Fecha Inválida', 'Ingresa una fecha de donación válida.');
         if (inputFecha) {
             inputFecha.focus();
@@ -543,6 +639,7 @@ export async function guardarDonacion() {
     }
 
     if (esFechaFutura(fechaVal)) {
+        if (inputFecha) mostrarErrorCampo(inputFecha, 'La fecha no puede ser futura.');
         mostrarNotificacion('alerta', 'Fecha Inválida', 'La fecha de donación no puede ser futura.');
         if (inputFecha) {
             inputFecha.focus();
@@ -553,17 +650,25 @@ export async function guardarDonacion() {
 
     const destSelect = document.getElementById('donacion-destinacion');
     const destinacionVal = destSelect ? destSelect.value : '';
-    if (!destinacionVal) return mostrarNotificacion('alerta', 'Faltan Datos', 'Debes seleccionar una destinación.');
+    if (!destinacionVal) {
+        if (destSelect) mostrarErrorCampo(destSelect, 'Selecciona una destinación.');
+        return mostrarNotificacion('alerta', 'Faltan Datos', 'Debes seleccionar una destinación.');
+    }
 
     if (store.guardandoDonacion) return;
     store.guardandoDonacion = true;
 
     const btnGuardar = document.getElementById('btn-guardar-donacion');
-    const textoOriginal = btnGuardar ? btnGuardar.innerText : (store.editandoDonacionId ? 'Guardar Cambios' : 'Registrar Aporte');
+    const labelSpan = btnGuardar?.querySelector?.('.btn-content');
+    const textoOriginal = labelSpan ? labelSpan.textContent : (btnGuardar ? btnGuardar.innerText : (store.editandoDonacionId ? 'Guardar Cambios' : 'Registrar Aporte'));
     if (btnGuardar) {
         btnGuardar.disabled = true;
-        btnGuardar.classList.add('opacity-70', 'cursor-not-allowed');
-        btnGuardar.innerText = 'Guardando...';
+        if (labelSpan) {
+            btnGuardar.classList?.add('is-loading');
+        } else {
+            btnGuardar.classList?.add('opacity-70', 'cursor-not-allowed');
+            btnGuardar.innerText = 'Guardando...';
+        }
     }
 
     const payload = {
@@ -606,8 +711,9 @@ export async function guardarDonacion() {
         store.guardandoDonacion = false;
         if (btnGuardar) {
             btnGuardar.disabled = false;
-            btnGuardar.classList.remove('opacity-70', 'cursor-not-allowed');
-            btnGuardar.innerText = textoOriginal;
+            btnGuardar.classList?.remove('is-loading', 'opacity-70', 'cursor-not-allowed');
+            if (labelSpan) labelSpan.textContent = textoOriginal;
+            else btnGuardar.innerText = textoOriginal;
         }
     }
 }
@@ -730,6 +836,9 @@ export async function renderizarTablaDonaciones() {
     };
     const orden = ordenInput?.value || 'fecha_desc';
 
+    actualizarEstadoBotonLimpiar('buscar-donacion', 'btn-limpiar-buscar-donacion');
+    actualizarIndicadoresOrdenDonaciones(orden);
+
     const tbody = document.getElementById('tbody-donaciones');
     if (!tbody) return;
     if (tbody.dataset && tbody.dataset.delegado !== '1') {
@@ -779,30 +888,13 @@ export async function renderizarTablaDonaciones() {
     );
 
     const tamanoPagina = REGISTROS_POR_PAGINA_DEFAULT;
-    let resPag = await donacionesService.listarPaginado({
-        pagina: paginaActualDonaciones,
-        porPagina: tamanoPagina,
-        ...criterios,
-        orden,
-        tasasCambio: store.tasasCambio,
-        donantesMemoria: donantesLista
-    });
+    const indicadorCarga = typeof document !== 'undefined' ? document.getElementById('donaciones-buscando-indicador') : null;
+    if (indicadorCarga) indicadorCarga.classList?.remove('hidden');
+    renderizarSkeletonTabla(tbody, 7, 5);
 
-    if (reqId !== consultaDonacionesSeq) return;
-
-    if (resPag?.error) {
-        const infoError = clasificarErrorSupabase(resPag.error);
-        mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
-        return;
-    }
-
-    let totalFiltrados = Number.isFinite(Number(resPag?.count))
-        ? Number(resPag.count)
-        : (Array.isArray(resPag?.data) ? resPag.data.length : 0);
-
-    const totalPaginasCalc = Math.max(1, Math.ceil(totalFiltrados / tamanoPagina));
-    if (paginaActualDonaciones > totalPaginasCalc && totalFiltrados > 0) {
-        paginaActualDonaciones = totalPaginasCalc;
+    let resPag;
+    let totalFiltrados;
+    try {
         resPag = await donacionesService.listarPaginado({
             pagina: paginaActualDonaciones,
             porPagina: tamanoPagina,
@@ -811,13 +903,42 @@ export async function renderizarTablaDonaciones() {
             tasasCambio: store.tasasCambio,
             donantesMemoria: donantesLista
         });
+
         if (reqId !== consultaDonacionesSeq) return;
+
         if (resPag?.error) {
             const infoError = clasificarErrorSupabase(resPag.error);
             mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
             return;
         }
-        totalFiltrados = Number.isFinite(Number(resPag?.count)) ? Number(resPag.count) : totalFiltrados;
+
+        totalFiltrados = Number.isFinite(Number(resPag?.count))
+            ? Number(resPag.count)
+            : (Array.isArray(resPag?.data) ? resPag.data.length : 0);
+
+        const totalPaginasCalc = Math.max(1, Math.ceil(totalFiltrados / tamanoPagina));
+        if (paginaActualDonaciones > totalPaginasCalc && totalFiltrados > 0) {
+            paginaActualDonaciones = totalPaginasCalc;
+            resPag = await donacionesService.listarPaginado({
+                pagina: paginaActualDonaciones,
+                porPagina: tamanoPagina,
+                ...criterios,
+                orden,
+                tasasCambio: store.tasasCambio,
+                donantesMemoria: donantesLista
+            });
+            if (reqId !== consultaDonacionesSeq) return;
+            if (resPag?.error) {
+                const infoError = clasificarErrorSupabase(resPag.error);
+                mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
+                return;
+            }
+            totalFiltrados = Number.isFinite(Number(resPag?.count)) ? Number(resPag.count) : totalFiltrados;
+        }
+    } finally {
+        if (reqId === consultaDonacionesSeq && indicadorCarga) {
+            indicadorCarga.classList?.add('hidden');
+        }
     }
 
     if (reqId !== consultaDonacionesSeq) return;
@@ -872,7 +993,7 @@ export async function renderizarTablaDonaciones() {
     }
 
     if (totalFiltrados === 0 || itemsPagina.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-12 text-center"><div class="flex flex-col items-center justify-center max-w-sm mx-auto"><div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-3"><i class="fa-solid fa-receipt text-xl"></i></div><p class="font-bold text-slate-700 text-sm mb-1">No hay donaciones registradas</p><p class="text-xs text-slate-400">No se encontraron aportes que coincidan con los filtros aplicados.</p></div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-12 text-center"><div class="flex flex-col items-center justify-center max-w-sm mx-auto"><div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3"><i class="fa-solid fa-receipt text-xl" aria-hidden="true"></i></div><p class="font-bold text-slate-700 text-sm mb-1">No hay donaciones registradas</p><p class="text-xs text-slate-500">No se encontraron aportes que coincidan con los filtros aplicados.</p></div></td></tr>`;
         return;
     }
 
@@ -905,10 +1026,9 @@ export async function renderizarTablaDonaciones() {
             botonesAcciones += `<button type="button" data-accion="eliminar" data-donacion-id="${idSeguro}" class="ui-icon-btn danger" title="Eliminar" aria-label="Eliminar donación"><i class="fa-solid fa-trash"></i></button>`;
         }
 
-        // Renderizado destacado en rojo para cada campo faltante
         const fechaHtml = fechaVacia
-            ? `<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md text-xs font-semibold"><i class="fa-solid fa-calendar-xmark text-[10px]"></i> Sin fecha</span>`
-            : `<span class="font-medium text-slate-700">${escaparHTML(d.fecha)}</span>`;
+            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-calendar-xmark text-[10px]"></i> Sin fecha</span>`
+            : `<span class="font-medium text-slate-700 tabular-nums">${escaparHTML(d.fecha)}</span>`;
 
         let donanteHtml;
         if (donanteIncompleto) {
@@ -917,52 +1037,52 @@ export async function renderizarTablaDonaciones() {
                     ? donante.nombre
                     : 'Donante sin registrar';
                 const contenidoIncompleto = `<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md text-xs font-semibold"><i class="fa-solid fa-user-pen text-[10px]"></i> ${escaparHTML(nombreMostrar)}</span>`;
-                donanteHtml = crearBotonNombreDonanteHTML(donante.id, nombreMostrar, {
+                donanteHtml = `<div class="flex items-center gap-2.5">${crearAvatarInicialesHTML(nombreMostrar, donante.id, 'sm')}${crearBotonNombreDonanteHTML(donante.id, nombreMostrar, {
                     className: 'font-semibold text-xs',
                     title: 'Ver ficha completa del donante',
                     contenidoHtml: contenidoIncompleto
-                });
+                })}</div>`;
             } else {
-                donanteHtml = `<div class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md text-xs font-semibold"><i class="fa-solid fa-user-xmark text-[10px]"></i> Donante sin vincular</div>`;
+                donanteHtml = `<div class="ui-badge ui-badge-danger"><i class="fa-solid fa-user-xmark text-[10px]"></i> Donante sin vincular</div>`;
             }
         } else {
             const docDetalle = !donante.documento
                 ? '<span class="text-[10px] text-rose-500 font-bold block">(Sin documento)</span>'
-                : `<div class="text-[11px] text-slate-400 font-mono">${escaparHTML(donante.documento)}</div>`;
-            donanteHtml = `${crearBotonNombreDonanteHTML(donante.id, donante.nombre, { className: 'font-bold text-slate-800' })}${docDetalle}`;
+                : `<div class="text-[11px] text-slate-500 font-mono-tabular">${escaparHTML(donante.documento)}</div>`;
+            donanteHtml = `<div class="flex items-center gap-2.5">${crearAvatarInicialesHTML(donante.nombre, donante.id, 'sm')}<div class="min-w-0">${crearBotonNombreDonanteHTML(donante.id, donante.nombre, { className: 'font-semibold text-slate-900 text-sm' })}${docDetalle}</div></div>`;
         }
 
         const montoHtml = montoIncompleto
-            ? `<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md text-xs font-bold"><i class="fa-solid fa-circle-exclamation text-[10px]"></i> Sin monto ($0)</span>`
-            : `<div class="font-bold text-emerald-600">${escapeHTML(montoConvertidoFormateado)}</div>${moneda !== store.monedaActual ? `<div class="text-[10px] text-slate-400">Original: ${escapeHTML(formatearMonedaEstatica(d.monto, moneda))}</div>` : ''}`;
+            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-exclamation text-[10px]"></i> Sin monto ($0)</span>`
+            : `<div class="font-bold text-[#16A34A] tabular-nums">${escapeHTML(montoConvertidoFormateado)}</div>${moneda !== store.monedaActual ? `<div class="text-[10px] text-slate-500 tabular-nums">Original: ${escapeHTML(formatearMonedaEstatica(d.monto, moneda))}</div>` : ''}`;
 
         const medioHtml = medioIncompleto
-            ? `<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md text-xs font-semibold"><i class="fa-solid fa-credit-card text-[10px]"></i> Sin medio</span>`
-            : `<span class="text-sm text-slate-600">${escaparHTML(d.medio)}</span>`;
+            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-credit-card text-[10px]"></i> Sin medio</span>`
+            : `<span class="text-sm text-slate-700 font-medium">${escaparHTML(d.medio)}</span>`;
 
         const destHtml = destIncompleta
             ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-tag text-[10px]"></i> Sin destinación</span>`
             : `<span class="ui-badge ui-badge-neutral">${escaparHTML(d.destinacion)}</span>`;
 
         const compHtml = compIncompleto
-            ? `<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md text-xs font-mono font-medium"><i class="fa-solid fa-receipt text-[10px]"></i> Sin comprobante</span>`
-            : `<span class="font-mono text-xs text-slate-500">${escaparHTML(d.comprobante)}</span>`;
+            ? `<span class="ui-badge ui-badge-danger font-mono-tabular"><i class="fa-solid fa-receipt text-[10px]"></i> Sin comprobante</span>`
+            : `<span class="font-mono-tabular text-xs text-slate-600">${escaparHTML(d.comprobante)}</span>`;
 
         const tr = document.createElement('tr');
         if (esIncompleta) {
             tr.className = 'border-b border-rose-100 bg-rose-50/30 hover:bg-rose-50/50 transition-colors';
         } else {
-            tr.className = 'border-b border-[#EEF3F8] hover:bg-[#F4F8FC] transition-colors';
+            tr.className = 'border-b border-[#E2E8F0] hover:bg-[#F8FAFC] transition-colors';
         }
 
         tr.innerHTML = `
-            <td class="px-6 py-4">${fechaHtml}</td>
-            <td class="px-6 py-4">${donanteHtml}</td>
-            <td class="px-6 py-4">${montoHtml}</td>
-            <td class="px-6 py-4">${medioHtml}</td>
-            <td class="px-6 py-4">${destHtml}</td>
-            <td class="px-6 py-4">${compHtml}</td>
-            <td class="px-6 py-4 text-right space-x-2">
+            <td class="px-5 py-3.5">${fechaHtml}</td>
+            <td class="px-5 py-3.5">${donanteHtml}</td>
+            <td class="px-5 py-3.5">${montoHtml}</td>
+            <td class="px-5 py-3.5">${medioHtml}</td>
+            <td class="px-5 py-3.5">${destHtml}</td>
+            <td class="px-5 py-3.5">${compHtml}</td>
+            <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1">
                 ${botonesAcciones}
             </td>
         `;

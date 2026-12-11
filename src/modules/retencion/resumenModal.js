@@ -123,7 +123,7 @@ export function mostrarModalResumenInicio() {
                         diasFaltantes: infoProx.diasFaltantes,
                         fechaEsperadaStr: infoProx.fechaEsperadaStr,
                         motivo: infoProx.motivo,
-                        plazo: infoProx.diasFaltantes === 0 ? '¡Hoy!' : infoProx.diasFaltantes === 1 ? 'Mañana' : `En ${infoProx.diasFaltantes}d`
+                        plazo: infoProx.diasFaltantes === 0 ? 'Hoy' : infoProx.diasFaltantes === 1 ? 'Mañana' : `En ${infoProx.diasFaltantes}d`
                     });
                 }
             }
@@ -144,7 +144,7 @@ export function mostrarModalResumenInicio() {
                         id: donante.id,
                         nombre: donante.nombre,
                         telefono: donante.telefono || '',
-                        plazo: diasFaltantes === 0 ? '¡Hoy!' : `En ${diasFaltantes}d`
+                        plazo: diasFaltantes === 0 ? 'Hoy' : `En ${diasFaltantes}d`
                     });
                 }
             }
@@ -249,7 +249,7 @@ export function mostrarModalResumenInicio() {
         if (totalCumpleanos7D === 0) {
             desgloseCumpleEl.innerText = '(Ninguno en semana)';
         } else if (cumpleHoy > 0) {
-            desgloseCumpleEl.innerText = `(${cumpleHoy} hoy 🎂, ${cumpleProximos7} en semana)`;
+            desgloseCumpleEl.innerText = `(${cumpleHoy} hoy, ${cumpleProximos7} en semana)`;
         } else {
             desgloseCumpleEl.innerText = `(${cumpleProximos7} en los próximos 7 días)`;
         }
@@ -274,8 +274,8 @@ export function mostrarModalResumenInicio() {
         } else {
             listaNoDonaronEl.innerHTML = `<ul class="space-y-0.5">${listaDonantesPrioritarios.map(d => `
                 <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-none">
-                    ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-bold text-slate-700 text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">${escaparHTML(d.motivo)}</span>
+                    ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-semibold text-slate-700 text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
+                    <span class="ui-badge ui-badge-danger tabular-nums shrink-0">${escaparHTML(d.motivo)}</span>
                 </li>
             `).join('')}</ul>`;
         }
@@ -288,8 +288,8 @@ export function mostrarModalResumenInicio() {
         } else {
             listaProximosEl.innerHTML = `<ul class="space-y-0.5">${listaProximosPrioritarios.map(p => `
                 <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-none">
-                    ${crearBotonNombreDonanteHTML(p.id, p.nombre, { className: 'font-bold text-slate-700 text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">${escaparHTML(p.plazo)}</span>
+                    ${crearBotonNombreDonanteHTML(p.id, p.nombre, { className: 'font-semibold text-slate-700 text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
+                    <span class="ui-badge ui-badge-info tabular-nums shrink-0">${escaparHTML(p.plazo)}</span>
                 </li>
             `).join('')}</ul>`;
         }
@@ -302,8 +302,8 @@ export function mostrarModalResumenInicio() {
         } else {
             listaRecEl.innerHTML = `<ul class="space-y-0.5">${listaRecordatoriosPrioritarios.map(r => `
                 <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-none">
-                    ${crearBotonNombreDonanteHTML(r.donanteId, r.donante, { className: 'font-bold text-slate-700 text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${r.plazo === 'Hoy' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-blue-50 text-blue-700'} shrink-0">${escaparHTML(r.plazo)}</span>
+                    ${crearBotonNombreDonanteHTML(r.donanteId, r.donante, { className: 'font-semibold text-slate-700 text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
+                    <span class="ui-badge tabular-nums ${r.plazo === 'Hoy' ? 'bg-[#FACC15] text-[#422006] border border-[#EAB308]' : 'ui-badge-brand'} shrink-0">${escaparHTML(r.plazo)}</span>
                 </li>
             `).join('')}</ul>`;
         }
@@ -316,8 +316,8 @@ export function mostrarModalResumenInicio() {
         } else {
             listaCumpleEl.innerHTML = `<ul class="space-y-0.5">${listaCumpleanosPrioritarios.map(c => `
                 <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-none">
-                    ${crearBotonNombreDonanteHTML(c.id, c.nombre, { className: 'font-bold text-slate-700 text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${c.plazo.includes('Hoy') ? 'bg-amber-500 text-[#002347]' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'} shrink-0">${escaparHTML(c.plazo)}</span>
+                    ${crearBotonNombreDonanteHTML(c.id, c.nombre, { className: 'font-semibold text-slate-700 text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
+                    <span class="ui-badge tabular-nums ${c.plazo.includes('Hoy') ? 'bg-[#FACC15] text-[#422006] border border-[#EAB308]' : 'ui-badge-success'} shrink-0">${escaparHTML(c.plazo)}</span>
                 </li>
             `).join('')}</ul>`;
         }
@@ -346,11 +346,11 @@ export function cambiarTabResumen(tabName) {
         if (vistaPanel) vistaPanel.classList.add('hidden');
         if (vistaHist) vistaHist.classList.remove('hidden');
         if (btnTabHist) {
-            btnTabHist.classList.add('bg-white', 'text-blue-700', 'shadow-2xs', 'shadow-xs');
+            btnTabHist.classList.add('bg-white', 'text-[#003B73]', 'shadow-xs');
             btnTabHist.classList.remove('text-slate-600', 'hover:text-slate-900');
         }
         if (btnTabPanel) {
-            btnTabPanel.classList.remove('bg-white', 'text-blue-700', 'shadow-2xs', 'shadow-xs');
+            btnTabPanel.classList.remove('bg-white', 'text-[#003B73]', 'shadow-xs');
             btnTabPanel.classList.add('text-slate-600', 'hover:text-slate-900');
         }
         renderizarHistorialNotificacionesResumen();
@@ -358,11 +358,11 @@ export function cambiarTabResumen(tabName) {
         if (vistaPanel) vistaPanel.classList.remove('hidden');
         if (vistaHist) vistaHist.classList.add('hidden');
         if (btnTabPanel) {
-            btnTabPanel.classList.add('bg-white', 'text-blue-700', 'shadow-2xs', 'shadow-xs');
+            btnTabPanel.classList.add('bg-white', 'text-[#003B73]', 'shadow-xs');
             btnTabPanel.classList.remove('text-slate-600', 'hover:text-slate-900');
         }
         if (btnTabHist) {
-            btnTabHist.classList.remove('bg-white', 'text-blue-700', 'shadow-2xs', 'shadow-xs');
+            btnTabHist.classList.remove('bg-white', 'text-[#003B73]', 'shadow-xs');
             btnTabHist.classList.add('text-slate-600', 'hover:text-slate-900');
         }
     }
@@ -418,8 +418,8 @@ export function renderizarHistorialNotificacionesResumen() {
         }
 
         return `
-            <div class="p-3.5 rounded-2xl border ${est.border} ${est.bg} flex items-start gap-3 transition-all hover:bg-white">
-                <div class="w-8 h-8 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center shrink-0 shadow-2xs ${est.text}">
+            <div class="p-3.5 rounded-xl border ${est.border} ${est.bg} flex items-start gap-3 transition-colors hover:bg-white">
+                <div class="w-8 h-8 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center shrink-0 ${est.text}">
                     <i class="fa-solid ${est.icon} text-sm"></i>
                 </div>
                 <div class="flex-1 min-w-0">

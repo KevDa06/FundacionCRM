@@ -4,9 +4,32 @@
  */
 import Chart from 'chart.js/auto';
 import { store } from '../../state/store.js';
-import { formatearMoneda, formatearMonedaEstatica, normalizarACOP } from '../../utils/formatters.js';
+import {
+    escaparHTML,
+    escapeHTML,
+    formatearMoneda,
+    formatearMonedaEstatica,
+    normalizarACOP
+} from '../../utils/formatters.js';
 import { calcularDiasProximoCumple } from '../../utils/dates.js';
+import { crearBotonNombreDonanteHTML } from '../../utils/ui.js';
+import { crearAvatarInicialesHTML } from '../../components/ui/helpers.js';
 import { evaluarAlertaRetencionDonante, calcularInfoPlazoRecordatorio } from '../retencion/index.js';
+
+const CHART_FONT_FAMILY = "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif";
+
+function formatearEjeCompacto(valor) {
+    const num = Number(valor) || 0;
+    if (num === 0) return '0';
+    try {
+        return new Intl.NumberFormat('es-CO', {
+            notation: 'compact',
+            maximumFractionDigits: 1
+        }).format(num);
+    } catch (_e) {
+        return num.toLocaleString('es-CO');
+    }
+}
 
 function destruirGraficoExistente(storeKey, canvas) {
     if (store[storeKey]) {
@@ -35,10 +58,157 @@ export function actualizarControlesFiltro() {
     if (elTrim) elTrim.classList.toggle('hidden', agrup !== 'trimestral');
 }
 
+export function renderizarPanelPrioridadesDashboard(donacionesPorDonantePre = null, umbralDias = 30) {
+    if (typeof document === 'undefined') return;
+    const listaEl = document.getElementById('dashboard-prioridades-lista');
+    const conteoEl = document.getElementById('dashboard-prioridades-conteo');
+    if (!listaEl) return;
+
+    const { globalDonantes = [], globalDonaciones = [], globalRecordatorios = [] } = store;
+
+    const donacionesPorDonante = donacionesPorDonantePre || new Map();
+    if (!donacionesPorDonantePre) {
+        for (const d of globalDonaciones) {
+            if (!d || d.donante_id === null || d.donante_id === undefined) continue;
+            const key = String(d.donante_id);
+            let arr = donacionesPorDonante.get(key);
+            if (!arr) {
+                arr = [];
+                donacionesPorDonante.set(key, arr);
+            }
+            arr.push(d);
+        }
+    }
+
+    const donantesPorId = new Map();
+    for (const d of globalDonantes) {
+        if (d && d.id !== null && d.id !== undefined) {
+            donantesPorId.set(String(d.id), d);
+        }
+    }
+
+    const prioridades = [];
+    const vistos = new Set();
+
+    // 1. Recordatorios para hoy o vencidos sin gestionar
+    for (const r of globalRecordatorios) {
+        if (!r || !r.fecha_recordatorio || r.estado_recordatorio === 'Gestionado') continue;
+        const info = calcularInfoPlazoRecordatorio(r.fecha_recordatorio);
+        if (!info || (info.categoria !== 'hoy' && info.categoria !== 'vencidos')) continue;
+
+        const don = donantesPorId.get(String(r.donante_id || '')) || r.donantes || null;
+        const nombre = don?.nombre || 'Donante';
+        const keyUnica = `rec-${r.id || r.donante_id || nombre}`;
+        if (vistos.has(keyUnica)) continue;
+        vistos.add(keyUnica);
+
+        prioridades.push({
+            orden: info.categoria === 'hoy' ? 1 : 2,
+            donanteId: don?.id || r.donante_id || '',
+            nombre,
+            subtexto: `Compromiso: ${r.fecha_recordatorio}`,
+            badgeClass: info.categoria === 'hoy' ? 'ui-badge-warn' : 'ui-badge-danger',
+            badgeTexto: info.texto,
+            accionIr: "cambiarTab('alertas'); cambiarSubTabAlertas('recordatorios');",
+            accionLabel: 'Ver agenda'
+        });
+    }
+
+    // 2. Próximas donaciones esperadas <= 3 días y alertas de retención
+    for (const d of globalDonantes) {
+        if (!d || d.estado !== 'Activo') continue;
+
+        if (d._flagProximaDonacion && d._flagProximaDonacion.activa) {
+            const f = d._flagProximaDonacion;
+            prioridades.push({
+                orden: 3,
+                donanteId: d.id,
+                nombre: d.nombre || 'Donante',
+                subtexto: `Aporte esperado (${f.fechaEsperadaStr || '-'})`,
+                badgeClass: 'ui-badge-brand',
+                badgeTexto: f.diasFaltantes === 0 ? 'Hoy' : f.diasFaltantes === 1 ? 'Mañana' : `En ${f.diasFaltantes}d`,
+                accionIr: "irADonantesDesdeResumen('proximas3dias')",
+                accionLabel: 'Ver donantes'
+            });
+        }
+
+        const donDonante = donacionesPorDonante.get(String(d.id)) || [];
+        const alerta = evaluarAlertaRetencionDonante(d, donDonante, umbralDias);
+        if (alerta) {
+            prioridades.push({
+                orden: 4,
+                donanteId: d.id,
+                nombre: d.nombre || 'Donante',
+                subtexto: `Periodicidad ${d.periodicidad || 'fija'} · ${alerta.dias_ausencia} días sin aporte`,
+                badgeClass: 'ui-badge-danger',
+                badgeTexto: 'Retención',
+                accionIr: "cambiarTab('alertas'); cambiarSubTabAlertas('alertas');",
+                accionLabel: 'Atender'
+            });
+        }
+    }
+
+    // 3. Cumpleaños en los próximos 7 días
+    for (const d of globalDonantes) {
+        if (!d || !d.fecha_nac) continue;
+        const dias = calcularDiasProximoCumple(d.fecha_nac);
+        if (dias >= 0 && dias <= 7) {
+            prioridades.push({
+                orden: 5,
+                donanteId: d.id,
+                nombre: d.nombre || 'Donante',
+                subtexto: dias === 0 ? 'Cumpleaños hoy' : dias === 1 ? 'Cumpleaños mañana' : `Cumple años en ${dias} días`,
+                badgeClass: dias === 0 ? 'ui-badge-warn' : 'ui-badge-success',
+                badgeTexto: dias === 0 ? 'Cumple hoy' : `En ${dias}d`,
+                accionIr: "cambiarTab('cumpleanos')",
+                accionLabel: 'Felicitar'
+            });
+        }
+    }
+
+    prioridades.sort((a, b) => a.orden - b.orden);
+
+    if (conteoEl) {
+        conteoEl.innerText = `${prioridades.length} ${prioridades.length === 1 ? 'pendiente' : 'pendientes'}`;
+    }
+
+    if (prioridades.length === 0) {
+        listaEl.innerHTML = `
+            <div class="py-8 px-4 text-center">
+                <div class="w-10 h-10 mx-auto rounded-xl bg-emerald-50 border border-emerald-200 text-[#16A34A] flex items-center justify-center mb-2.5">
+                    <i class="fa-solid fa-check text-sm"></i>
+                </div>
+                <p class="text-sm font-semibold text-[#0F172A]">Todo al día</p>
+                <p class="text-xs text-[#64748B] mt-1">No hay recordatorios vencidos, alertas de retención ni cumpleaños próximos.</p>
+            </div>
+        `;
+        return;
+    }
+
+    const visibles = prioridades.slice(0, 6);
+    listaEl.innerHTML = visibles.map((item) => `
+        <div class="flex items-center justify-between gap-3 py-2.5 px-3 rounded-lg hover:bg-slate-50 border border-transparent hover:border-slate-200/70 transition-colors">
+            <div class="flex items-center gap-3 min-w-0">
+                ${crearAvatarInicialesHTML(item.nombre, item.donanteId, 'sm')}
+                <div class="min-w-0">
+                    ${crearBotonNombreDonanteHTML(item.donanteId, item.nombre, { className: 'font-semibold text-[#0F172A] text-sm truncate' })}
+                    <p class="text-xs text-[#64748B] truncate">${escaparHTML(item.subtexto)}</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="ui-badge ${escapeHTML(item.badgeClass)}">${escaparHTML(item.badgeTexto)}</span>
+                <button type="button" onclick="${escapeHTML(item.accionIr)}" class="btn btn-ghost btn-sm text-xs text-[#003B73]">
+                    ${escaparHTML(item.accionLabel)}
+                </button>
+            </div>
+        </div>
+    `).join('');
+}
+
 export function actualizarKPIs() {
     const { globalDonantes, globalDonaciones, globalRecordatorios, monedaActual, tasasCambio, locMoneda } = store;
 
-    let totalCOP = globalDonaciones.reduce((sum, d) => sum + normalizarACOP(d.monto, d.moneda_aporte, tasasCambio), 0);
+    const totalCOP = globalDonaciones.reduce((sum, d) => sum + normalizarACOP(d.monto, d.moneda_aporte, tasasCambio), 0);
     const kpiTotalEl = document.getElementById('kpi-total');
     if (kpiTotalEl) kpiTotalEl.innerText = formatearMoneda(totalCOP, monedaActual, tasasCambio, locMoneda);
 
@@ -169,6 +339,8 @@ export function actualizarKPIs() {
             badgeCumple.classList.add('hidden');
         }
     }
+
+    renderizarPanelPrioridadesDashboard(donacionesPorDonante, umbralDias);
 }
 
 export function renderizarGraficos() {
@@ -203,7 +375,6 @@ export function renderizarGraficos() {
                 }
             }
         });
-
     } else if (agrupacion === 'trimestral') {
         const selectTrim = document.getElementById('filtro-trimestre-select');
         const quarter = selectTrim ? parseInt(selectTrim.value, 10) : 1;
@@ -228,7 +399,6 @@ export function renderizarGraficos() {
                 }
             }
         });
-
     } else if (agrupacion === 'anual') {
         labels = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
         datosRecaudacionCOP = new Array(12).fill(0);
@@ -246,6 +416,12 @@ export function renderizarGraficos() {
 
     const tasaVisual = tasasCambio[monedaActual] || 1;
     const datosConvertidos = datosRecaudacionCOP.map(m => m / tasaVisual);
+    const hayDatosRecaudacion = datosConvertidos.some(v => v > 0);
+
+    const emptyRecEl = document.getElementById('dashboard-chart-recaudacion-empty');
+    if (emptyRecEl) {
+        emptyRecEl.classList.toggle('hidden', hayDatosRecaudacion);
+    }
 
     const ctxR = document.getElementById('chart-recaudacion');
     destruirGraficoExistente('chartRecaudacionInstance', ctxR);
@@ -253,14 +429,15 @@ export function renderizarGraficos() {
         store.chartRecaudacionInstance = new Chart(ctxR.getContext('2d'), {
             type: tipoGrafico,
             data: {
-                labels: labels,
+                labels,
                 datasets: [{
                     label: `Recaudado (${monedaActual})`,
                     data: datosConvertidos,
-                    backgroundColor: tipoGrafico === 'line' ? 'rgba(0, 59, 115, 0.12)' : '#003B73',
+                    backgroundColor: tipoGrafico === 'line' ? 'rgba(37, 99, 235, 0.12)' : '#003B73',
+                    hoverBackgroundColor: '#2563EB',
                     borderColor: '#003B73',
                     borderWidth: 2,
-                    borderRadius: tipoGrafico === 'bar' ? 4 : 0,
+                    borderRadius: tipoGrafico === 'bar' ? 6 : 0,
                     fill: tipoGrafico === 'line',
                     tension: 0.3
                 }]
@@ -271,11 +448,13 @@ export function renderizarGraficos() {
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        backgroundColor: '#002347',
+                        backgroundColor: '#0F172A',
                         titleColor: '#FFFFFF',
                         bodyColor: '#FFFFFF',
                         padding: 10,
-                        cornerRadius: 6,
+                        cornerRadius: 8,
+                        titleFont: { family: CHART_FONT_FAMILY, size: 12, weight: '600' },
+                        bodyFont: { family: CHART_FONT_FAMILY, size: 12, weight: '600' },
                         callbacks: {
                             label: (c) => formatearMonedaEstatica(c.raw, monedaActual)
                         }
@@ -285,13 +464,20 @@ export function renderizarGraficos() {
                     y: {
                         beginAtZero: true,
                         border: { display: false },
-                        grid: { color: '#E5EDF5' },
-                        ticks: { color: '#4A6480', font: { family: "'Nunito Sans Variable', 'Nunito Sans', sans-serif", size: 11, weight: '500' } }
+                        grid: { color: '#E2E8F0' },
+                        ticks: {
+                            color: '#64748B',
+                            font: { family: CHART_FONT_FAMILY, size: 11, weight: '500' },
+                            callback: (val) => formatearEjeCompacto(val)
+                        }
                     },
                     x: {
-                        border: { color: '#D6E1EC' },
+                        border: { color: '#E2E8F0' },
                         grid: { display: false },
-                        ticks: { color: '#4A6480', font: { family: "'Nunito Sans Variable', 'Nunito Sans', sans-serif", size: 11, weight: '500' } }
+                        ticks: {
+                            color: '#64748B',
+                            font: { family: CHART_FONT_FAMILY, size: 11, weight: '500' }
+                        }
                     }
                 }
             }
@@ -313,7 +499,7 @@ export function renderizarGraficoAnillos() {
 
     const labelPeriodo = document.getElementById('label-periodo-anillos');
     if (labelPeriodo) {
-        labelPeriodo.innerText = agrup === 'mensual' ? 'Mes Específico' : 'Periodo Completo';
+        labelPeriodo.innerText = agrup === 'mensual' ? 'Mes seleccionado' : 'Año completo';
     }
 
     const { globalDonaciones } = store;
@@ -334,6 +520,11 @@ export function renderizarGraficoAnillos() {
     const labels = Object.keys(medios);
     const data = Object.values(medios);
     const ctx = document.getElementById('chart-medios-pago');
+    const emptyMediosEl = document.getElementById('dashboard-chart-medios-empty');
+    if (emptyMediosEl) {
+        emptyMediosEl.classList.toggle('hidden', data.length > 0);
+    }
+
     destruirGraficoExistente('chartMediosPagoInstance', ctx);
 
     if (!ctx) return;
@@ -341,8 +532,13 @@ export function renderizarGraficoAnillos() {
     if (data.length === 0) {
         store.chartMediosPagoInstance = new Chart(ctx.getContext('2d'), {
             type: 'doughnut',
-            data: { labels: ['Sin datos'], datasets: [{ data: [1], backgroundColor: ['#F7F9FC'] }] },
-            options: { responsive: true, maintainAspectRatio: false, cutout: '75%' }
+            data: { labels: ['Sin datos'], datasets: [{ data: [1], backgroundColor: ['#F1F5F9'], borderWidth: 0 }] },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '74%',
+                plugins: { legend: { display: false }, tooltip: { enabled: false } }
+            }
         });
         return;
     }
@@ -350,10 +546,10 @@ export function renderizarGraficoAnillos() {
     store.chartMediosPagoInstance = new Chart(ctx.getContext('2d'), {
         type: 'doughnut',
         data: {
-            labels: labels,
+            labels,
             datasets: [{
-                data: data,
-                backgroundColor: ['#003B73', '#1A5A96', '#FCD116', '#CE1126', '#6E859E'],
+                data,
+                backgroundColor: ['#003B73', '#2563EB', '#FACC15', '#16A34A', '#64748B'],
                 borderWidth: 2,
                 borderColor: '#FFFFFF'
             }]
@@ -365,10 +561,19 @@ export function renderizarGraficoAnillos() {
                 legend: {
                     position: 'bottom',
                     labels: {
-                        color: '#002347',
-                        font: { family: "'Nunito Sans Variable', 'Nunito Sans', sans-serif", size: 11, weight: '500' },
-                        padding: 12
+                        color: '#0F172A',
+                        font: { family: CHART_FONT_FAMILY, size: 11, weight: '500' },
+                        padding: 12,
+                        usePointStyle: true,
+                        pointStyle: 'circle'
                     }
+                },
+                tooltip: {
+                    backgroundColor: '#0F172A',
+                    titleColor: '#FFFFFF',
+                    bodyColor: '#FFFFFF',
+                    padding: 10,
+                    cornerRadius: 8
                 }
             },
             cutout: '72%'

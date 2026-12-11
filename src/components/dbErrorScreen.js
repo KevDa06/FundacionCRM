@@ -150,13 +150,13 @@ export function actualizarIndicadorMockUI(isMockActive) {
             sidebarMockBadge.classList.remove('hidden');
         }
         if (statusDb) {
-            statusDb.innerText = 'Modo Mock (Datos Locales)';
-            statusDb.className = 'text-xs font-semibold text-amber-700';
+            statusDb.innerText = 'Modo local (Demo)';
+            statusDb.className = 'text-xs font-semibold text-[#422006]';
             if (statusDb.previousElementSibling) {
-                statusDb.previousElementSibling.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+                statusDb.previousElementSibling.className = 'w-2 h-2 rounded-full bg-[#EAB308] shrink-0';
             }
             if (statusDb.parentElement) {
-                statusDb.parentElement.className = 'flex items-center space-x-2 bg-amber-50 px-3.5 py-1.5 rounded-full border border-amber-200';
+                statusDb.parentElement.className = 'flex items-center gap-2 bg-[#FEFCE8] hover:bg-[#FEF9C3] px-3 py-1.5 rounded-lg border border-[#FDE047] transition-colors cursor-pointer';
             }
         }
     } else {
@@ -172,12 +172,12 @@ export function actualizarIndicadorMockUI(isMockActive) {
         }
         if (statusDb) {
             statusDb.innerText = 'Sistema en línea';
-            statusDb.className = 'text-xs font-semibold text-emerald-700';
+            statusDb.className = 'text-xs font-semibold text-[#15803D]';
             if (statusDb.previousElementSibling) {
-                statusDb.previousElementSibling.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                statusDb.previousElementSibling.className = 'w-2 h-2 rounded-full bg-[#16A34A] shrink-0';
             }
             if (statusDb.parentElement) {
-                statusDb.parentElement.className = 'flex items-center space-x-2 bg-emerald-50 px-4 py-2 rounded-full border border-emerald-100';
+                statusDb.parentElement.className = 'flex items-center gap-2 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 transition-colors cursor-pointer';
             }
         }
     }

@@ -7,8 +7,82 @@ import { escapeHTML, sanitizarUrlSegura, formatearMoneda, normalizarACOP } from 
 import { esCumpleSinAnio, formatearFechaCumple } from '../../utils/dates.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
-import { cerrarModal } from '../../components/modal.js';
+import { cerrarModal, registrarFocoAperturaModal } from '../../components/modal.js';
 import { renderizarBadgesVinculacionHTML } from '../../utils/vinculaciones.js';
+import { obtenerIniciales } from '../../components/ui/helpers.js';
+
+function renderizarTimelineActividadDetalle(donante, donacionesDonante = []) {
+    if (typeof document === 'undefined') return;
+    const timelineEl = document.getElementById('detalle-actividad-reciente');
+    if (!timelineEl) return;
+
+    const eventos = [];
+    const fechaRegistro = donante?.fecha_registro || donante?.created_at?.slice(0, 10);
+    if (fechaRegistro) {
+        eventos.push({
+            fecha: fechaRegistro,
+            titulo: 'Perfil registrado en FundaciónCRM',
+            detalle: `Clasificación inicial: ${donante?.tipo || 'Natural'} • ${donante?.periodicidad || 'Ocasional'}`,
+            icono: 'fa-solid fa-user-check text-[#003B73]',
+            fondoIcono: 'bg-blue-50 border-blue-200'
+        });
+    }
+
+    donacionesDonante.forEach((don) => {
+        if (!don) return;
+        const montoVisual = formatearMoneda(
+            normalizarACOP(don.monto, don.moneda_aporte, store.tasasCambio),
+            store.monedaActual,
+            store.tasasCambio,
+            store.locMoneda
+        );
+        eventos.push({
+            fecha: don.fecha || '',
+            titulo: `Aporte recibido por ${montoVisual}`,
+            detalle: `${don.destinacion || 'General'} • ${don.medio || 'Sin medio'}${don.comprobante && don.comprobante !== 'S/N' ? ` • Ref: ${don.comprobante}` : ''}`,
+            icono: 'fa-solid fa-hand-holding-dollar text-[#16A34A]',
+            fondoIcono: 'bg-emerald-50 border-emerald-200'
+        });
+    });
+
+    const recordatoriosDonante = (Array.isArray(store.globalRecordatorios) ? store.globalRecordatorios : [])
+        .filter(r => r && String(r.donante_id) === String(donante?.id));
+    recordatoriosDonante.forEach((rec) => {
+        const montoRec = rec.monto_recordatorio
+            ? ` (${formatearMoneda(rec.monto_recordatorio, store.monedaActual, store.tasasCambio, store.locMoneda)})`
+            : '';
+        eventos.push({
+            fecha: rec.fecha_recordatorio || '',
+            titulo: `Recordatorio ${rec.estado_recordatorio || 'Pendiente'}${montoRec}`,
+            detalle: rec.nota_recordatorio || 'Seguimiento programado de aporte',
+            icono: 'fa-solid fa-bell text-[#A16207]',
+            fondoIcono: 'bg-amber-50 border-amber-200'
+        });
+    });
+
+    eventos.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+    const recientes = eventos.slice(0, 8);
+
+    if (recientes.length === 0) {
+        timelineEl.innerHTML = '<p class="text-xs text-slate-400">Sin actividad registrada en el historial de esta persona.</p>';
+        return;
+    }
+
+    timelineEl.innerHTML = recientes.map((ev) => `
+        <div class="flex items-start gap-3 pb-3 last:pb-0 border-b border-slate-100 last:border-b-0">
+            <div class="w-7 h-7 rounded-lg border ${ev.fondoIcono} flex items-center justify-center shrink-0 mt-0.5 text-xs">
+                <i class="${ev.icono}" aria-hidden="true"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs font-semibold text-slate-800 truncate">${escapeHTML(ev.titulo)}</p>
+                    <span class="text-[11px] font-medium text-slate-500 tabular-nums shrink-0">${escapeHTML(ev.fecha || '-')}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHTML(ev.detalle)}</p>
+            </div>
+        </div>
+    `).join('');
+}
 
 export function verDetalleDonante(id) {
     const d = store.globalDonantes.find(x => x && (x.id === id || String(x.id) === String(id)));
@@ -21,7 +95,7 @@ export function verDetalleDonante(id) {
     const nombreEl = document.getElementById('detalle-nombre');
     if (nombreEl) {
         if (!d.nombre || d.nombre.trim() === '' || d.nombre === 'Sin nombre registrado') {
-            nombreEl.innerHTML = '<span class="text-rose-300 font-bold bg-rose-950/60 px-2.5 py-0.5 rounded border border-rose-500/40">Sin nombre registrado</span>';
+            nombreEl.innerHTML = '<span class="text-rose-200 font-bold bg-rose-950/60 px-2.5 py-0.5 rounded border border-rose-500/40">Sin nombre registrado</span>';
         } else {
             nombreEl.innerText = d.nombre;
         }
@@ -30,7 +104,7 @@ export function verDetalleDonante(id) {
     const docEl = document.getElementById('detalle-doc');
     if (docEl) {
         if (!d.documento || String(d.documento).trim() === '') {
-            docEl.innerHTML = '<span class="text-rose-300 font-bold bg-rose-950/60 px-2 py-0.5 rounded border border-rose-500/40">⚠️ Sin documento registrado</span>';
+            docEl.innerHTML = '<span class="inline-flex items-center gap-1 text-rose-200 font-semibold bg-rose-950/60 px-2 py-0.5 rounded border border-rose-500/40"><i class="fa-solid fa-triangle-exclamation text-[10px]" aria-hidden="true"></i> Sin documento registrado</span>';
         } else {
             docEl.innerText = `ID: ${d.documento}`;
         }
@@ -38,17 +112,16 @@ export function verDetalleDonante(id) {
 
     const avatarIcono = document.getElementById('detalle-avatar-icono');
     if (avatarIcono) {
-        avatarIcono.innerHTML = d.tipo === 'Juridica'
-            ? '<i class="fa-solid fa-building"></i>'
-            : '<i class="fa-solid fa-user"></i>';
+        const tieneNombre = d.nombre && d.nombre.trim() !== '' && d.nombre !== 'Sin nombre registrado';
+        avatarIcono.textContent = tieneNombre ? obtenerIniciales(d.nombre) : (d.tipo === 'Juridica' ? 'PJ' : 'D');
     }
 
     const badgeTipo = document.getElementById('detalle-badge-tipo');
     if (badgeTipo) {
         badgeTipo.innerText = d.tipo || 'Sin tipo';
-        badgeTipo.className = `px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase ${
+        badgeTipo.className = `px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase ${
             d.tipo === 'Juridica'
-                ? 'bg-purple-500/20 text-purple-200 border border-purple-400/30'
+                ? 'bg-indigo-500/25 text-indigo-100 border border-indigo-300/35'
                 : 'bg-white/15 text-blue-100 border border-white/20'
         }`;
     }
@@ -58,11 +131,11 @@ export function verDetalleDonante(id) {
         const est = d.estado || 'Activo';
         badgeEstado.innerText = est;
         if (est === 'Activo') {
-            badgeEstado.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+            badgeEstado.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
         } else if (est === 'Inactivo') {
-            badgeEstado.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-amber-500/20 text-amber-300 border border-amber-400/30';
+            badgeEstado.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-[#FACC15]/20 text-[#FEF08A] border border-[#FACC15]/40';
         } else {
-            badgeEstado.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-rose-500/20 text-rose-300 border border-rose-400/30';
+            badgeEstado.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-rose-500/25 text-rose-200 border border-rose-400/35';
         }
     }
 
@@ -273,8 +346,11 @@ export function verDetalleDonante(id) {
     const divisaLabel = document.getElementById('detalle-divisa-label');
     if (divisaLabel) divisaLabel.innerText = store.monedaActual || 'COP';
 
-    // 8. Actualizar métricas y tabla de donaciones
+    // 8. Actualizar métricas, tabla de donaciones y línea de tiempo real
     actualizarMetricasDetalle();
+    const donacionesDonante = (Array.isArray(store.globalDonaciones) ? store.globalDonaciones : [])
+        .filter(item => item && String(item.donante_id) === String(donanteId));
+    renderizarTimelineActividadDetalle(d, donacionesDonante);
 
     // 9. Aplicar visibilidad RBAC sobre botones de acción
     const puedeEditar = tienePermiso('editar_donantes');
@@ -285,7 +361,11 @@ export function verDetalleDonante(id) {
     document.getElementById('btn-detalle-nueva-donacion')?.classList.toggle('hidden', !puedeCrearDonacion);
     document.getElementById('btn-detalle-primer-aporte')?.classList.toggle('hidden', !puedeCrearDonacion);
 
-    document.getElementById('modal-detalle-donante').classList.remove('hidden');
+    const modalDetalle = document.getElementById('modal-detalle-donante');
+    if (modalDetalle) {
+        modalDetalle.classList?.remove('hidden');
+        registrarFocoAperturaModal('modal-detalle-donante');
+    }
 }
 
 export function actualizarMetricasDetalle() {
@@ -380,25 +460,25 @@ export function actualizarMetricasDetalle() {
                     : '';
 
                 tr.innerHTML = `
-                    <td class="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap">${escapeHTML(d.fecha || '-')}</td>
-                    <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
+                    <td class="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap tabular-nums">${escapeHTML(d.fecha || '-')}</td>
+                    <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap tabular-nums">
                         ${escapeHTML(montoVisual)}
                         ${monedaOriginal}
                     </td>
                     <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
-                        <span class="inline-flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded text-[11px] font-medium text-slate-700">
+                        <span class="ui-badge ui-badge-neutral">
                             ${escapeHTML(d.medio || 'Sin medio')}
                         </span>
                     </td>
                     <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
-                        <span class="inline-block bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-[11px] font-semibold border border-blue-100">
+                        <span class="ui-badge ui-badge-brand">
                             ${escapeHTML(d.destinacion || 'General')}
                         </span>
                     </td>
-                    <td class="px-4 py-3 font-mono text-slate-500 text-[11px] whitespace-nowrap">
+                    <td class="px-4 py-3 font-mono-tabular text-slate-600 text-[11px] whitespace-nowrap">
                         ${escapeHTML(d.comprobante || 'S/N')}
                     </td>
-                    <td class="px-4 py-3 text-slate-500 italic max-w-xs truncate" title="${escapeHTML(d.nota || '')}">
+                    <td class="px-4 py-3 text-slate-500 max-w-xs truncate" title="${escapeHTML(d.nota || '')}">
                         ${escapeHTML(d.nota || '-')}
                     </td>
                 `;

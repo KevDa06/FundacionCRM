@@ -64,16 +64,16 @@ export function abrirModalConfigDB() {
             </div>
 
             <!-- Tarjeta de Estado Actual -->
-            <div class="p-4 rounded-2xl ${estado.isMock ? 'bg-amber-50 border border-amber-200 text-amber-900' : 'bg-emerald-50 border border-emerald-200 text-emerald-900'} ${puedeEditarDB ? 'mb-5' : ''}">
-                <div class="flex items-center space-x-2 font-bold text-xs mb-1">
-                    <span class="w-2.5 h-2.5 rounded-full ${estado.isMock ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}"></span>
+            <div class="p-4 rounded-xl ${estado.isMock ? 'bg-[#FEFCE8] border border-[#FDE047] text-[#422006]' : 'bg-[#F0FDF4] border border-[#BBF7D0] text-[#14532D]'} ${puedeEditarDB ? 'mb-5' : ''}">
+                <div class="flex items-center gap-2 font-semibold text-xs mb-1">
+                    <span class="w-2 h-2 rounded-full ${estado.isMock ? 'bg-[#EAB308]' : 'bg-[#16A34A]'} shrink-0"></span>
                     <span>${estado.isMock ? 'Base de Datos Local (Modo Mock Activo)' : 'Conectado a Supabase en la Nube'}</span>
                 </div>
                 <p class="text-[11px] leading-relaxed opacity-90">
                     ${estado.isMock
                         ? 'El sistema opera en entorno de desarrollo local con persistencia en el navegador.'
                         : (puedeEditarDB && !enProd
-                            ? `Sincronizando registros en la nube con Supabase URL: <code>${escapeHTML(estado.url || '')}</code>`
+                            ? `Sincronizando registros en la nube con Supabase URL: <code class="font-mono">${escapeHTML(estado.url || '')}</code>`
                             : 'Sincronizando registros en la nube con la base de datos institucional configurada por entorno.')}
                 </p>
             </div>
@@ -82,25 +82,27 @@ export function abrirModalConfigDB() {
             <!-- Formulario para Conectar Proyecto Supabase Real (Solo Desarrollo) -->
             <form id="form-config-db" class="space-y-4">
                 <div>
-                    <label for="config-db-url" class="block text-xs font-bold text-slate-700 mb-1">URL DE PROYECTO SUPABASE</label>
-                    <input type="url" id="config-db-url" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://tu-id-proyecto.supabase.co" value="${estado.isMock ? '' : escapeHTML(estado.url || '')}">
-                    <p class="text-[10px] text-slate-400 mt-1">Formato: https://[id-proyecto].supabase.co</p>
+                    <label for="config-db-url" class="block text-xs font-semibold text-slate-700 mb-1">URL de proyecto Supabase</label>
+                    <input type="url" id="config-db-url" class="ui-input w-full text-xs font-mono" placeholder="https://tu-id-proyecto.supabase.co" value="${estado.isMock ? '' : escapeHTML(estado.url || '')}">
+                    <p class="text-[11px] text-slate-500 mt-1">Formato: https://[id-proyecto].supabase.co</p>
                 </div>
 
                 <div>
-                    <label for="config-db-key" class="block text-xs font-bold text-slate-700 mb-1">ANON KEY DE SUPABASE</label>
-                    <input type="password" id="config-db-key" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
-                    <p class="text-[10px] text-slate-400 mt-1">Token público anónimo (nunca uses claves service_role ni secretas)</p>
+                    <label for="config-db-key" class="block text-xs font-semibold text-slate-700 mb-1">Anon Key de Supabase</label>
+                    <input type="password" id="config-db-key" class="ui-input w-full text-xs font-mono" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+                    <p class="text-[11px] text-slate-500 mt-1">Token público anónimo (nunca uses claves service_role ni secretas)</p>
                 </div>
 
                 <div class="pt-2 space-y-2">
-                    <button type="submit" id="btn-guardar-config-db" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center">
-                        <i class="fa-solid fa-cloud-arrow-up mr-2"></i> Conectar a Supabase en la Nube
+                    <button type="submit" id="btn-guardar-config-db" class="btn btn-primary w-full text-xs">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span>Conectar a Supabase en la Nube</span>
                     </button>
 
                     ${!estado.isMock && mockPermitido ? `
-                    <button type="button" id="btn-activar-mock-db" class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center justify-center">
-                        <i class="fa-solid fa-laptop mr-2"></i> Cambiar a Base de Datos Local (Modo Mock)
+                    <button type="button" id="btn-activar-mock-db" class="btn btn-secondary w-full text-xs">
+                        <i class="fa-solid fa-laptop"></i>
+                        <span>Cambiar a Base de Datos Local (Modo Mock)</span>
                     </button>
                     ` : ''}
 

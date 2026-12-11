@@ -20,7 +20,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: '.nvmrc'
           cache: 'npm'
 
       - name: Install dependencies
@@ -35,6 +35,22 @@ jobs:
       - name: Build application
         run: npm run build
 
+  edge-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.5.6
+
+      - name: Lint and type-check the Edge Function
+        run: |
+          deno lint supabase/functions/gestion-usuarios/index.ts
+          deno check --frozen --lock=supabase/functions/deno.lock supabase/functions/gestion-usuarios/index.ts
+
   integration-rls:
     if: ${{ vars.RUN_RLS_INTEGRATION == 'true' || github.event_name == 'workflow_dispatch' }}
     needs: build
@@ -46,7 +62,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: '.nvmrc'
           cache: 'npm'
 
       - name: Install dependencies

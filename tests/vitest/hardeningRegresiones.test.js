@@ -409,8 +409,12 @@ describe('Regresiones de Endurecimiento, Integridad y Rendimiento', () => {
             expect(tbody.children[0].innerHTML).not.toContain('Pedro Gómez');
         });
 
-        it('resumenModal.js conmuta #tab-resumen-contenido-operativo / historial y actualiza contadores reales', () => {
-            const hoy = new Date().toISOString().slice(0, 10);
+        it('resumenModal.js conmuta #tab-resumen-contenido-operativo / historial y actualiza contadores reales', ({ onTestFinished }) => {
+            // El resumen usa el día civil local, incluso si UTC ya pasó de medianoche.
+            vi.useFakeTimers({ toFake: ['Date'] });
+            onTestFinished(() => vi.useRealTimers());
+            vi.setSystemTime(new Date(2025, 0, 15, 21, 0));
+            const hoy = '2025-01-15';
             store.globalDonantes = [
                 { id: 'd-1', nombre: 'Camila', estado: 'Activo', periodicidad: 'Mensual', fecha_nac: hoy }
             ];

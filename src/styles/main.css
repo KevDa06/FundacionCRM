@@ -532,8 +532,28 @@
         display: none;
     }
 
+    /* El rótulo sigue dando nombre al botón y sale del área desplazable al mostrarse. */
+    #sidebar.sidebar-collapsed { translate: none }
     #sidebar.sidebar-collapsed .sidebar-nav-label {
-        display: none;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+    }
+    #sidebar.sidebar-collapsed .sidebar-nav-btn.show-label:is(:focus-visible,:hover) .sidebar-nav-label {
+        position: fixed;
+        z-index: var(--layer-drawer);
+        left: 62px;
+        top: var(--tip-y);
+        transform: translateY(-50%);
+        clip-path: none;
+        width: max-content;
+        height: auto;
+        color: var(--bg-surface);
+        background: var(--text-primary);
+        border-radius: var(--radius-control);
+        padding: .5rem .875rem;
+        box-shadow: var(--shadow-floating);
     }
 
     #sidebar.sidebar-collapsed .sidebar-nav-btn {

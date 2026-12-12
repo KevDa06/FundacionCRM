@@ -72,6 +72,17 @@ def loading_and_errors(browser):
 
 
 def navigation(page):
+    page.click('#btn-collapse-sidebar')
+    item = page.get_by_role('button', name='Donantes', exact=True).first
+    page.keyboard.press('Tab')
+    page.keyboard.press('Tab')
+    expect(item).to_be_focused()
+    tip = item.locator('.sidebar-nav-label')
+    expect(tip).to_have_css('position', 'fixed')
+    assert tip.bounding_box()['x'] >= 60
+    page.keyboard.press('Escape')
+    expect(tip).to_have_css('position', 'absolute')
+    page.click('#btn-collapse-sidebar')
     for width in (360, 390, 768, 1024, 1366, 1920):
         page.set_viewport_size({'width': width, 'height': 820})
         for name in VIEWS:

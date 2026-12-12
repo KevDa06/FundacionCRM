@@ -95,6 +95,24 @@ export function toggleSidebarCollapse(forzarColapsado = null) {
  */
 export function restaurarEstadoSidebarEscritorio() {
     if (typeof document === 'undefined') return;
+    const nav = document.getElementById('sidebar-nav');
+    if (nav && !nav.dataset.rotulos) {
+        nav.dataset.rotulos = '1';
+        nav.querySelectorAll('.sidebar-nav-btn').forEach(boton => boton.removeAttribute('title'));
+        const ocultar = () => nav.querySelector('.show-label')?.classList.remove('show-label');
+        const mostrar = event => {
+            const boton = event.target.closest('.sidebar-nav-btn');
+            if (!boton) return;
+            ocultar();
+            const rect = boton.getBoundingClientRect();
+            boton.style.setProperty('--tip-y', (rect.top + rect.height / 2) + 'px');
+            boton.classList.add('show-label');
+        };
+        nav.addEventListener('focusin', mostrar);
+        nav.addEventListener('mouseover', mostrar);
+        nav.addEventListener('click', ocultar);
+        nav.addEventListener('scroll', ocultar);
+    }
     try {
         const guardado = localStorage.getItem(SIDEBAR_COLLAPSE_KEY);
         if (guardado === '1') {

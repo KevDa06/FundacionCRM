@@ -196,6 +196,7 @@ function manejarKeydownGlobal(e) {
         return;
     }
     if (e.key === 'Escape') {
+        document.querySelector?.('#sidebar-nav .show-label')?.classList.remove('show-label');
         if (document.querySelector?.('dialog[open], #account:popover-open')) return;
         if (manejarEscapeTutorial()) return;
         if (document.querySelector?.('#modal-config-db:not(.hidden)')) {

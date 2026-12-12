@@ -1,0 +1,48 @@
+"""Offline checks of the managed staging HTTP client."""
+
+from io import BytesIO
+from pathlib import Path
+import runpy
+import unittest
+from unittest.mock import MagicMock
+from urllib.error import HTTPError
+
+
+runner = runpy.run_path(str(Path(__file__).with_name("validate-managed-staging.py")))
+
+
+class RequestTest(unittest.TestCase):
+    def setUp(self):
+        self.staging = runner["Staging"].__new__(runner["Staging"])
+        self.staging.admin = "fixture-admin-key"
+        self.staging.public = "fixture-public-key"
+        self.staging.http = MagicMock()
+
+    def test_methods_and_keys(self):
+        for method, path, admin, body in (
+            ("GET", "/auth/v1/admin/users", True, None),
+            ("POST", "/auth/v1/admin/users", True, {"email": "fixture@example.org"}),
+            ("GET", "/rest/v1/donantes", False, None),
+            ("POST", "/rest/v1/donantes", False, {"nombre": "Sintético PR5"}),
+        ):
+            with self.subTest(method=method, path=path):
+                response = BytesIO(b"{}")
+                response.status = 200
+                self.staging.http.open.return_value = response
+                self.staging.request(method, path, admin=admin, body=body)
+                request = self.staging.http.open.call_args.args[0]
+                self.assertEqual(request.method, method)
+                self.assertEqual(request.full_url, runner["ORIGIN"] + path)
+                self.assertEqual(request.get_header("Apikey"),
+                                 self.staging.admin if admin else self.staging.public)
+
+    def test_unexpected_status_does_not_disclose_response(self):
+        self.staging.http.open.side_effect = HTTPError(
+            runner["ORIGIN"], 502, "fixture-admin-key", {}, BytesIO(b"fixture-admin-key")
+        )
+        with self.assertRaisesRegex(runner["Blocked"], r"^Solicitud a Auth o PostgREST falló \(HTTP 502\)$"):
+            self.staging.request("GET", "/auth/v1/admin/users", admin=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

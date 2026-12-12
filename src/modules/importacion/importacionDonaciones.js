@@ -1,3 +1,5 @@
+import { camposIdentidadDonacion, consultarIds, guardarDonacionesImportadas, idImportacion } from './conciliacion.js';
+import { getSesionEpoch } from '../../services/auth.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { cargarXLSX } from '../../utils/formatters.js';
 import { mostrarNotificacion } from '../../components/toast.js';
@@ -198,7 +200,7 @@ function rowToPayload(row, indiceDonantes, existing, seen, donantesNuevosPendien
         nota
     };
 
-    const fingerprint = [payload.donante_id, payload.fecha, payload.monto, payload.moneda_aporte, payload.medio, payload.comprobante, payload.destinacion].join('|');
+    const fingerprint = JSON.stringify(camposIdentidadDonacion(payload));
     const duplicate = existing.has(fingerprint) || seen.has(fingerprint);
     if (duplicate) {
         return { payload: null, errors: ['Posible donación duplicada.'], warnings };
@@ -428,7 +430,7 @@ export function validateRows(rows, donantes = [], donaciones = []) {
 
     nuevosDonantesPendientes = [];
     const indiceDonantes = crearIndiceDonantes(donantes);
-    const existing = new Set(donaciones.map(d => [d.donante_id, d.fecha, d.monto, d.moneda_aporte, d.medio, d.comprobante || 'S/N', d.destinacion].join('|')));
+    const existing = new Set(donaciones.map(d => JSON.stringify(camposIdentidadDonacion(d))));
     const seen = new Set();
     const valid = [], errors = [];
     rows.forEach((row, index) => {
@@ -436,12 +438,11 @@ export function validateRows(rows, donantes = [], donaciones = []) {
         if (result.errors.length) errors.push({ row: index + 2, messages: result.errors, raw: row });
         else valid.push({ row: index + 2, payload: result.payload, warnings: result.warnings || [] });
     });
-    current = { valid, errors };
+    current = { valid, errors, fuente: JSON.stringify(rows) };
     return { valid, errors, missing: [], nuevosDonantesPendientes: [...nuevosDonantesPendientes] };
 }
 
 function renderPreview(valid, errors) {
-    current = { valid, errors };
     document.getElementById('import-donaciones-total').textContent = valid.length + errors.length;
     document.getElementById('import-donaciones-validas').textContent = valid.length;
     document.getElementById('import-donaciones-errores').textContent = errors.length;
@@ -532,6 +533,7 @@ function renderPreview(valid, errors) {
     });
     document.getElementById('import-donaciones-limitada').textContent = (valid.length + errors.length > 100) ? 'Mostrando las primeras 100 filas en la vista previa.' : '';
     document.getElementById('modal-importar-donaciones').classList.remove('hidden');
+    document.getElementById('titulo-modal-import-donaciones')?.focus();
 }
 
 export async function importValidRows({ supabaseClient, getDonaciones: _getDonaciones, mostrarNotificacion, cargarDatosSupabase }) {
@@ -545,6 +547,14 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
     }
 
     importacionEnCurso = true;
+    const lote = current;
+    const donantesNuevos = nuevosDonantesPendientes;
+    const sesion = getSesionEpoch();
+    const verificarSesion = () => {
+        if (getSesionEpoch() !== sesion || current !== lote || !tienePermiso('importar_donaciones')) {
+            throw new Error('La sesión o la vista previa cambió durante la importación.');
+        }
+    };
     const button = typeof document !== 'undefined' ? document.getElementById('btn-confirmar-importacion-donaciones') : null;
     if (button) {
         button.disabled = true;
@@ -556,66 +566,43 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
     if (textoProgreso) textoProgreso.textContent = `Procesando ${current.valid.length} donación(es)...`;
 
     try {
-        const provisionalesPorId = new Map();
-        const idsProvisionalesFallidos = new Set();
         const remapeoIds = new Map();
-
-        // 1. Insertar primero cualquier nuevo donante provisional y resolver IDs reales
-        if (nuevosDonantesPendientes.length > 0) {
-            nuevosDonantesPendientes.forEach(d => {
-                if (d?.id) provisionalesPorId.set(d.id, d);
-            });
-
-            const resDon = await donantesService.insertar(nuevosDonantesPendientes);
-            const donantesCreados = Array.isArray(resDon?.data) ? resDon.data : (resDon?.data ? [resDon.data] : []);
-
-            const mapDocCreados = new Map();
-            const mapNombreCreados = new Map();
-            donantesCreados.forEach(d => {
-                if (!d?.id) return;
-                if (d.documento) mapDocCreados.set(normalize(d.documento), d.id);
-                if (d.nombre) mapNombreCreados.set(normalize(d.nombre), d.id);
-            });
-
-            // Resolver posibles duplicados ya existentes en BD por documento
-            const duplicados = Array.isArray(resDon?.duplicadosOmitidos) ? resDon.duplicadosOmitidos : [];
-            for (const dup of duplicados) {
-                const docDup = dup?.item?.documento;
-                if (docDup && !mapDocCreados.has(normalize(docDup))) {
-                    const resExistente = await donantesService.buscarPorDocumento(docDup);
-                    const encontrado = Array.isArray(resExistente?.data) ? resExistente.data[0] : null;
-                    if (encontrado?.id) {
-                        mapDocCreados.set(normalize(docDup), encontrado.id);
-                    }
+        const provisionalesPorId = new Set(donantesNuevos.map(d => d.id));
+        if (donantesNuevos.length) {
+            const origen = await idImportacion('archivo-donantes-v1', lote.fuente);
+            const candidatos = await Promise.all(donantesNuevos.map(async donante => {
+                const primeraFila = lote.valid.find(item => item.payload.donante_id === donante.id).row;
+                return { ...donante, id: await idImportacion('donante-provisional-v1', [origen, primeraFila]) };
+            }));
+            verificarSesion();
+            const ids = candidatos.map(d => d.id);
+            const previos = await consultarIds(supabaseClient, 'donantes', ids);
+            const pendientes = candidatos.filter(d => !previos.has(d.id));
+            verificarSesion();
+            // Tras un resultado incierto, la lectura por UUID distingue inserción confirmada de fallo.
+            const resultado = pendientes.length ? await donantesService.insertar(pendientes) : null;
+            verificarSesion();
+            const confirmados = await consultarIds(supabaseClient, 'donantes', ids);
+            for (const [i, candidato] of candidatos.entries()) {
+                verificarSesion();
+                let idReal = confirmados.has(candidato.id) ? candidato.id : null;
+                if (!idReal && candidato.documento) {
+                    const { data, error } = await donantesService.buscarPorDocumento(candidato.documento);
+                    if (error) throw error;
+                    idReal = data?.[0]?.id;
                 }
+                if (idReal) remapeoIds.set(donantesNuevos[i].id, idReal);
             }
-
-            for (const prov of nuevosDonantesPendientes) {
-                const realId = (prov.documento && mapDocCreados.get(normalize(prov.documento))) ||
-                    mapNombreCreados.get(normalize(prov.nombre));
-                if (realId) {
-                    remapeoIds.set(prov.id, realId);
-                } else {
-                    idsProvisionalesFallidos.add(prov.id);
-                }
-            }
-
-            if (donantesCreados.length === 0 && duplicados.length === 0 && resDon?.error) {
-                throw resDon.error;
-            }
+            if (!remapeoIds.size && resultado?.error) throw resultado.error;
         }
 
         const allPayloads = [];
         let donacionesHuerfanas = 0;
 
-        for (const item of current.valid) {
+        for (const item of lote.valid) {
             const p = item.payload;
             if (!p) continue;
             if (provisionalesPorId.has(p.donante_id)) {
-                if (idsProvisionalesFallidos.has(p.donante_id)) {
-                    donacionesHuerfanas++;
-                    continue;
-                }
                 const resolvedId = remapeoIds.get(p.donante_id);
                 if (!resolvedId) {
                     donacionesHuerfanas++;
@@ -631,37 +618,17 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
             throw new Error('No se pudieron vincular los donantes de las donaciones seleccionadas.');
         }
 
-        let inserted = 0;
-
-        // 2. Insertar donaciones directamente para admitir campos vacíos sin bloqueos de RPC
-        const { error: insertError } = await supabaseClient.from('donaciones').insert(allPayloads);
-        if (!insertError) {
-            inserted = allPayloads.length;
-        } else {
-            // Intento alternativo por RPC si la política de la base lo exige
-            const { data: rpcData, error: rpcError } = await supabaseClient.rpc('importar_donaciones_batch', {
-                donaciones_json: allPayloads
-            });
-            if (rpcError) throw insertError;
-            if (!rpcData || typeof rpcData.insertadas !== 'number') {
-                throw new Error('La importación en lote no devolvió un conteo válido de registros insertados.');
-            }
-            inserted = rpcData.insertadas;
-        }
-
-        if (inserted <= 0) {
-            throw new Error('No se insertó ninguna donación en la base de datos.');
-        }
-
-        if (textoProgreso) textoProgreso.textContent = `${inserted} de ${current.valid.length}`;
-        const rejected = current.errors.length + donacionesHuerfanas;
-        const conVacios = current.valid.filter(v => v.warnings && v.warnings.length > 0).length;
+        const resultado = await guardarDonacionesImportadas(supabaseClient, allPayloads, verificarSesion);
+        verificarSesion();
+        if (textoProgreso) textoProgreso.textContent = String(resultado.confirmadas);
+        const rechazadas = lote.errors.length + donacionesHuerfanas;
+        const titulo = donacionesHuerfanas > 0 ? 'Importación parcial' : 'Importación confirmada';
+        const nuevas = resultado.nuevas === null ? '' : ' Nuevas en este intento: ' + resultado.nuevas + '.';
         closeModal();
-        const msgExtra = conVacios > 0 ? ` (${conVacios} con campos vacíos señalados en rojo en la lista).` : '.';
-        const tipoNotif = donacionesHuerfanas > 0 ? 'alerta' : 'exito';
-        const tituloNotif = donacionesHuerfanas > 0 ? 'Importación parcial completada' : 'Importación completada';
-        mostrarNotificacion?.(tipoNotif, tituloNotif, `${inserted} donación(es) importada(s) correctamente${msgExtra}${rejected > 0 ? ` ${rejected} fila(s) omitidas o sin donante válido.` : ''}`);
-        await cargarDatosSupabase?.();
+        mostrarNotificacion?.(donacionesHuerfanas > 0 ? 'alerta' : 'exito', titulo,
+            resultado.confirmadas + ' donación(es) confirmada(s).' + nuevas +
+            (rechazadas ? ' Filas omitidas: ' + rechazadas + '.' : ''));
+        try { await cargarDatosSupabase?.(); } catch { /* La escritura ya se confirmó. */ }
 
         // Ejecutar chequeo en segundo plano inmediatamente
         try {
@@ -670,7 +637,11 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
     } catch (error) {
         console.error('Error en importación de donaciones:', error);
         const infoError = clasificarErrorSupabase(error);
-        mostrarNotificacion?.('peligro', infoError.titulo || 'Error de Importación', infoError.mensaje || 'No se pudo completar la importación.');
+        if (current === lote && getSesionEpoch() === sesion) {
+            mostrarNotificacion?.('peligro', infoError.titulo || 'Error de Importación',
+                (infoError.mensaje || 'No se pudo completar la importación.') +
+                ' Cuando vuelva la conexión, reintenta con el mismo archivo para confirmar lo guardado.');
+        }
     } finally {
         importacionEnCurso = false;
         if (button) {
@@ -684,7 +655,6 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
 }
 
 export function resetearEstadoImportacionDonaciones() {
-    importacionEnCurso = false;
     current = { valid: [], errors: [] };
     nuevosDonantesPendientes = [];
     if (typeof document !== 'undefined') {

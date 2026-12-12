@@ -2,7 +2,6 @@
  * Módulo Dashboard
  * Métricas clave (KPIs), visualización de impacto y gráficos de recaudación/medios de pago con Chart.js.
  */
-import Chart from 'chart.js/auto';
 import { store } from '../../state/store.js';
 import {
     escaparHTML,
@@ -31,7 +30,7 @@ function formatearEjeCompacto(valor) {
     }
 }
 
-function destruirGraficoExistente(storeKey, canvas) {
+function destruirGraficoExistente(Chart, storeKey, canvas) {
     if (store[storeKey]) {
         try {
             store[storeKey].destroy();
@@ -346,7 +345,27 @@ export function actualizarKPIs() {
     renderizarPanelPrioridadesDashboard(donacionesPorDonante, umbralDias);
 }
 
-export function renderizarGraficos() {
+let cargaGraficos;
+let solicitudGraficos = 0;
+
+export async function renderizarGraficos() {
+    const solicitud = ++solicitudGraficos;
+    const aviso = document.getElementById('estado-graficos-dashboard');
+    try {
+        cargaGraficos ??= import('chart.js/auto').catch(error => {
+            cargaGraficos = null;
+            throw error;
+        });
+        const { default: Chart } = await cargaGraficos;
+        if (solicitud !== solicitudGraficos) return;
+        if (aviso) aviso.textContent = '';
+        dibujarGraficos(Chart);
+    } catch {
+        if (aviso && solicitud === solicitudGraficos) aviso.textContent = 'No se pudieron mostrar los gráficos. Cambia un filtro para reintentar.';
+    }
+}
+
+function dibujarGraficos(Chart) {
     const selectAgrup = document.getElementById('select-agrupacion-grafico');
     const selectAnio = document.getElementById('filtro-anio');
     const selectTipo = document.getElementById('select-tipo-grafico');
@@ -427,7 +446,7 @@ export function renderizarGraficos() {
     }
 
     const ctxR = document.getElementById('chart-recaudacion');
-    destruirGraficoExistente('chartRecaudacionInstance', ctxR);
+    destruirGraficoExistente(Chart, 'chartRecaudacionInstance', ctxR);
     if (ctxR) {
         store.chartRecaudacionInstance = new Chart(ctxR.getContext('2d'), {
             type: tipoGrafico,
@@ -486,10 +505,10 @@ export function renderizarGraficos() {
             }
         });
     }
-    renderizarGraficoAnillos();
+    renderizarGraficoAnillos(Chart);
 }
 
-export function renderizarGraficoAnillos() {
+function renderizarGraficoAnillos(Chart) {
     const selectAgrup = document.getElementById('select-agrupacion-grafico');
     const selectAnio = document.getElementById('filtro-anio');
     const selectMes = document.getElementById('filtro-mes-select');
@@ -528,7 +547,7 @@ export function renderizarGraficoAnillos() {
         emptyMediosEl.classList.toggle('hidden', data.length > 0);
     }
 
-    destruirGraficoExistente('chartMediosPagoInstance', ctx);
+    destruirGraficoExistente(Chart, 'chartMediosPagoInstance', ctx);
 
     if (!ctx) return;
 

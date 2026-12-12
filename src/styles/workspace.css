@@ -149,3 +149,56 @@
     #modal-donacion .ui-input.has-icon-left { padding-right: 5rem }
     #modal-importar-donaciones .modal-scroll-body > :has(#import-donaciones-total) > div { padding: .5rem }
 }
+
+#tab-resumen-contenido-operativo > *, #tab-resumen-contenido-operativo .flex > * { min-width: 0 }
+#tab-resumen-contenido-operativo .flex { flex-wrap: wrap }
+#tab-resumen-contenido-operativo .truncate { white-space: normal; overflow-wrap: anywhere }
+#modal-resumen-inicio :is(header,footer) .flex { flex-wrap: wrap }
+#modal-resumen-inicio header { padding: 1rem }
+#modal-resumen-inicio [id^=btn-tab-resumen] { white-space: normal }
+#dashboard-prioridades-lista > div { flex-wrap: wrap }
+#dashboard-prioridades-lista > div > div { max-width: 100%; flex-wrap: wrap }
+#dashboard-prioridades-lista > div > div:first-child { flex-wrap: nowrap }
+#dashboard-prioridades-lista .truncate { white-space: normal; overflow-wrap: anywhere }
+#dashboard-prioridades-lista > div > div:last-child { margin-left: auto }
+@media (min-width: 64rem) {
+    #tabla-donantes-wrap table :is(td, th), #tabla-donaciones-wrap table :is(td, th) { padding-inline: .625rem }
+    #tabla-donantes-wrap :is(td,th):last-child, #tabla-donaciones-wrap :is(td,th):last-child {
+        position: sticky;
+        right: 0;
+        background: var(--bg-surface);
+        border-left: 1px solid var(--border-subtle);
+    }
+    :is(#tabla-donantes-wrap,#tabla-donaciones-wrap) { scroll-padding-right: 11rem }
+    :is(#tabla-donantes-wrap,#tabla-donaciones-wrap) table th:last-child { background: var(--bg-subtle) }
+}
+@media (max-width: 40rem) {
+    #tutorial-system-root .tutorial-popover { max-height: min(53dvh, calc(100dvh - 28px)) }
+    #tutorial-system-root .tutorial-popover-footer { gap: .5rem; flex-wrap: wrap }
+    #tutorial-system-root .tutorial-popover-footer .btn { padding-inline: .55rem }
+    #tutorial-system-root .tutorial-popover-body { padding: .875rem; overflow-y: auto }
+    #tutorial-system-root .tutorial-hub-body { padding: 1rem }
+    #tutorial-system-root .tutorial-hub-hero-actions, #tutorial-system-root .tutorial-hub-grid { grid-template-columns: minmax(0,1fr) }
+    #tutorial-system-root .tutorial-hub-card-top, .tutorial-hub-footer, .tutorial-paused-pill { flex-wrap: wrap }
+    #tutorial-system-root .tutorial-paused-pill { max-width: calc(100vw - 1.5rem) }
+}
+#modal-detalle-donante .bg-brand-primary { background: #173b78 }
+#modal-detalle-donante .bg-brand-primary .ui-icon-btn { color: white; background: transparent }
+#modal-detalle-donante .bg-brand-primary .ui-icon-btn:hover { background: #102955 }
+#modal-detalle-donante .bg-brand-primary :focus-visible { outline-color: var(--brand-yellow) !important }
+#detalle-nombre { white-space: normal; overflow-wrap: anywhere }
+#modal-detalle-donante div:has(> #detalle-filtro-mes) { flex-wrap: wrap }
+#detalle-filtro-mes { min-width: min(100%, 11rem) }
+#toast-container { top: 4.5rem; max-height: calc(100dvh - 5rem); width: min(26rem,100%); right: 0; padding: 0 1rem }
+#toast-container .toast-item { background: var(--bg-surface); border-radius: var(--radius-panel); box-shadow: var(--shadow-floating) }
+#tutorial-system-root .tutorial-popover-body { overscroll-behavior: contain }
+#tutorial-system-root .tutorial-popover-body > * { flex-shrink: 0 }
+#tutorial-system-root .tutorial-popover-body:focus-visible { outline-offset: -3px }
+@media (max-width: 40rem) {
+    #tutorial-system-root .tutorial-popover-header, #tutorial-system-root .tutorial-popover-footer { padding: .5rem .75rem }
+    #tutorial-system-root .tutorial-popover-footer { justify-content: space-between }
+    #tutorial-system-root .tutorial-popover-footer :is(.btn,.tutorial-footer-secondary,.tutorial-footer-primary) { gap: .25rem; font-size: .78rem }
+    #tutorial-system-root .tutorial-popover-footer .btn { padding-inline: .35rem }
+    #tutorial-system-root .tutorial-popover-footer i { display: none }
+    #tutorial-system-root .tutorial-popover { min-height: min(17rem,90dvh) }
+}

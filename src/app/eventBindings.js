@@ -27,7 +27,7 @@ import {
 
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { mostrarNotificacion, cerrarNotificacion, limpiarTodosLosToasts } from '../components/toast.js';
-import { cerrarModal, cerrarModalActivoPorEscape, manejarFocusTrapModal } from '../components/modal.js';
+import { cerrarModal, cerrarModalActivoPorEscape, manejarFocusTrapModal, observarDialogos } from '../components/modal.js';
 import { gestionarBoton, abrirFichaDesdeBoton } from '../utils/ui.js';
 import { ejecutarBotonIdempotente } from '../components/ui/button.js';
 
@@ -196,10 +196,19 @@ function manejarKeydownGlobal(e) {
         return;
     }
     if (e.key === 'Escape') {
+        if (document.querySelector?.('dialog[open], #account:popover-open')) return;
         if (manejarEscapeTutorial()) return;
+        if (document.querySelector?.('#modal-config-db:not(.hidden)')) {
+            cerrarModalActivoPorEscape();
+            return;
+        }
         const modalNotif = typeof document !== 'undefined' ? document.getElementById('modal-notificacion') : null;
         if (modalNotif && !modalNotif.classList.contains('hidden')) {
             cerrarNotificacion();
+            return;
+        }
+        if (document.querySelector?.('#modal-resumen-inicio:not(.hidden)')) {
+            cerrarModalResumenInicio();
             return;
         }
         if (cerrarModalActivoPorEscape()) return;
@@ -275,6 +284,7 @@ export function registrarEventosGlobales() {
     eventosGlobalesRegistrados = true;
 
     if (typeof document !== 'undefined') {
+        observarDialogos();
         document.addEventListener('keydown', manejarKeydownGlobal);
         document.addEventListener('click', event => {
             const boton = event.target.closest?.('button[data-ficha-donante]');

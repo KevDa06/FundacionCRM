@@ -6,7 +6,7 @@ import { store } from '../../state/store.js';
 import * as donacionesService from '../../services/donacionesService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escapeHTML, escaparHTML, formatearMonedaEstatica, formatearMoneda, normalizarACOP, normalizarDocumento } from '../../utils/formatters.js';
-import { obtenerFechaActualLocal, esFechaValida, esFechaFutura } from '../../utils/dates.js';
+import { fechaCortaCO, obtenerFechaActualLocal, esFechaValida, esFechaFutura } from '../../utils/dates.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { cerrarModal, capturarEstadoInicialFormulario } from '../../components/modal.js';
@@ -530,7 +530,7 @@ export function abrirModalDonacion(id = null, preselectedDonanteId = null) {
     };
 
     if (id) {
-        if (tituloEl) tituloEl.innerText = 'Editar Donación';
+        if (tituloEl) tituloEl.innerText = 'Editar donación';
         setBtnLabel('Guardar Cambios');
 
         const d = store.globalDonaciones.find(x => x.id === id);
@@ -569,8 +569,8 @@ export function abrirModalDonacion(id = null, preselectedDonanteId = null) {
             poblarSelectDonantes(null);
         }
     } else {
-        if (tituloEl) tituloEl.innerText = 'Registrar Donación';
-        setBtnLabel('Registrar Aporte');
+        if (tituloEl) tituloEl.innerText = 'Registrar donación';
+        setBtnLabel('Registrar donación');
         poblarSelectDonantes(preselectedDonanteId || null);
         if (fechaInput) fechaInput.value = hoyLocal;
         const monedaSelect = document.getElementById('donacion-moneda');
@@ -663,7 +663,7 @@ export async function guardarDonacion() {
 
     const btnGuardar = document.getElementById('btn-guardar-donacion');
     const labelSpan = btnGuardar?.querySelector?.('.btn-content');
-    const textoOriginal = labelSpan ? labelSpan.textContent : (btnGuardar ? btnGuardar.innerText : (store.editandoDonacionId ? 'Guardar Cambios' : 'Registrar Aporte'));
+    const textoOriginal = labelSpan ? labelSpan.textContent : (btnGuardar ? btnGuardar.innerText : (store.editandoDonacionId ? 'Guardar Cambios' : 'Registrar donación'));
     if (btnGuardar) {
         btnGuardar.disabled = true;
         if (labelSpan) {
@@ -1023,7 +1023,7 @@ export async function renderizarTablaDonaciones() {
         const idSeguro = escapeHTML(donacionId);
         let botonesAcciones = `<button type="button" data-accion="imprimir" data-donacion-id="${idSeguro}" class="ui-icon-btn" title="Imprimir Recibo" aria-label="Imprimir recibo"><i class="fa-solid fa-print"></i></button>`;
         if (tienePermiso('editar_donaciones')) {
-            botonesAcciones += `<button type="button" data-accion="editar" data-donacion-id="${idSeguro}" class="ui-icon-btn" title="Editar Donación" aria-label="Editar donación"><i class="fa-solid fa-pen"></i></button>`;
+            botonesAcciones += `<button type="button" data-accion="editar" data-donacion-id="${idSeguro}" class="ui-icon-btn" title="Editar donación" aria-label="Editar donación"><i class="fa-solid fa-pen"></i></button>`;
         }
         if (tienePermiso('eliminar_donaciones')) {
             botonesAcciones += `<button type="button" data-accion="eliminar" data-donacion-id="${idSeguro}" class="ui-icon-btn danger" title="Eliminar" aria-label="Eliminar donación"><i class="fa-solid fa-trash"></i></button>`;
@@ -1031,7 +1031,7 @@ export async function renderizarTablaDonaciones() {
 
         const fechaHtml = fechaVacia
             ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-calendar-xmark text-xs"></i> Sin fecha</span>`
-            : `<span class="font-medium text-ink tabular-nums">${escaparHTML(d.fecha)}</span>`;
+            : `<span class="font-medium text-ink tabular-nums">${escaparHTML(fechaCortaCO(d.fecha))}</span>`;
 
         let donanteHtml;
         if (donanteIncompleto) {

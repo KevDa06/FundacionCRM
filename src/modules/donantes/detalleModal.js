@@ -4,7 +4,7 @@
  */
 import { store } from '../../state/store.js';
 import { escapeHTML, sanitizarUrlSegura, formatearMoneda, normalizarACOP } from '../../utils/formatters.js';
-import { esCumpleSinAnio, formatearFechaCumple } from '../../utils/dates.js';
+import { fechaCortaCO, esCumpleSinAnio, formatearFechaCumple } from '../../utils/dates.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { cerrarModal, registrarFocoAperturaModal } from '../../components/modal.js';
@@ -76,7 +76,7 @@ function renderizarTimelineActividadDetalle(donante, donacionesDonante = []) {
             <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs font-semibold text-ink truncate">${escapeHTML(ev.titulo)}</p>
-                    <span class="text-xs font-medium text-muted tabular-nums shrink-0">${escapeHTML(ev.fecha || '-')}</span>
+                    <span class="text-xs font-medium text-muted tabular-nums shrink-0">${escapeHTML(fechaCortaCO(ev.fecha || '-'))}</span>
                 </div>
                 <p class="text-xs text-muted truncate mt-0.5">${escapeHTML(ev.detalle)}</p>
             </div>
@@ -121,8 +121,8 @@ export function verDetalleDonante(id) {
         badgeTipo.innerText = d.tipo || 'Sin tipo';
         badgeTipo.className = `px-2 py-0.5 rounded-md text-xs font-bold tracking-wider uppercase ${
             d.tipo === 'Juridica'
-                ? 'bg-indigo-500/25 text-indigo-100 border border-line/35'
-                : 'bg-surface/15 text-blue-100 border border-white/20'
+                ? 'bg-surface/10 text-white border border-line/35'
+                : 'bg-surface/10 text-white border border-white/20'
         }`;
     }
 
@@ -146,7 +146,7 @@ export function verDetalleDonante(id) {
 
     const fechaRegEl = document.getElementById('detalle-fecha-registro');
     if (fechaRegEl) {
-        fechaRegEl.innerText = `Registrado: ${d.fecha_registro || d.created_at?.slice(0, 10) || 'Sin fecha'}`;
+        fechaRegEl.innerText = `Registrado: ${fechaCortaCO(d.fecha_registro || d.created_at?.slice(0, 10) || 'Sin fecha')}`;
     }
 
     // 2. Banner de campos faltantes
@@ -271,7 +271,7 @@ export function verDetalleDonante(id) {
                         edadStr = ` (${edad} años)`;
                     }
                 } catch (_e) { /* ignore */ }
-                fechaNacCont.innerHTML = `<span class="text-sm font-semibold text-ink">${escapeHTML(d.fecha_nac)}${escapeHTML(edadStr)}</span>`;
+                fechaNacCont.innerHTML = `<span class="text-sm font-semibold text-ink">${escapeHTML(fechaCortaCO(d.fecha_nac))}${escapeHTML(edadStr)}</span>`;
             }
         } else {
             fechaNacCont.innerHTML = '<span class="inline-flex items-center gap-1 text-danger bg-critical border border-line px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-calendar-xmark text-xs"></i> Sin fecha de nacimiento</span>';
@@ -304,7 +304,7 @@ export function verDetalleDonante(id) {
             recInfoEl.innerHTML = `
                 <div class="space-y-1">
                     <div class="flex items-center justify-between">
-                        <span class="font-bold text-ink">${escapeHTML(recExistente.fecha_recordatorio || '-')}</span>
+                        <span class="font-bold text-ink">${escapeHTML(fechaCortaCO(recExistente.fecha_recordatorio || '-'))}</span>
                         ${badgeRec}
                     </div>
                     <p class="text-xs text-muted font-medium">Aporte esperado${escapeHTML(montoRec)}</p>
@@ -401,7 +401,7 @@ export function actualizarMetricasDetalle() {
         if (donacionesDonante.length > 0) {
             const ordenadas = [...donacionesDonante].sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
             const ult = ordenadas[0];
-            ultimoAporteEl.innerText = `${ult.fecha || '-'} (${formatearMoneda(normalizarACOP(ult.monto, ult.moneda_aporte, store.tasasCambio), store.monedaActual, store.tasasCambio, store.locMoneda)})`;
+            ultimoAporteEl.innerText = `${fechaCortaCO(ult.fecha)} (${formatearMoneda(normalizarACOP(ult.monto, ult.moneda_aporte, store.tasasCambio), store.monedaActual, store.tasasCambio, store.locMoneda)})`;
         } else {
             ultimoAporteEl.innerText = 'Sin aportes';
         }
@@ -460,7 +460,7 @@ export function actualizarMetricasDetalle() {
                     : '';
 
                 tr.innerHTML = `
-                    <td class="px-4 py-3 font-semibold text-ink whitespace-nowrap tabular-nums">${escapeHTML(d.fecha || '-')}</td>
+                    <td class="px-4 py-3 font-semibold text-ink whitespace-nowrap tabular-nums">${escapeHTML(fechaCortaCO(d.fecha || '-'))}</td>
                     <td class="px-4 py-3 font-bold text-ink whitespace-nowrap tabular-nums">
                         ${escapeHTML(montoVisual)}
                         ${monedaOriginal}

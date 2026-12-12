@@ -60,7 +60,7 @@ describe('Desacoplamiento de src/app.js (eventBindings y lifecycle)', () => {
         bindings.registrarEventoEnterLogin();
 
         expect(docAdd.mock.calls.map(([tipo]) => tipo)).toEqual(['keydown', 'click']);
-        expect(winAdd).toHaveBeenCalledTimes(3); // online, offline, resize (cada uno una sola vez)
+        expect(winAdd.mock.calls.map(([tipo]) => tipo).sort()).toEqual(['crm:theme', 'offline', 'online', 'resize']);
         expect(pwdListeners).toHaveLength(1);
         expect(typeof globalThis.window.guardarDonante).toBe('function');
         expect(typeof globalThis.window.exportarInformeSeguimiento).toBe('function');

@@ -808,7 +808,7 @@
     position: fixed;
     inset: 0;
     z-index: 232;
-    background-color: rgba(15, 23, 42, 0.45);
+    background-color: transparent;
 }
 
 .tutorial-spotlight-overlay.tutorial-backdrop-solid {
@@ -822,7 +822,7 @@
     border: 2px solid var(--brand-yellow);
     box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.45), 0 0 0 4px rgba(37, 99, 235, 0.35);
     pointer-events: none;
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: opacity var(--ease);
 }
 
 .tutorial-spotlight-highlight {
@@ -864,7 +864,7 @@
 }
 
 .tutorial-module-tag {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 700;
     color: var(--link);
     background-color: var(--brand-primary-soft);
@@ -921,7 +921,7 @@
 
 .tutorial-section-label,
 .tutorial-example-label {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -1011,7 +1011,7 @@
 }
 
 .tutorial-paused-sub {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;

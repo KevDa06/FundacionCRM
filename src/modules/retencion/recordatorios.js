@@ -6,7 +6,7 @@ import { store } from '../../state/store.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escaparHTML, escapeHTML, formatearMonedaEstatica, sanitizarUrlSegura } from '../../utils/formatters.js';
-import { obtenerFechaActualLocal, esFechaValida } from '../../utils/dates.js';
+import { fechaCortaCO, obtenerFechaActualLocal, esFechaValida } from '../../utils/dates.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { cerrarModal, registrarFocoAperturaModal } from '../../components/modal.js';
@@ -289,7 +289,7 @@ export function renderizarTablaRecordatorios() {
             <div class="text-xs">
                 <span class="font-semibold text-ink">${escapeHTML(donante.periodicidad || 'Ocasional')}</span>
                 ${r.monto_recordatorio ? `<div class="text-success font-bold mt-0.5 tabular-nums">Esp: ${escapeHTML(formatearMonedaEstatica(r.monto_recordatorio, 'COP'))}</div>` : ''}
-                <div class="text-xs text-muted mt-0.5 tabular-nums">Última: ${ultimaDonacion ? `${escapeHTML(ultimaDonacion.fecha)} (${escapeHTML(formatearMonedaEstatica(ultimaDonacion.monto, ultimaDonacion.moneda_aporte))})` : 'Sin registros previos'}</div>
+                <div class="text-xs text-muted mt-0.5 tabular-nums">Última: ${ultimaDonacion ? `${escapeHTML(fechaCortaCO(ultimaDonacion.fecha))} (${escapeHTML(formatearMonedaEstatica(ultimaDonacion.monto, ultimaDonacion.moneda_aporte))})` : 'Sin registros previos'}</div>
             </div>
         `;
 
@@ -341,7 +341,7 @@ export function renderizarTablaRecordatorios() {
                 </div>
             </td>
             <td class="px-5 py-4 font-mono-tabular text-xs font-semibold text-ink">
-                ${escaparHTML(r.fecha_recordatorio)}
+                ${escaparHTML(fechaCortaCO(r.fecha_recordatorio))}
             </td>
             <td class="px-5 py-4">
                 ${badgePlazo}

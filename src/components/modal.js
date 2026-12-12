@@ -8,6 +8,7 @@ const focusPreviaModal = new Map();
 
 const SELECTOR_ENFOCABLES = [
     'a[href]',
+    'summary',
     'button:not([disabled])',
     'input:not([disabled]):not([type="hidden"])',
     'select:not([disabled])',
@@ -87,7 +88,8 @@ export function registrarFocoAperturaModal(modalId) {
     );
     if (enfocables.length > 0 && !modal.contains(document.activeElement)) {
         const primerInput = enfocables.find(el => ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName));
-        (primerInput || enfocables[0]).focus?.();
+        const tituloFicha = modalId === 'modal-detalle-donante' && document.getElementById('detalle-nombre');
+        (tituloFicha || primerInput || enfocables[0]).focus?.();
     }
 }
 
@@ -105,9 +107,13 @@ export function abrirModal(modalId) {
 
 export function manejarFocusTrapModal(e) {
     if (typeof document === 'undefined' || e.key !== 'Tab') return false;
-    const modalActivo = MODALES_CERRABLES_POR_ORDEN
-        .map(id => document.getElementById(id))
-        .find(el => el && !el.classList.contains('hidden'));
+    const modalActivo = document.querySelector?.('dialog[open]') ||
+        document.querySelector?.('#tutorial-system-root [role="dialog"]') ||
+        ['modal-config-db', 'pantalla-error-conexion', 'modal-notificacion', 'modal-resumen-inicio',
+            'modal-reporte-errores', ...MODALES_CERRABLES_POR_ORDEN, 'sidebar']
+            .map(id => document.getElementById(id))
+            .find(el => el && !el.classList.contains('hidden') &&
+                (el.id !== 'sidebar' || el.classList.contains('translate-x-0')));
     if (!modalActivo) return false;
 
     const enfocables = Array.from(modalActivo.querySelectorAll?.(SELECTOR_ENFOCABLES) || []).filter(
@@ -119,12 +125,12 @@ export function manejarFocusTrapModal(e) {
     const ultimo = enfocables[enfocables.length - 1];
 
     if (e.shiftKey) {
-        if (document.activeElement === primero || !modalActivo.contains(document.activeElement)) {
+        if (document.activeElement === primero || !enfocables.includes(document.activeElement)) {
             e.preventDefault();
             ultimo.focus();
             return true;
         }
-    } else if (document.activeElement === ultimo || !modalActivo.contains(document.activeElement)) {
+    } else if (document.activeElement === ultimo || !enfocables.includes(document.activeElement)) {
         e.preventDefault();
         primero.focus();
         return true;
@@ -137,7 +143,9 @@ export function cerrarModalActivoPorEscape() {
     for (const id of MODALES_CERRABLES_POR_ORDEN) {
         const el = document.getElementById(id);
         if (el && !el.classList.contains('hidden')) {
-            if (id === 'modal-config-db' && typeof window !== 'undefined' && typeof window.cerrarModalConfigDB === 'function') {
+            if (id === 'modal-importar-donaciones') {
+                document.getElementById('btn-cancelar-importacion-donaciones')?.click();
+            } else if (id === 'modal-config-db' && typeof window !== 'undefined' && typeof window.cerrarModalConfigDB === 'function') {
                 window.cerrarModalConfigDB();
             } else {
                 cerrarModal(id);
@@ -198,4 +206,38 @@ export function cerrarModal(modalId, forzar = false) {
     if (previo && typeof previo.focus === 'function' && document.contains(previo)) {
         previo.focus();
     }
+}
+
+// Algunos diálogos se crean bajo demanda y otros se vuelven a llenar en cada apertura.
+// Observar solo su visibilidad, sin volver a enfocar durante la edición o el filtrado.
+export function observarDialogos() {
+    if (typeof MutationObserver === 'undefined' || !document.body) return;
+    const activos = new Map();
+    const selector = '[role="dialog"], [role="alertdialog"]';
+    const actualizar = modal => {
+        if (modal.classList.contains('hidden')) {
+            const origen = activos.get(modal);
+            activos.delete(modal);
+            if (origen?.isConnected && (document.activeElement === document.body || modal.contains(document.activeElement))) {
+                origen.focus({ preventScroll: true });
+            }
+        } else if (!activos.has(modal)) {
+            const previo = document.activeElement;
+            activos.set(modal, previo);
+            if (modal.contains(previo)) return;
+            const control = modal.querySelector('button:not(:disabled), input:not([type=hidden]):not(:disabled)');
+            control?.focus({ preventScroll: true });
+        }
+    };
+    const observar = modal => {
+        new MutationObserver(() => actualizar(modal)).observe(modal, { attributes: true, attributeFilter: ['class'] });
+        actualizar(modal);
+    };
+    document.querySelectorAll('body > [aria-modal=true]').forEach(observar);
+    new MutationObserver(cambios => {
+        for (const cambio of cambios) {
+            for (const nodo of cambio.addedNodes) if (nodo.matches?.(selector)) observar(nodo);
+            for (const nodo of cambio.removedNodes) activos.delete(nodo);
+        }
+    }).observe(document.body, { childList: true });
 }

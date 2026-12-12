@@ -7,7 +7,7 @@ import * as donantesService from '../../services/donantesService.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escapeHTML, escaparHTML, sanitizarUrlSegura, normalizarDocumento } from '../../utils/formatters.js';
-import { obtenerFechaActualLocal, esFechaValida, normalizarFechaNacimiento } from '../../utils/dates.js';
+import { fechaCortaCO, obtenerFechaActualLocal, esFechaValida, normalizarFechaNacimiento } from '../../utils/dates.js';
 import { validarEmail, validarTelefono } from '../../utils/validation.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
@@ -164,7 +164,7 @@ export function abrirModalDonante(id = null) {
     const chkBeneficiario = document.getElementById('donante-vinculacion-beneficiario');
 
     if (id) {
-        if (tituloModal) tituloModal.innerText = 'Editar Donante';
+        if (tituloModal) tituloModal.innerText = 'Editar donante';
         setBtnLabel('Guardar Cambios');
         const d = store.globalDonantes.find(x => x.id === id);
         if (d) {
@@ -192,8 +192,8 @@ export function abrirModalDonante(id = null) {
             if (recMontoInput) recMontoInput.value = recExistente?.monto_recordatorio || '';
         }
     } else {
-        if (tituloModal) tituloModal.innerText = 'Nuevo Donante';
-        setBtnLabel('Guardar Datos');
+        if (tituloModal) tituloModal.innerText = 'Nuevo donante';
+        setBtnLabel('Guardar datos');
         if (chkPadrino) chkPadrino.checked = false;
         if (chkBeneficiario) chkBeneficiario.checked = false;
         const recFechaInput = document.getElementById('donante-fecha-recordatorio');
@@ -328,7 +328,7 @@ export async function guardarDonante() {
 
     const btnGuardar = document.getElementById('btn-guardar-donante');
     const labelSpan = btnGuardar?.querySelector?.('.btn-content');
-    const textoOriginal = labelSpan ? labelSpan.textContent : (btnGuardar ? btnGuardar.innerText : (store.editandoDonanteId ? 'Guardar Cambios' : 'Guardar Datos'));
+    const textoOriginal = labelSpan ? labelSpan.textContent : (btnGuardar ? btnGuardar.innerText : (store.editandoDonanteId ? 'Guardar Cambios' : 'Guardar datos'));
     if (btnGuardar) {
         btnGuardar.disabled = true;
         if (labelSpan) {
@@ -765,7 +765,7 @@ export async function renderizarTablaDonantes() {
                     ${avatarHtml}
                     <div class="min-w-0">
                         ${nombreHtml}
-                        <div class="text-xs text-muted mt-0.5 tabular-nums">Registrado: ${escaparHTML(d.fecha_registro || '-')}</div>
+                        <div class="text-xs text-muted mt-0.5 tabular-nums">Registrado: ${escaparHTML(fechaCortaCO(d.fecha_registro || '-'))}</div>
                         <div class="flex flex-wrap items-center gap-1.5">
                             ${alertaFaltantes}
                             ${flagHtml}

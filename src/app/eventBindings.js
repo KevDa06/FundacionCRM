@@ -28,7 +28,7 @@ import {
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { mostrarNotificacion, cerrarNotificacion, limpiarTodosLosToasts } from '../components/toast.js';
 import { cerrarModal, cerrarModalActivoPorEscape, manejarFocusTrapModal } from '../components/modal.js';
-import { gestionarBoton } from '../utils/ui.js';
+import { gestionarBoton, abrirFichaDesdeBoton } from '../utils/ui.js';
 import { ejecutarBotonIdempotente } from '../components/ui/button.js';
 
 import {
@@ -276,6 +276,10 @@ export function registrarEventosGlobales() {
 
     if (typeof document !== 'undefined') {
         document.addEventListener('keydown', manejarKeydownGlobal);
+        document.addEventListener('click', event => {
+            const boton = event.target.closest?.('button[data-ficha-donante]');
+            abrirFichaDesdeBoton(boton, cerrarModalResumenInicio, verDetalleDonante);
+        });
     }
     if (typeof window !== 'undefined') {
         window.addEventListener('online', manejarOnlineGlobal);

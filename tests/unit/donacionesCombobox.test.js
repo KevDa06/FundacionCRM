@@ -7,7 +7,7 @@ import {
     filtrarDonantesCombobox,
     resolverCoincidenciaExactaDonante
 } from '../../src/modules/donaciones/index.js';
-import { crearBotonNombreDonanteHTML } from '../../src/utils/ui.js';
+import { crearBotonNombreDonanteHTML, abrirFichaDesdeBoton } from '../../src/utils/ui.js';
 
 const DONANTES_MUESTRA = [
     { id: 'd1', nombre: 'María Camila Restrepo', documento: '1099887766', correo: 'maria@ejemplo.org', estado: 'Activo' },
@@ -60,7 +60,12 @@ describe('Buscador de Donantes en Donaciones y Nombres Clicables', () => {
         });
 
         assert.equal(html.includes('type="button"'), true);
-        assert.equal(html.includes("cerrarModalResumenInicio(); verDetalleDonante('don-123')"), true);
+        assert.equal(html.includes('onclick='), false);
+        const pasos = [];
+        const dataset = { fichaDonante: html.match(/data-ficha-donante="([^"]+)"/)[1],
+            cerrarResumen: html.match(/data-cerrar-resumen="([^"]+)"/)[1] };
+        abrirFichaDesdeBoton({ dataset }, () => pasos.push('cerrar'), id => pasos.push(id));
+        assert.deepEqual(pasos, ['cerrar', 'don-123']);
         assert.equal(html.includes('María &lt;Test&gt;'), true);
 
         const sinId = crearBotonNombreDonanteHTML('', 'Sin vínculo');

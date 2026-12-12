@@ -6,31 +6,38 @@ import { supabaseClient } from './supabase.js';
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { normalizarDocumento, getUsuarioActual, esUsuarioOcultoCRM } from './auth.js';
 
-function errorGestionUsuarios(error, data) {
-    const mensaje = data?.error || data?.message || error?.message
-        || 'La función segura de gestión de usuarios no está disponible. Contacta al administrador del sistema.';
-
-    return {
-        data: null,
-        error: {
-            titulo: 'Gestión de Usuarios No Disponible',
-            mensaje
-        }
-    };
-}
+const mensajes = {
+    INVALIDA: 'Revisa los datos enviados.',
+    SESION: 'Inicia sesión de nuevo.',
+    DENEGADA: 'No tienes permiso para realizar esta operación.',
+    AUSENTE: 'La cuenta ya no existe. Actualiza la lista.',
+    DUPLICADA: 'Ya existe una cuenta con ese documento o correo.',
+    CONFLICTO: 'La cuenta cambió o está en uso. Revisa la lista antes de continuar.',
+    PARCIAL: 'La sincronización está pendiente. Verifica la cuenta antes de realizar otros cambios.',
+    TEMPORAL: 'No se pudo confirmar el cambio. Verifica el estado de la cuenta antes de repetir.',
+    INTERNO: 'No se pudo completar la operación. Contacta con soporte.'
+};
 
 async function ejecutarGestionUsuarios(body) {
+    let respuesta;
     try {
         const { data, error } = await supabaseClient.functions.invoke('gestion-usuarios', { body });
-
-        if (!error && data?.success) {
+        if (!error && data?.success === true) {
             return { data, error: null };
         }
-
-        return errorGestionUsuarios(error, data);
-    } catch (error) {
-        return errorGestionUsuarios(error);
+        // FunctionsHttpError conserva la respuesta no 2xx en context.
+        respuesta = error?.context?.json ? await error.context.json() : data;
+    } catch {
+        // Ni los errores de transporte ni las respuestas ajenas son mensajes de interfaz.
     }
+    const codigo = typeof respuesta?.codigo === 'string' && Object.hasOwn(mensajes, respuesta.codigo)
+        ? respuesta.codigo : 'TEMPORAL';
+    const referencia = /^[a-f0-9-]{36}$/.test(respuesta?.incidencia) ? ' Referencia ' + respuesta.incidencia : '';
+    return { data: null, error: {
+        codigo, titulo: codigo === 'PARCIAL' ? 'Sincronización pendiente' : 'Gestión de usuarios',
+        mensaje: mensajes[codigo] + referencia,
+        version: codigo === 'PARCIAL' && typeof respuesta?.version === 'string' ? respuesta.version : undefined
+    } };
 }
 
 /**
@@ -98,66 +105,10 @@ export async function crearUsuario({ nombre, documento, password, rol, email }) 
         return { data: null, error: { titulo: 'Rol Inválido', mensaje: 'El rol seleccionado no es válido.' } };
     }
 
-    try {
-        const bodyPayload = {
-            accion: 'crear',
-            nombre: nomNormalizado,
-            documento: docNormalizado,
-            password: passwordLimpia,
-            rol: rolNormalizado
-        };
-        if (emailLimpio) {
-            bodyPayload.email = emailLimpio;
-        }
-
-        const { data, error } = await supabaseClient.functions.invoke('gestion-usuarios', {
-            body: bodyPayload
-        });
-
-        if (!error && data && data.success) {
-            return { data, error: null };
-        }
-
-        if (error) {
-            const status = error.context?.status || error.status || error.statusCode;
-            const msg = (error.message || '').toLowerCase();
-            const name = error.name || '';
-
-            const noDisponible = status === 404 ||
-                                 name === 'FunctionsFetchError' ||
-                                 name === 'FunctionsRelayError' ||
-                                 msg.includes('not found') ||
-                                 msg.includes('failed to send') ||
-                                 msg.includes('fetch');
-
-            if (noDisponible) {
-                return {
-                    data: null,
-                    error: {
-                        titulo: 'Edge Function No Desplegada',
-                        mensaje: 'La función "gestion-usuarios" no está desplegada en tu proyecto de Supabase. Despliégala con: "supabase functions deploy gestion-usuarios" para que auth.admin.createUser gestione la contraseña en texto plano nativamente.'
-                    }
-                };
-            }
-
-            let detalle = error.message || 'No se pudo crear el usuario en Supabase Auth.';
-            if (data && data.error) {
-                detalle = data.error;
-            }
-            return { data: null, error: { titulo: 'Error al crear usuario', mensaje: detalle, status } };
-        }
-
-        return { data: data || { success: true }, error: null };
-    } catch (edgeErr) {
-        console.error('Error al invocar Edge Function gestion-usuarios:', edgeErr);
-        return {
-            data: null,
-            error: {
-                titulo: 'Error de Comunicación',
-                mensaje: edgeErr?.message || 'No se pudo conectar con la Edge Function gestion-usuarios.'
-            }
-        };
-    }
+    return ejecutarGestionUsuarios({
+        accion: 'crear', nombre: nomNormalizado, documento: docNormalizado,
+        password: passwordLimpia, rol: rolNormalizado, ...(emailLimpio ? { email: emailLimpio } : {})
+    });
 }
 
 /**
@@ -248,7 +199,7 @@ export function puedeModificarUsuario(usuarioActual, usuarioObjetivo) {
  * Solo administradores pueden ejecutar esta acción, respetando la jerarquía estricta.
  * Retorna { data, error }.
  */
-export async function cambiarRolUsuario(userId, nuevoRol) {
+export async function cambiarRolUsuario(userId, nuevoRol, version) {
     const rolNorm = (nuevoRol || '').trim().toLowerCase();
     if (!['admin', 'operador', 'lector'].includes(rolNorm)) {
         return { data: null, error: { titulo: 'Rol Inválido', mensaje: 'El rol debe ser admin, operador o lector.' } };
@@ -273,7 +224,7 @@ export async function cambiarRolUsuario(userId, nuevoRol) {
         return { data: null, error: { titulo: 'Validación No Disponible', mensaje: 'No fue posible validar la jerarquía de administradores. Inténtalo de nuevo.' } };
     }
 
-    return ejecutarGestionUsuarios({ accion: 'cambiar_rol', userId, nuevoRol: rolNorm });
+    return ejecutarGestionUsuarios({ accion: 'cambiar_rol', userId, nuevoRol: rolNorm, version });
 }
 
 /**
@@ -281,7 +232,7 @@ export async function cambiarRolUsuario(userId, nuevoRol) {
  * Solo administradores pueden ejecutar esta acción, respetando la jerarquía estricta.
  * Retorna { data, error }.
  */
-export async function cambiarEstadoUsuario(userId, activo) {
+export async function cambiarEstadoUsuario(userId, activo, version) {
     const currentUser = getUsuarioActual();
     if (currentUser && currentUser.id === userId && activo === false) {
         return { data: null, error: { titulo: 'Acción No Permitida', mensaje: 'No puedes desactivar tu propia cuenta de administrador.' } };
@@ -304,7 +255,7 @@ export async function cambiarEstadoUsuario(userId, activo) {
         return { data: null, error: { titulo: 'Validación No Disponible', mensaje: 'No fue posible validar la jerarquía de administradores. Inténtalo de nuevo.' } };
     }
 
-    return ejecutarGestionUsuarios({ accion: 'cambiar_estado', userId, activo: Boolean(activo) });
+    return ejecutarGestionUsuarios({ accion: 'cambiar_estado', userId, activo, version });
 }
 
 /**
@@ -313,7 +264,7 @@ export async function cambiarEstadoUsuario(userId, activo) {
  * sin transformaciones ni hashing previo, validando jerarquía estricta.
  * Retorna { data, error }.
  */
-export async function cambiarPasswordUsuario(userId, nuevaPassword) {
+export async function cambiarPasswordUsuario(userId, nuevaPassword, version) {
     const passwordLimpia = String(nuevaPassword ?? '');
     if (!passwordLimpia || passwordLimpia.length < 6) {
         return { data: null, error: { titulo: 'Contraseña Inválida', mensaje: 'La contraseña debe tener al menos 6 caracteres.' } };
@@ -338,7 +289,7 @@ export async function cambiarPasswordUsuario(userId, nuevaPassword) {
         return { data: null, error: { titulo: 'Validación No Disponible', mensaje: 'No fue posible validar la jerarquía de administradores. Inténtalo de nuevo.' } };
     }
 
-    return ejecutarGestionUsuarios({ accion: 'cambiar_password', userId, nuevaPassword: passwordLimpia });
+    return ejecutarGestionUsuarios({ accion: 'cambiar_password', userId, nuevaPassword: passwordLimpia, version });
 }
 
 /**

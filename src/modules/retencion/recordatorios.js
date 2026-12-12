@@ -649,22 +649,7 @@ export async function cambiarEstadoRecordatorio(recordatorioId, nuevoEstado) {
     let rec = store.globalRecordatorios.find(r => r && String(r.id) === String(recordatorioId));
     if (!rec) return;
 
-    const esUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(recordatorioId));
-    let idParaBD = recordatorioId;
-
-    if (!esUUID && String(recordatorioId).startsWith('rec_')) {
-        const { data: recsReales } = await recordatoriosService.obtenerRecordatorios();
-        if (recsReales && recsReales.length > 0) {
-            store.globalRecordatorios = recsReales;
-            const recCoincidente = recsReales.find(r => r.donante_id === rec.donante_id && r.fecha_recordatorio === rec.fecha_recordatorio) ||
-                                  recsReales.find(r => r.donante_id === rec.donante_id);
-            if (recCoincidente) {
-                idParaBD = recCoincidente.id;
-                rec = recCoincidente;
-            }
-        }
-    }
-
+    const idParaBD = recordatorioId;
     const donanteNombre = rec.donantes?.nombre || store.globalDonantes.find(d => d.id === rec.donante_id)?.nombre || 'Donante';
 
     try {
@@ -678,10 +663,7 @@ export async function cambiarEstadoRecordatorio(recordatorioId, nuevoEstado) {
     } catch (e) {
         console.error('Error detallado al actualizar estado del recordatorio:', e);
         const infoError = clasificarErrorSupabase(e);
-        const detalleTecnico = e?.message || e?.details || e?.hint || (typeof e === 'object' ? JSON.stringify(e) : String(e));
-        const mensajeFinal = detalleTecnico 
-            ? `${infoError?.mensaje || 'No se pudo actualizar el estado del recordatorio.'}\nMotivo: ${detalleTecnico}`
-            : (infoError?.mensaje || 'No se pudo actualizar el estado del recordatorio.');
+        const mensajeFinal = infoError.mensaje;
         mostrarNotificacion('peligro', infoError?.titulo || 'Error', mensajeFinal);
     }
 }
@@ -696,21 +678,9 @@ export function confirmarEliminarRecordatorio(recordatorioId) {
 
     mostrarNotificacion('peligro', 'Eliminar Recordatorio', `¿Deseas eliminar el recordatorio de ${donanteNombre}?`, async () => {
         try {
-            const esUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(recordatorioId));
-            let idParaBD = recordatorioId;
-
-            if (!esUUID && String(recordatorioId).startsWith('rec_')) {
-                const { data: recsReales } = await recordatoriosService.obtenerRecordatorios();
-                if (recsReales && recsReales.length > 0) {
-                    store.globalRecordatorios = recsReales;
-                    const recCoincidente = recsReales.find(r => r.donante_id === rec?.donante_id && r.fecha_recordatorio === rec?.fecha_recordatorio) ||
-                                          recsReales.find(r => r.donante_id === rec?.donante_id);
-                    if (recCoincidente) {
-                        idParaBD = recCoincidente.id;
-                    }
-                }
-            }
-
+            // Una coincidencia por persona o fecha no identifica el registro.
+            if (!rec || !recordatorioId) return;
+            const idParaBD = recordatorioId;
             const { error } = await recordatoriosService.eliminarRecordatorio(idParaBD);
             if (error) {
                 const infoError = clasificarErrorSupabase(error);

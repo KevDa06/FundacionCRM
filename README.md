@@ -76,7 +76,7 @@ FundacionCRM/
 │       ├── 20261210_auditoria_integridad_auth_y_hardening.sql
 │       └── 20261211_estabilizacion_rls_paginacion_y_metricas.sql
 ├── tests/
-│   ├── integration/          # rls.test.js (suite aislada obligatoria con npm run test:integration)
+│   ├── integration/          # Pruebas de autorización, integridad y administración con Docker
 │   ├── unit/                 # Pruebas node:test (migraciones, servicios, seguimiento, seguridad, rendimiento, tutorial)
 │   └── vitest/               # Pruebas Vitest (arquitectura, validaciones, moneda/KPIs, paginación servidor, auth races, regresiones)
 ├── eslint.config.js
@@ -99,6 +99,7 @@ Las migraciones en `supabase/migrations/` deben ejecutarse en orden cronológico
 5. `20261201_vinculaciones_personas_y_filtros.sql`: Columna `vinculaciones TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]` en `public.donantes`, función/trigger de normalización (`normalizar_vinculaciones_persona`), constraint `CHECK (vinculaciones <@ ARRAY['Padrino', 'Beneficiario']::TEXT[])`, índice GIN e índices de ordenamiento/consulta para Donantes y Donaciones.
 6. `20261210_auditoria_integridad_auth_y_hardening.sql`: Eliminación de documentos personales hardcodeados en políticas/RPCs (basando la protección exclusivamente en `rol = 'desarrollador'`), preservación exacta de contraseñas sin `.trim()`, restricción `CHECK` de longitud en `destinaciones`, validación de longitudes en `importar_donaciones_batch`, refuerzo de privilegios en `auditoria_operaciones` e índices de rendimiento para paginación (`idx_donaciones_fecha_desc`, `idx_donantes_nombre_asc`, `idx_recordatorios_fecha_estado`).
 7. `20261211_estabilizacion_rls_paginacion_y_metricas.sql`: Función `public.es_usuario_desarrollador(uuid)` (`SECURITY DEFINER`) para corregir la política `auditoria_select_admin_only` (evitando fuga de logs de `desarrollador` hacia `admin`), índices compuestos determinísticos con desempate `id` (`idx_donantes_nombre_id_asc`, `idx_donantes_created_id_desc`, `idx_donantes_updated_id_desc`, `idx_donaciones_fecha_id_desc`, `idx_donaciones_monto_id_desc`, `idx_auditoria_fecha_id_desc`) y RPCs paginadas/analíticas (`buscar_donantes_paginados`, `buscar_donaciones_paginadas`, `obtener_resumen_dashboard_crm`).
+8. `20261212_sesiones_y_jerarquia.sql` exige un perfil autorizado y una sesión válida, registra los cambios de rol y estado y coordina solicitudes administrativas. Aplicarla antes de actualizar Edge. Revisar [aislamiento y sesiones](docs/fase-03.md) y [seguridad y privacidad](docs/bloque-b.md).
 
 ---
 
@@ -112,7 +113,7 @@ npm run dev               # Servidor de desarrollo (puerto 3000)
 npm run lint              # ESLint Flat Config + validación de sintaxis y ciclos ESM
 npm test                  # Suites unitarias y Vitest (excluye tests/integration)
 npm run test:vitest       # Ejecutar únicamente suites unitarias Vitest
-npm run test:integration  # Pruebas RLS reales contra Supabase aislado (falla explícitamente si faltan variables TEST_*)
+node tests/integration/local/run.js  # Inicia el entorno efímero y ejecuta npm run test:integration
 npm run build             # Compilación de producción (dist/)
 npm audit --json          # Avisos conocidos del registro npm
 ```
@@ -126,15 +127,15 @@ La Edge Function se comprueba por separado con Deno 2.5.6. Los comandos, la lín
 
 ## 🌐 7. Variables de Entorno e Integración RLS
 
-Configurar `.env` a partir de `.env.example`:
+Para el frontend, configurar `.env` a partir de `.env.example`. Para integración usar [la guía de Fase 3](docs/fase-03.md) y el orquestador local desde la raíz. El orquestador genera las variables de prueba por ejecución y omite los archivos de entorno.
 
 | Variable | Descripción |
 | :--- | :--- |
 | `VITE_SUPABASE_URL` | URL base del proyecto en Supabase (obligatoria en producción). |
 | `VITE_SUPABASE_ANON_KEY` | Clave pública (`anon`) para el cliente Supabase (jamás usar `service_role` ni `sb_secret_`). |
 | `VITE_ENABLE_MOCK` | Habilita el cliente local demostrativo (`true`/`false`); en producción permanece deshabilitado por defecto salvo opt-in explícito. |
-| `TEST_SUPABASE_URL` / `TEST_SUPABASE_ANON_KEY` | URL y clave pública de un **proyecto aislado de pruebas** para `npm run test:integration` (bloqueado si coincide con `VITE_SUPABASE_URL`). |
-| `TEST_ADMIN_*`, `TEST_OPERADOR_*`, `TEST_LECTOR_*`, `TEST_INACTIVO_*`, `TEST_DESARROLLADOR_*` | Credenciales (`_EMAIL` y `_PASSWORD`) obligatorias en la instancia aislada para validar permisos reales `SELECT`/`INSERT`/`UPDATE`/`DELETE` por rol y aislamiento de auditoría. |
+| `TEST_SUPABASE_URL` / `TEST_SUPABASE_ANON_KEY` | Origen de loopback y clave pública temporal. |
+| `TEST_ADMIN_*`, `TEST_OPERADOR_*`, `TEST_LECTOR_*`, `TEST_INACTIVO_*`, `TEST_DESARROLLADOR_*` | Cuentas sintéticas temporales. El proceso de pruebas recibe los pares `_EMAIL` y `_PASSWORD` en memoria. |
 
 ---
 

@@ -538,7 +538,7 @@ export function renderizarTablaAuditoria() {
             badgeOp = `<span class="ui-badge ui-badge-neutral">${escaparHTML(a.operacion || '-')}</span>`;
         }
 
-        let usuarioTexto = escapeHTML(a.usuario_nombre || a.usuario_email || 'Sistema');
+        let usuarioTexto = escapeHTML(a.usuario_nombre || a.usuario_email || (a.usuario_id ? String(a.usuario_id).slice(0, 8) + '…' : 'Sistema'));
         if (a.usuario_documento) {
             usuarioTexto += ` <span class="text-xs text-slate-500 font-mono-tabular">(${escaparHTML(a.usuario_documento)})</span>`;
         }

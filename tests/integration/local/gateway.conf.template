@@ -1,0 +1,37 @@
+server {
+    listen 8080;
+    access_log off;
+    resolver 127.0.0.11 valid=5s;
+    location = /instance { return 200 "${INSTANCE_ID}"; }
+    location = /fault-status {
+        if (-f /faults/PUT) { return 503; }
+        if (-f /faults/PATCH) { return 503; }
+        return 204;
+    }
+    # Simula indisponibilidad de Auth únicamente durante la prueba de fallo parcial.
+    location ~ ^/auth/v1/admin/users/.+ {
+        if (-f /faults/$request_method) { return 503 '{"message":"Fixture: Auth no disponible"}'; }
+        rewrite ^/auth/v1/(.*)$ /$1 break;
+        proxy_pass http://auth:9999;
+    }
+    location /auth/v1/ {
+        rewrite ^/auth/v1/(.*)$ /$1 break;
+        proxy_pass http://auth:9999;
+    }
+    # Solo los PATCH de perfiles. Las lecturas de verificación pasan a PostgREST.
+    location = /rest/v1/profiles {
+        if (-f /faults/$request_method) { return 503 '{"message":"Fixture: profiles no disponible"}'; }
+        set $rest http://rest:3000;
+        rewrite ^/rest/v1/(.*)$ /$1 break;
+        proxy_pass $rest;
+    }
+    location /rest/v1/ {
+        set $rest http://rest:3000;
+        rewrite ^/rest/v1/(.*)$ /$1 break;
+        proxy_pass $rest;
+    }
+    location /functions/v1/gestion-usuarios {
+        set $edge http://edge:9000;
+        proxy_pass $edge;
+    }
+}

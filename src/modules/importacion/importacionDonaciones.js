@@ -6,7 +6,7 @@ import { ejecutarVerificacionSegundoPlano } from '../../services/backgroundCheck
 import * as donantesService from '../../services/donantesService.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import {
-    MAX_FILAS_IMPORTACION,
+    MAX_FILAS_IMPORTACION, MAX_BYTES_IMPORTACION, OPCIONES_LECTURA_EXCEL, validarHojaImportada, csvConErrores,
     LIMITES_LONGITUD_IMPORTACION,
     sanitizarTextoImportado,
     validarLongitudMaxima,
@@ -310,7 +310,7 @@ export async function descargarPlantillaDonaciones() {
         mostrarNotificacion('exito', 'Plantilla Descargada', 'Se descargó la plantilla de donaciones en formato CSV.');
     } catch (error) {
         console.error('Error al generar la plantilla:', error);
-        mostrarNotificacion('peligro', 'Error de Descarga', error.message || 'No se pudo descargar la plantilla.');
+        mostrarNotificacion('peligro', 'Error de Descarga', 'No se pudo descargar la plantilla.');
     }
 }
 
@@ -344,8 +344,8 @@ export function initImportacionDonaciones(config) {
             const { valid, errors, missing } = validateRows(rows, cfg.getDonantes?.(), cfg.getDonaciones?.());
             if (missing.length) throw new Error(`Faltan columnas obligatorias: ${missing.join(', ')}`);
             renderPreview(valid, errors);
-        } catch (error) {
-            cfg.mostrarNotificacion?.('peligro', 'Archivo inválido', error.message || 'No se pudo procesar el archivo.');
+        } catch {
+            cfg.mostrarNotificacion?.('peligro', 'Archivo inválido', 'Comprueba las columnas, el límite de 10 MiB y que el archivo contenga valores sin fórmulas.');
         } finally {
             input.value = '';
         }
@@ -382,6 +382,7 @@ let current = { valid: [], errors: [] };
 let importacionEnCurso = false;
 
 async function readFile(file) {
+    if (file.size > MAX_BYTES_IMPORTACION) throw new Error('Archivo demasiado grande.');
     const ext = file.name.toLowerCase().split('.').pop();
     if (ext === 'csv') {
         let parser = typeof window !== 'undefined' && window.Papa ? window.Papa : null;
@@ -393,14 +394,19 @@ async function readFile(file) {
             }
         }
         return await new Promise((resolve, reject) => {
-            parser.parse(file, { header: true, skipEmptyLines: true, complete: r => resolve(r.data), error: reject });
+            parser.parse(file, {
+                header: true, skipEmptyLines: true, preview: MAX_FILAS_IMPORTACION * 2 + 1,
+                complete: r => csvConErrores(r) ? reject(new Error('CSV inválido.')) : resolve(r.data),
+                error: reject
+            });
         });
     }
     if (['xlsx','xls'].includes(ext)) {
         const buffer = await file.arrayBuffer();
         const x = await cargarXLSX();
-        const book = x.read(buffer, { type: 'array', cellDates: true });
+        const book = x.read(buffer, { ...OPCIONES_LECTURA_EXCEL });
         const sheet = book.Sheets[book.SheetNames[0]];
+        validarHojaImportada(sheet, x);
         return x.utils.sheet_to_json(sheet, { defval: '' });
     }
     throw new Error('Formato no compatible. Usa CSV, XLSX o XLS.');
@@ -664,7 +670,7 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
     } catch (error) {
         console.error('Error en importación de donaciones:', error);
         const infoError = clasificarErrorSupabase(error);
-        mostrarNotificacion?.('peligro', infoError.titulo || 'Error de Importación', infoError.mensaje || error.message || 'No se pudo completar la importación.');
+        mostrarNotificacion?.('peligro', infoError.titulo || 'Error de Importación', infoError.mensaje || 'No se pudo completar la importación.');
     } finally {
         importacionEnCurso = false;
         if (button) {

@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      retries: 30
+  auth:
+    image: public.ecr.aws/supabase/gotrue:v2.177.0@sha256:6a916b47af0386b7e0152ca84f3d45d050bf056e449a75a5460b48742fd67822
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: http://127.0.0.1:9999
+      GOTRUE_SITE_URL: http://localhost:3000
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://auth_owner:${DB_PASSWORD}@db:5432/postgres?sslmode=disable
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?}
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+  rest:
+    image: public.ecr.aws/supabase/postgrest:v12.2.12@sha256:5f4ce744539bbba786b4e24dbbd95bdb2a956dcf568c5374995a0ff4a68f5bd2
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${DB_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET:?}
+  edge:
+    image: ${EDGE_IMAGE:-public.ecr.aws/supabase/edge-runtime:v1.69.15@sha256:a0a19171f8a5dcc27384056db83c6c0c73c5beb44f3e54f3b2ca3d77c43e2b45}
+    volumes:
+      - ${BUNDLE_DIR:?}:/test:ro
+    command: ["start", "--main-service", "/test", "--port", "9000"]
+    environment:
+      SUPABASE_URL: http://gateway:8080
+      SUPABASE_SERVICE_ROLE_KEY: ${LOCAL_SERVICE:?}
+      SUPABASE_ANON_KEY: ${LOCAL_ANON:?}
+  gateway:
+    image: nginx:alpine@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb
+    ports: ["127.0.0.1::8080"]
+    networks: [default, entry]
+    environment:
+      INSTANCE_ID: ${INSTANCE_ID:?}
+    volumes:
+      - ${FAULT_DIR:?}:/faults:ro
+      - ./gateway.conf.template:/etc/nginx/templates/default.conf.template:ro
+networks:
+  entry: {}
+  default:
+    internal: true

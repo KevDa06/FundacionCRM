@@ -765,8 +765,16 @@ class MockQueryBuilder {
         return !matches;
       });
 
+      const removed = list.filter(item => !remaining.includes(item));
+      if (this.isSingle && removed.length !== 1) return { data: null, error: { code: 'PGRST116' } };
+      if (this.tableName === 'donantes') {
+        const ids = new Set(removed.map(item => item.id));
+        for (const table of ['donaciones', 'recordatorios_donacion']) {
+          setTableData(table, getTableData(table).filter(item => !ids.has(item.donante_id)));
+        }
+      }
       setTableData(this.tableName, remaining);
-      return { data: null, error: null };
+      return { data: this.isSingle ? { id: removed[0].id } : null, error: null };
     }
 
     return { data: null, error: null };

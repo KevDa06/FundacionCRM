@@ -93,12 +93,8 @@ export function sanitizarValorExcel(valor) {
     if (valor === null || valor === undefined) return '';
     if (typeof valor === 'number' || typeof valor === 'boolean') return valor;
     const str = String(valor);
-    if (str.length > 0) {
-        const primerChar = str.charAt(0);
-        if (primerChar === '=' || primerChar === '+' || primerChar === '-' || primerChar === '@' || primerChar === '\t' || primerChar === '\r') {
-            return `'${str}`;
-        }
-    }
+    // Conservar el contenido como texto incluso tras espacios o marcas invisibles.
+    if (/^[\t\r\n]|^[\s\p{Cf}]*[=+@-]/u.test(str)) return `'${str}`;
     return str;
 }
 

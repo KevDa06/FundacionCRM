@@ -46,7 +46,7 @@ export async function eliminar(id) {
         const { error } = await supabaseClient
             .from('destinaciones')
             .delete()
-            .eq('id', id);
+            .eq('id', id).select('id').single();
 
         return { error: error ? clasificarErrorSupabase(error) : null };
     } catch (error) {

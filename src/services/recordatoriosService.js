@@ -125,7 +125,7 @@ export const actualizarEstadoRecordatorio = (id, nuevoEstado) => {
             estado_recordatorio: nuevoEstado,
             updated_at: new Date().toISOString()
         })
-        .eq('id', id);
+        .eq('id', id).select('id').single();
 };
 
 // 5. Eliminar un recordatorio por su ID
@@ -133,7 +133,7 @@ export const eliminarRecordatorio = (id) => {
     return supabaseClient
         .from('recordatorios_donacion')
         .delete()
-        .eq('id', id);
+        .eq('id', id).select('id').single();
 };
 
 // Alias para compatibilidad

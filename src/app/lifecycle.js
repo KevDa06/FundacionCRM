@@ -187,7 +187,7 @@ export async function ejecutarArranqueAplicacion(hooks = {}) {
             if (epochArranque !== getSesionEpoch()) return;
 
             if (!perfil || perfil.activo === false) {
-                await cerrarSesionAuth();
+                await cerrarSesionAuth({ scope: 'local' });
                 limpiarDatosSesion();
                 const lockScreen = document.getElementById('lock-screen');
                 if (lockScreen) lockScreen.classList.remove('hidden');

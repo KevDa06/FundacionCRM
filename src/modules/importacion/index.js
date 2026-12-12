@@ -11,13 +11,14 @@ import { obtenerFechaActualLocal, normalizarFechaNacimiento } from '../../utils/
 import {
     validarEmail,
     validarTelefono,
-    MAX_FILAS_IMPORTACION,
+    MAX_FILAS_IMPORTACION, MAX_BYTES_IMPORTACION, OPCIONES_LECTURA_EXCEL, validarHojaImportada, csvConErrores,
     LIMITES_LONGITUD_IMPORTACION,
     sanitizarTextoImportado,
     validarLongitudMaxima,
     validarMontoImportacion,
     validarFechaImportacion
 } from '../../utils/validation.js';
+import { getSesionEpoch, permiteDescargarInforme } from '../../services/auth.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { initImportacionDonaciones } from './importacionDonaciones.js';
@@ -56,6 +57,11 @@ async function cargarPapaParse() {
 
 let erroresImportacionActuales = [];
 
+export function limpiarReporteImportacion() {
+    erroresImportacionActuales = [];
+    if (typeof document !== 'undefined') document.getElementById('modal-reporte-errores')?.replaceChildren?.();
+}
+
 export function getErroresImportacion() {
     return erroresImportacionActuales;
 }
@@ -92,6 +98,8 @@ function obtenerCriteriosExportacion(tipo) {
 }
 
 export async function exportarExcel(tipo) {
+    const epoch = getSesionEpoch();
+    if (!['donantes', 'donaciones'].includes(tipo)) return;
     if (!tienePermiso('exportar_excel')) {
         return mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para exportar información a Excel.');
     }
@@ -172,6 +180,10 @@ export async function exportarExcel(tipo) {
         if (!libro) {
             mostrarNotificacion('peligro', 'Error de Exportación', 'No se pudo generar el libro de Excel.');
             return;
+        }
+        if (!await permiteDescargarInforme(epoch)) {
+            mostrarNotificacion('peligro', 'Acceso denegado', 'Verifica tu sesión y los permisos de exportación.');
+            return false;
         }
         const ok = descargarExcel(`Reporte_${tipo.toUpperCase()}_${obtenerFechaActualLocal()}.xlsx`, libro, x);
         if (ok) {
@@ -342,6 +354,10 @@ export async function procesarImportacionArchivo(event, onCompletado) {
     const archivo = event.target.files[0];
     if (!archivo) return;
 
+    if (archivo.size > MAX_BYTES_IMPORTACION) {
+        event.target.value = '';
+        return mostrarNotificacion('peligro', 'Archivo demasiado grande', 'El tamaño máximo de importación es 10 MiB.');
+    }
     const nombreLower = archivo.name.toLowerCase();
     const esCSV = nombreLower.endsWith('.csv');
     const esExcel = nombreLower.endsWith('.xlsx') || nombreLower.endsWith('.xls');
@@ -365,10 +381,12 @@ export async function procesarImportacionArchivo(event, onCompletado) {
                 return;
             }
             parser.parse(archivo, {
-                header: true,
+                header: true, preview: MAX_FILAS_IMPORTACION * 2 + 1,
                 skipEmptyLines: true,
                 transformHeader: h => h.trim(),
-                complete: (resultados) => finalizarImportacionDonantes(resultados.data, event, onCompletado),
+                complete: (resultados) => csvConErrores(resultados)
+                    ? manejarErrorLecturaArchivo(event)
+                    : finalizarImportacionDonantes(resultados.data, event, onCompletado),
                 error: () => manejarErrorLecturaArchivo(event)
             });
         } catch (err) {
@@ -387,8 +405,9 @@ export async function procesarImportacionArchivo(event, onCompletado) {
             const lector = new FileReader();
             lector.onload = (e) => {
                 try {
-                    const libro = x.read(e.target.result, { type: 'array', cellDates: true });
+                    const libro = x.read(e.target.result, { ...OPCIONES_LECTURA_EXCEL });
                     const hoja = libro.Sheets[libro.SheetNames[0]];
+                    validarHojaImportada(hoja, x);
                     const filas = x.utils.sheet_to_json(hoja, { defval: '', raw: false });
                     finalizarImportacionDonantes(filas, event, onCompletado);
                 } catch (_err) {
@@ -555,11 +574,11 @@ export function validarYPrepararImportacionDonantes(filas, documentosExistentes 
 
         // Validaciones estrictas de formato/tipo cuando se provee el dato
         if (correo && !validarEmail(correo)) {
-            errores.push({ fila: numFila, causa: 'Correo inválido', detalle: `El correo "${correo}" no tiene un formato válido.` });
+            errores.push({ fila: numFila, causa: 'Correo inválido', detalle: `El correo no tiene un formato válido.` });
             return;
         }
         if (telefono && !validarTelefono(telefono)) {
-            errores.push({ fila: numFila, causa: 'Teléfono inválido', detalle: `El teléfono "${telefono}" no tiene un formato válido (7 a 15 dígitos).` });
+            errores.push({ fila: numFila, causa: 'Teléfono inválido', detalle: `El teléfono no tiene un formato válido (7 a 15 dígitos).` });
             return;
         }
 
@@ -567,7 +586,7 @@ export function validarYPrepararImportacionDonantes(filas, documentosExistentes 
         if (fechaNacRaw) {
             fechaNacValida = normalizarFechaNacimiento(fechaNacRaw);
             if (!fechaNacValida) {
-                errores.push({ fila: numFila, causa: 'Fecha de nacimiento inválida', detalle: `La fecha "${fechaNacRaw}" no es válida o está en el futuro.` });
+                errores.push({ fila: numFila, causa: 'Fecha de nacimiento inválida', detalle: `La fecha no es válida o está en el futuro.` });
                 return;
             }
         }
@@ -601,7 +620,7 @@ export function validarYPrepararImportacionDonantes(filas, documentosExistentes 
                 errores.push({
                     fila: numFila,
                     causa: 'Documento duplicado',
-                    detalle: `El documento "${documentoFinal}" ya existe en el sistema o en el archivo. Se omitió esta fila para evitar errores de clave única.`
+                    detalle: `El documento ya existe en el sistema o en el archivo. Se omitió esta fila para evitar errores de clave única.`
                 });
                 return;
             }
@@ -674,21 +693,21 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
         const donantesInsertados = Array.isArray(resInsert?.data) ? resInsert.data : (resInsert?.data ? [resInsert.data] : []);
 
         if (resInsert?.duplicadosOmitidos?.length) {
-            resInsert.duplicadosOmitidos.forEach(dup => {
+            resInsert.duplicadosOmitidos.forEach(_dup => {
                 errores.push({
                     fila: '-',
                     causa: 'Documento ya existente en BD',
-                    detalle: `El donante "${dup.item?.nombre || 'Sin nombre'}" (${dup.item?.documento || 'Sin doc'}) ya estaba en la base de datos.`
+                    detalle: 'Ya existe un donante para ese documento.'
                 });
             });
         }
 
         if (resInsert?.fallidos?.length) {
-            resInsert.fallidos.forEach(f => {
+            resInsert.fallidos.forEach(_f => {
                 errores.push({
                     fila: '-',
                     causa: 'Error al registrar donante',
-                    detalle: `No se pudo insertar "${f.item?.nombre || 'Sin nombre'}": ${f.motivo || 'Error desconocido'}`
+                    detalle: 'No se pudo guardar el registro. Verifica los campos.'
                 });
             });
         }
@@ -757,7 +776,7 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
     } catch (err) {
         console.error('Error al importar donantes:', err);
         const infoError = clasificarErrorSupabase(err);
-        mostrarNotificacion('peligro', infoError.titulo || 'Error de Importación', infoError.mensaje || err.message || 'No se pudo completar la importación.');
+        mostrarNotificacion('peligro', infoError.titulo || 'Error de Importación', infoError.mensaje || 'No se pudo completar la importación.');
     } finally {
         const statusEl = document.getElementById('status-db');
         if (statusEl) statusEl.innerText = 'Sistema en línea';
@@ -782,18 +801,18 @@ export function mostrarModalReporteErrores(mensajeResumen) {
                     <h3 class="font-bold text-lg text-slate-800">Reporte de Errores / Observaciones</h3>
                     <p class="text-xs text-slate-500 mt-1">${escaparHTML(mensajeResumen)}</p>
                 </div>
-                <button type="button" onclick="cerrarModalReporteErrores()" class="ui-icon-btn" aria-label="Cerrar reporte de errores">
+                <button type="button" data-reporte="cerrar" class="ui-icon-btn" aria-label="Cerrar reporte de errores">
                     <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
                 </button>
             </div>
 
             <div class="p-6 flex flex-col bg-white gap-4">
                 <div class="shrink-0 flex gap-2">
-                    <input type="text" id="buscar-error-reporte" onkeyup="filtrarErroresReporte()" placeholder="Buscar por fila, motivo o detalle..." class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 shadow-sm">
-                    <button onclick="abrirReporteEnNuevaVentana()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-slate-200 transition-colors" title="Abrir en pantalla completa">
+                    <input type="text" id="buscar-error-reporte" placeholder="Buscar por fila, motivo o detalle..." class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 shadow-sm">
+                    <button data-reporte="abrir" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-slate-200 transition-colors" title="Abrir en pantalla completa">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i> Nueva ventana
                     </button>
-                    <button onclick="descargarReporteErroresTXT()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-slate-200 transition-colors" title="Guardar como TXT">
+                    <button data-reporte="descargar" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-slate-200 transition-colors" title="Guardar como TXT">
                         <i class="fa-solid fa-download"></i> TXT
                     </button>
                 </div>
@@ -814,13 +833,18 @@ export function mostrarModalReporteErrores(mensajeResumen) {
             </div>
 
             <div class="p-5 border-t border-slate-100 flex justify-end bg-slate-50 shrink-0">
-                <button onclick="cerrarModalReporteErrores()" class="px-6 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-sm rounded-xl transition-colors shadow-md">
+                <button data-reporte="cerrar" class="px-6 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-sm rounded-xl transition-colors shadow-md">
                     Cerrar Reporte
                 </button>
             </div>
         </div>
     `;
 
+    modal.querySelector?.('#buscar-error-reporte')?.addEventListener('input', filtrarErroresReporte);
+    const acciones = { cerrar: cerrarModalReporteErrores, abrir: abrirReporteEnNuevaVentana, descargar: descargarReporteErroresTXT };
+    modal.querySelectorAll?.('[data-reporte]').forEach(boton => {
+        boton.addEventListener('click', acciones[boton.dataset.reporte]);
+    });
     renderizarFilasErrores(erroresImportacionActuales);
     modal.classList.remove('hidden');
 }
@@ -882,23 +906,25 @@ export function cerrarModalReporteErrores() {
 }
 
 export function descargarReporteErroresTXT() {
-    if (!erroresImportacionActuales.length) return;
+    if (!tienePermiso('exportar_excel') || !erroresImportacionActuales.length) return;
     const contenido = erroresImportacionActuales.map(e => `[Fila ${e.fila}] ${e.causa}: ${e.detalle}`).join('\n');
     const blob = new Blob([contenido], { type: 'text/plain;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = `Reporte_Errores_Importacion_${obtenerFechaActualLocal()}.txt`;
     link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 export function abrirReporteEnNuevaVentana() {
-    if (!erroresImportacionActuales.length) return;
+    if (!tienePermiso('exportar_excel') || !erroresImportacionActuales.length) return;
     const win = window.open('', '_blank', 'width=800,height=600');
     if (!win) {
         mostrarNotificacion('alerta', 'Ventana Bloqueada', 'El navegador bloqueó la ventana emergente. Puedes revisar el reporte en el modal o descargarlo en TXT.');
         return;
     }
 
+    win.opener = null;
     const doc = win.document;
     doc.title = 'Reporte de Errores de Importación';
     doc.head.innerHTML = '';

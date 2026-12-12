@@ -373,17 +373,17 @@ export async function guardarUsuario() {
     try {
         const { error } = await usuariosService.crearUsuario({ nombre, documento, password, rol });
         if (error) {
-            const errInfo = clasificarErrorSupabase(error);
-            mostrarNotificacion('peligro', errInfo.titulo || 'Error al crear', errInfo.mensaje);
+            mostrarNotificacion('peligro', error.titulo || 'Error al crear', error.mensaje);
+            if (error.codigo === 'PARCIAL') await cargarYRenderizarUsuarios();
             return;
         }
 
         cerrarModal('modal-usuario');
-        mostrarNotificacion('exito', 'Usuario Creado', `La cuenta para ${nombre} (Doc: ${documento}) ha sido habilitada exitosamente.`);
+        mostrarNotificacion('exito', 'Usuario Creado', 'Se habilitó la nueva cuenta.');
         await cargarYRenderizarUsuarios();
     } catch (err) {
         console.error('Error inesperado al crear usuario:', err);
-        mostrarNotificacion('peligro', 'Error Inesperado', err?.mensaje || err?.message || 'Error al procesar la solicitud.');
+        mostrarNotificacion('peligro', 'Error Inesperado', 'Error al procesar la solicitud.');
     } finally {
         if (btnGuardar) {
             btnGuardar.disabled = false;
@@ -462,10 +462,10 @@ export async function confirmarCambiarRol() {
     }
 
     try {
-        const { error } = await usuariosService.cambiarRolUsuario(id, nuevoRol);
+        const ejecutar = version => usuariosService.cambiarRolUsuario(id, nuevoRol, version);
+        const { error } = await ejecutar(target.updated_at);
         if (error) {
-            const errInfo = clasificarErrorSupabase(error);
-            mostrarNotificacion('peligro', errInfo.titulo || 'Error al cambiar rol', errInfo.mensaje);
+            await informarCambioPendiente(error, ejecutar, 'rol');
             return;
         }
 
@@ -565,10 +565,9 @@ export async function confirmarCambiarPassword() {
     }
 
     try {
-        const { error } = await usuariosService.cambiarPasswordUsuario(id, nuevaPassword);
+        const { error } = await usuariosService.cambiarPasswordUsuario(id, nuevaPassword, target.updated_at);
         if (error) {
-            const errInfo = clasificarErrorSupabase(error);
-            mostrarNotificacion('peligro', errInfo.titulo || 'Error al actualizar', errInfo.mensaje);
+            mostrarNotificacion('peligro', error.titulo || 'Error al actualizar', error.mensaje);
             return;
         }
 
@@ -587,6 +586,28 @@ export async function confirmarCambiarPassword() {
             }
         }
     }
+}
+
+// Ofrecer un solo reintento explícito del mismo objetivo, nunca invertir
+// el estado recién leído. El servidor revalida sesión, jerarquía y versión.
+async function informarCambioPendiente(error, ejecutar, campo) {
+    await cargarYRenderizarUsuarios();
+    if (!error.version) {
+        mostrarNotificacion('peligro', error.titulo, error.mensaje);
+        return;
+    }
+    // Dejar cerrar el diálogo anterior antes de reutilizar la confirmación.
+    setTimeout(() => mostrarNotificacion('peligro', error.titulo,
+        error.mensaje + ' ¿Reintentar el mismo cambio de ' + campo + '?', async () => {
+            const resultado = await ejecutar(error.version);
+            if (resultado.error) {
+                mostrarNotificacion('peligro', resultado.error.titulo, resultado.error.mensaje);
+            } else {
+                mostrarNotificacion('exito', 'Cuenta sincronizada', 'Se confirmó el cambio de ' + campo + '.');
+                if (campo === 'rol') cerrarModal('modal-cambiar-rol');
+            }
+            await cargarYRenderizarUsuarios();
+        }), 0);
 }
 
 export function alternarEstadoUsuario(id, estaActivo, nombre) {
@@ -615,10 +636,10 @@ export function alternarEstadoUsuario(id, estaActivo, nombre) {
         advertencia,
         async () => {
             try {
-                const { error } = await usuariosService.cambiarEstadoUsuario(id, nuevoEstado);
+                const ejecutar = version => usuariosService.cambiarEstadoUsuario(id, nuevoEstado, version);
+                const { error } = await ejecutar(target.updated_at);
                 if (error) {
-                    const errInfo = clasificarErrorSupabase(error);
-                    mostrarNotificacion('peligro', errInfo.titulo || 'Error de estado', errInfo.mensaje);
+                    await informarCambioPendiente(error, ejecutar, 'estado');
                     return;
                 }
 

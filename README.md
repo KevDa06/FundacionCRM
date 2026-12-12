@@ -2,6 +2,8 @@
 
 > **Plataforma web (SPA) para la administración centralizada de donantes y beneficiarios, trazabilidad de aportes financieros multimoneda, seguimiento periódico, prevención de deserción y control de acceso basado en roles (RBAC/RLS).**
 
+[Sistema de diseño, accesibilidad y capturas comparativas](docs/interfaz.md)
+
 ---
 
 ## 📌 1. Descripción del Proyecto

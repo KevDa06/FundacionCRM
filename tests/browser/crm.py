@@ -40,6 +40,32 @@ def login(page, role):
     expect(page.locator('#modal-resumen-inicio')).to_be_hidden()
 
 
+def notification_badge(page):
+    badge = page.locator('#badge-resumen-header')
+    expect(badge).to_be_visible()
+    expect(page.locator('#btn-resumen-header')).to_have_accessible_name(
+        'Abrir centro de notificaciones y resumen ' + badge.inner_text())
+    # El fondo opaco y el texto se convierten a sRGB incluso si CSS usa oklch.
+    contrast = badge.evaluate('''el => {
+        const ctx = document.createElement('canvas').getContext('2d');
+        function luminance(color) {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            const rgba = ctx.getImageData(0, 0, 1, 1).data;
+            if (rgba[3] !== 255) throw Error('Revisar la composición del fondo');
+            const [r, g, b] = Array.from(rgba, c => c / 255).map(c =>
+                c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        }
+        const style = getComputedStyle(el);
+        const fg = luminance(style.color), bg = luminance(style.backgroundColor);
+        return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+    }''')
+    assert contrast >= 4.5, contrast
+    print('Contraste del contador', round(contrast, 2), flush=True)
+
+
 def appearance(page):
     page.emulate_media(color_scheme='dark')
     root = page.locator('html')
@@ -54,9 +80,11 @@ def appearance(page):
     expect(page.locator('#input-password')).to_have_attribute('type', 'text')
     page.locator('#form-login [aria-pressed]').click()
     login(page, 'admin')
+    notification_badge(page)
     page.click('#header-user-badge')
     page.select_option('#account [data-appearance]', 'auto')
     expect(root).to_have_attribute('data-theme', 'dark')
+    notification_badge(page)
     page.keyboard.press('Escape')
     page.emulate_media(color_scheme='light')
     expect(root).to_have_attribute('data-theme', 'light')

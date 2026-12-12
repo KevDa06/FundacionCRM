@@ -10,6 +10,7 @@ let resizeListener = null;
 let scrollListener = null;
 let keydownListener = null;
 let rafRepositionId = null;
+let reajustes = [];
 
 function getRootContainer() {
     let root = document.getElementById('tutorial-system-root');
@@ -166,6 +167,9 @@ function posicionarElementosSpotlight(targetSelector, preferredPlacement) {
 }
 
 function desvincularListenersSpotlight() {
+    // Un paso anterior no debe reposicionar el resaltado de la nueva vista.
+    reajustes.forEach(id => clearTimeout(id));
+    reajustes = [];
     if (rafRepositionId) {
         if (typeof cancelAnimationFrame === 'function') {
             cancelAnimationFrame(rafRepositionId);
@@ -347,8 +351,7 @@ export function mostrarPasoSpotlight({
 
     // Posicionar inmediatamente y recalcular tras completar transiciones suaves
     posicionarElementosSpotlight(paso.target, paso.placement || 'bottom');
-    setTimeout(scheduleReposition, 240);
-    setTimeout(scheduleReposition, 460);
+    reajustes = [240, 460].map(ms => setTimeout(scheduleReposition, ms));
 
     if (popover) {
         popover.focus({ preventScroll: true });

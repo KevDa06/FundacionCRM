@@ -222,6 +222,19 @@ def roles(browser):
         assert page.is_visible('#btn-tab-herramientas') == (role != 'lector')
         page.click('#btn-abrir-tutorial')
         expect(page.locator('[data-tutorial-seccion="usuarios"]')).to_have_count(0)
+        if role == 'lector':
+            page.click('[data-tutorial-seccion="seguimiento"]')
+            for step in range(1, 5):
+                expect(page.locator('.tutorial-step-counter')).to_contain_text(f'Paso {step} de 4')
+                if step < 4:
+                    page.keyboard.press('ArrowRight')
+            # Al cambiar la subpestaña se oculta el objetivo anterior. Su último
+            # reajuste diferido no debe ocultar el paso de donantes ocasionales.
+            page.wait_for_timeout(350)
+            ring = page.locator('#tutorial-spotlight-ring')
+            assert ring.is_visible()
+            target = page.locator('#btn-subtab-ocasionales').bounding_box()
+            assert abs(ring.bounding_box()['x'] - target['x']) < 8
         page.close()
 
 

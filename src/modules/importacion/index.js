@@ -744,10 +744,13 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
                 });
 
                 if (payloadRecordatorios.length > 0) {
-                    await recordatoriosService.crearRecordatorio(payloadRecordatorios);
+                    const { error } = await recordatoriosService.crearRecordatorio(payloadRecordatorios);
+                    if (error) throw error;
                 }
             } catch (errRec) {
-                console.warn('Advertencia al vincular recordatorios automáticos de donantes:', errRec);
+                console.warn('No se pudieron confirmar los recordatorios importados:', errRec);
+                errores.push({ fila: '-', causa: 'Recordatorios sin confirmar',
+                    detalle: 'Verifica las fechas en los donantes guardados antes de crear recordatorios manualmente.' });
             }
         }
 

@@ -355,6 +355,7 @@ describe('Regresiones de Endurecimiento, Integridad y Rendimiento', () => {
             let payloadsInsertados = null;
             const fakeSupabase = {
                 from: () => ({
+                    select: () => ({ in: async () => ({ data: [], error: null }) }),
                     insert: async (payloads) => {
                         payloadsInsertados = payloads;
                         return { error: null };
@@ -370,7 +371,7 @@ describe('Regresiones de Endurecimiento, Integridad y Rendimiento', () => {
 
             expect(payloadsInsertados).toHaveLength(1);
             expect(payloadsInsertados[0].donante_id).toBe('uuid-real-bd-900');
-            expect(notif).toHaveBeenCalledWith('exito', 'Importación completada', expect.stringContaining('1 donación(es)'));
+            expect(notif).toHaveBeenCalledWith('exito', 'Importación confirmada', expect.stringContaining('1 donación(es)'));
         });
     });
 

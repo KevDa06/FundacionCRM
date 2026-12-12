@@ -153,3 +153,7 @@ git push --force --tags
 ```
 
 
+
+## Entrega institucional
+
+Consulta la [guía de arquitectura, operación y recuperación](docs/entrega-v1.md), las [instrucciones de validación administrada](docs/validacion-staging-pr5.md) y los [borradores de privacidad](docs/privacidad-borradores.md).

@@ -152,6 +152,29 @@ async function run() {
         assert.ok(suite?.assertionResults.length >= minimum, 'Inventario incompleto en ' + file);
     }
     if (counts.fallidas) process.exitCode = 1;
+    else if (process.env.CRM_ENSAYAR_RESTAURACION === '1') ensayarRestauracion();
+}
+
+function ensayarRestauracion() {
+    const db = ['exec', '-T', 'db'];
+    const leer = (nombre, query) => compose(
+        [...db, 'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', nombre], query
+    );
+    leer('postgres', `INSERT INTO public.donantes (nombre) VALUES ('Fixture respaldo');`);
+    const evidencia = `
+        SELECT count(*) FROM auth.users;
+        SELECT count(*) FROM public.profiles;
+        SELECT count(*) FROM public.donantes WHERE nombre = 'Fixture respaldo';
+        SELECT count(*) FROM pg_policies WHERE schemaname = 'public';
+        SELECT public.sesion_crm_vigente();
+    `;
+    const origen = leer('postgres', evidencia);
+    assert.match(origen, /^\d+\n\d+\n1\n21\nf$/);
+    const respaldo = compose([...db, 'pg_dump', '-U', 'postgres', '-d', 'postgres']);
+    compose([...db, 'createdb', '-U', 'postgres', 'crm_restaurada']);
+    compose([...db, 'psql', '-Xq', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'crm_restaurada'], respaldo + '\n');
+    assert.equal(leer('crm_restaurada', evidencia), origen);
+    console.log('Restauración local verificada: Auth, perfiles, donante sintético, políticas y RPC');
 }
 
 try {

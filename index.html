@@ -370,6 +370,7 @@
                             </div>
                         </div>
                         <div class="flex-1 min-h-[300px] w-full relative">
+                            <p id="estado-graficos-dashboard" role="status" class="text-sm text-slate-700"></p>
                             <canvas id="chart-recaudacion"></canvas>
                             <div id="dashboard-chart-recaudacion-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-white/95 rounded-lg text-center p-6">
                                 <div class="w-10 h-10 rounded-xl bg-slate-100 text-[#64748B] flex items-center justify-center mb-2">
@@ -1390,7 +1391,7 @@
         <div class="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-4xl flex flex-col overflow-hidden max-h-[90vh]">
             <div class="px-6 py-4 border-b border-[#E2E8F0] flex justify-between items-center bg-[#F8FAFC] shrink-0">
                 <div>
-                    <h3 id="titulo-modal-import-donaciones" class="font-bold text-[#0F172A] text-lg">Importar donaciones</h3>
+                    <h3 id="titulo-modal-import-donaciones" tabindex="-1" class="font-bold text-[#0F172A] text-lg">Importar donaciones</h3>
                     <p class="text-xs text-[#64748B] mt-0.5">Carga masiva desde CSV o Excel con validación previa.</p>
                 </div>
                 <button type="button" id="btn-cancelar-importacion-donaciones-x" class="ui-icon-btn touch-target-expand" aria-label="Cerrar">
@@ -1437,7 +1438,7 @@
                 <div id="progreso-import-donaciones" class="hidden rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-4 shrink-0">
                     <div class="flex justify-between text-xs font-semibold text-[#003B73]">
                         <span>Importando donaciones...</span>
-                        <span id="texto-progreso-import-donaciones" class="tabular-nums">0</span>
+                        <span id="texto-progreso-import-donaciones" role="status" aria-atomic="true" class="tabular-nums">0</span>
                     </div>
                     <div class="h-2 bg-[#DBEAFE] rounded-full mt-2.5 overflow-hidden">
                         <div class="h-full bg-[#2563EB] w-full transition-all duration-300"></div>

@@ -75,3 +75,18 @@ it('persiste tras cerrar sesión y conserva auditoría al eliminar con cascada',
         expect(logs.map(x => x.operacion).sort()).toEqual(['DELETE', 'INSERT']);
     }
 });
+
+it('reconcilia donaciones ya persistidas y registra solo las pendientes con RLS real', async () => {
+    const { guardarDonacionesImportadas } = await import('../../src/modules/importacion/conciliacion.js');
+    await withPerson('Fixture reintento', async id => {
+        const donation = { donante_id: id, fecha: '2025-03-05', monto: 15, moneda_aporte: 'COP' };
+        expect(await guardarDonacionesImportadas(clients.operador, [donation]))
+            .toEqual({ confirmadas: 1, nuevas: 1 });
+        expect(await guardarDonacionesImportadas(clients.operador, [donation, { ...donation, monto: 20 }]))
+            .toEqual({ confirmadas: 2, nuevas: 1 });
+        expect(await guardarDonacionesImportadas(clients.operador, [donation]))
+            .toEqual({ confirmadas: 1, nuevas: 0 });
+        const rows = await ok(clients.operador.from('donaciones').select('monto').eq('donante_id', id).order('monto'));
+        expect(rows.map(row => row.monto)).toEqual([15, 20]);
+    });
+});

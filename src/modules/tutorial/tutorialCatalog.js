@@ -550,7 +550,8 @@ export const TUTORIAL_SECCIONES = [
                 queEs: 'Carga decenas o cientos de donaciones desde un archivo Excel o CSV validando cada fila antes de guardar.',
                 comoUsar: [
                     'Primero descarga la "Plantilla" oficial para usar exactamente las columnas requeridas.',
-                    'Pulsa "Seleccionar Archivo", revisa la vista previa de válidos y errores, y confirma la importación.'
+                    'Pulsa "Seleccionar Archivo", revisa la vista previa de válidos y errores, y confirma la importación.',
+                    'Si se interrumpe la conexión, vuelve a seleccionar el mismo archivo sin editarlo. Revisa qué filas quedaron confirmadas.'
                 ],
                 ejemplo: 'Si recibes un extracto mensual de recaudos con 50 aportes, llénalos en la plantilla y súbelos en un solo paso.'
             },

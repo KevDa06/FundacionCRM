@@ -1,4 +1,6 @@
-# Walkthrough — Segunda fase de auditoría y estabilización de FundaciónCRM
+# Estabilización de FundaciónCRM · Evidencia histórica
+
+Registro de la segunda fase de auditoría. Refleja los comandos y las condiciones de aquel entorno. Para reproducir las comprobaciones actuales, consulta la [guía de integración](fase-03.md#repetir-el-ensayo) y la [matriz de calidad](calidad.md).
 
 # Security Summary
 

@@ -1,6 +1,34 @@
+# Dependencias y compilación
 node_modules/
 dist/
+dist-ssr/
+.vercel/
+supabase/.temp/
+
+# Configuración local
 .env
 .env.*
 !.env.example
+
+# Cachés, cobertura y resultados de pruebas
+.cache/
+.eslintcache
+.vite/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+coverage/
+test-results/
+playwright-report/
+
+# Logs y archivos temporales
+*.log
+*.tmp
+*.swp
 arbol.txt
+
+# Editor y sistema
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

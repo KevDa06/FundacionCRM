@@ -84,7 +84,7 @@ class Staging:
             raise Blocked(f"{label} falló ({reason})")
         return proc.stdout.strip()
 
-    def request(self, path, *, body=None, token=None, admin=False, allowed=(200,), prefer=None):
+    def request(self, method, path, *, body=None, token=None, admin=False, allowed=(200,), prefer=None):
         key = self.admin if admin else self.public
         headers = {"apikey": key, "Content-Type": "application/json"}
         if prefer:
@@ -92,7 +92,7 @@ class Staging:
         if token or key.startswith("eyJ"):
             headers["Authorization"] = "Bearer " + (token or key)
         payload = json.dumps(body).encode() if body is not None else None
-        request = Request(ORIGIN + path, headers=headers, data=payload)
+        request = Request(ORIGIN + path, headers=headers, data=payload, method=method)
         try:
             with self.http.open(request, timeout=15) as response:
                 require(response.status in allowed, "Respuesta HTTP inesperada")
@@ -114,22 +114,22 @@ class Staging:
               AND to_regclass('supabase_migrations.schema_migrations') IS NULL;
             """, "Inventario previo") == "t",
                 "Proyecto no vacío o con historial de migraciones. No se aplicó SQL de escritura.")
-        _, result = self.request("/auth/v1/admin/users?page=1&per_page=1", admin=True)
+        _, result = self.request("GET", "/auth/v1/admin/users?page=1&per_page=1", admin=True)
         require(result["users"] == [], "Auth Admin no confirma un proyecto vacío")
         print("Destino verificado: TLS, catálogo inicial y Auth Admin sin usuarios", flush=True)
 
     def login(self, email, password):
-        _, result = self.request("/auth/v1/token?grant_type=password",
+        _, result = self.request("POST", "/auth/v1/token?grant_type=password",
                                  body={"email": email, "password": password})
         return result
 
     def rpc(self, name, session):
-        _, result = self.request("/rest/v1/rpc/" + name,
+        _, result = self.request("POST", "/rest/v1/rpc/" + name,
                                  body={}, token=session["access_token"])
         return result
 
     def profile(self, uid, session):
-        _, result = self.request("/rest/v1/profiles?select=id,rol,activo&id=eq." + uid,
+        _, result = self.request("GET", "/rest/v1/profiles?select=id,rol,activo&id=eq." + uid,
                                  token=session["access_token"])
         return result
 
@@ -149,10 +149,12 @@ def validate(directory):
         staging.sql(file.read_text(), file.name)
         print(f"Aplicada {file.name}", flush=True)
 
-    email = f"crm-pr5-{uuid4().hex}@crm.example.org"
+    document = uuid4().hex
+    email = f"crm-pr5-{document}@crm.example.org"
     password = secrets.token_urlsafe(32)
-    _, user = staging.request("/auth/v1/admin/users", admin=True, allowed=(200, 201),
-                              body={"email": email, "password": password, "email_confirm": True})
+    _, user = staging.request("POST", "/auth/v1/admin/users", admin=True, allowed=(200, 201),
+                              body={"email": email, "password": password, "email_confirm": True,
+                                    "user_metadata": {"documento": document, "nombre": "Cuenta sintética PR5"}})
     uid = str(UUID(user["id"]))
     earlier = staging.login(email, password)
     require(earlier["user"]["id"] == uid, "Auth no devolvió la cuenta sintética esperada")
@@ -174,7 +176,7 @@ def validate(directory):
     print(f"Propietario verificado: {owner}", flush=True)
     # Esperar únicamente a que PostgREST publique la función nueva.
     for attempt in range(8):
-        status, result = staging.request("/rest/v1/rpc/sesion_crm_vigente", body={},
+        status, result = staging.request("POST", "/rest/v1/rpc/sesion_crm_vigente", body={},
                                          token=earlier["access_token"], allowed=(200, 404))
         if status == 200:
             require(result is True, "Sesión previa rechazada tras migrar")
@@ -186,21 +188,21 @@ def validate(directory):
     require(staging.profile(uid, earlier) == [{"id": uid, "rol": "operador", "activo": True}],
             "RLS no devolvió el perfil sintético esperado")
     token = earlier["access_token"]
-    _, rows = staging.request("/rest/v1/donantes?select=id", body={"nombre": "Sintético PR5"},
+    _, rows = staging.request("POST", "/rest/v1/donantes?select=id", body={"nombre": "Sintético PR5"},
                               token=token, allowed=(201,), prefer="return=representation")
     donor = str(UUID(rows[0]["id"]))
     donor_path = "/rest/v1/donantes?select=id&id=eq." + donor
     staging.role(uid, "lector")
     require(staging.rpc("current_user_role", earlier) == "lector", "El JWT conserva un rol obsoleto")
-    require(staging.request(donor_path, token=token)[1] == [{"id": donor}],
+    require(staging.request("GET", donor_path, token=token)[1] == [{"id": donor}],
             "El lector no puede consultar el donante sintético")
-    _, denied = staging.request("/rest/v1/donantes", body={"nombre": "Escritura rechazada"},
+    _, denied = staging.request("POST", "/rest/v1/donantes", body={"nombre": "Escritura rechazada"},
                                 token=token, allowed=(403,))
     require(denied.get("code") == "42501", "El rechazo de escritura no provino de permisos SQL")
     staging.role(uid, "lector", active=False)
     require(staging.rpc("current_user_role", earlier) is None
             and staging.profile(uid, earlier) == []
-            and staging.request(donor_path, token=token)[1] == [],
+            and staging.request("GET", donor_path, token=token)[1] == [],
             "Sesión anterior con acceso durante desactivación")
     staging.role(uid, "lector")
 
@@ -210,7 +212,7 @@ def validate(directory):
                 and staging.profile(uid, session) == [], "Sesión anterior con acceso tras reactivación")
 
     rejected(earlier)
-    status, refreshed = staging.request("/auth/v1/token?grant_type=refresh_token",
+    status, refreshed = staging.request("POST", "/auth/v1/token?grant_type=refresh_token",
                                         body={"refresh_token": earlier["refresh_token"]},
                                         allowed=(200, 400, 401, 403))
     if status == 200:
@@ -227,7 +229,7 @@ def validate(directory):
             and staging.profile(uid, fresh) == [{"id": uid, "rol": "lector", "activo": True}],
             "Un login nuevo no recuperó acceso al perfil")
     require(staging.rpc("current_user_role", fresh) == "lector", "Rol efectivo incorrecto en sesión nueva")
-    require(staging.request(donor_path, token=fresh["access_token"])[1] == [{"id": donor}],
+    require(staging.request("GET", donor_path, token=fresh["access_token"])[1] == [{"id": donor}],
             "El login nuevo no recuperó acceso al donante sintético")
     print("Validación dirigida aprobada: migración, Auth, RLS, rol, desactivación y reactivación", flush=True)
 

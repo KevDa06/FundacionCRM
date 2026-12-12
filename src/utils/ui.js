@@ -1,4 +1,4 @@
-import { escapeHTML, escaparAtributoJS } from './formatters.js';
+import { escapeHTML } from './formatters.js';
 
 /**
  * Control defensivo de botones con protección de doble envío (idempotencia),
@@ -63,10 +63,13 @@ export function crearBotonNombreDonanteHTML(donanteId, nombre, opciones = {}) {
         return `<div class="${classSegura}">${contenidoSeguro}</div>`;
     }
 
-    const idSeguro = escaparAtributoJS(donanteId);
-    const prefixValido = typeof onClickPrefix === 'string' && /^[a-zA-Z0-9_$.();\s]*$/.test(onClickPrefix)
-        ? onClickPrefix.trim()
-        : '';
-    const prefijo = prefixValido ? `${prefixValido} ` : '';
-    return `<button type="button" onclick="${escapeHTML(prefijo)}verDetalleDonante('${idSeguro}')" class="inline-flex items-center gap-1.5 max-w-full min-w-0 text-left ${classSegura} hover:text-[#003B73] hover:underline cursor-pointer transition-colors min-h-[28px] rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003B73]" title="${escapeHTML(title)}">${contenidoSeguro}</button>`;
+    const cerrarResumen = onClickPrefix === 'cerrarModalResumenInicio();';
+    return `<button type="button" data-ficha-donante="${escapeHTML(donanteId)}" data-cerrar-resumen="${cerrarResumen}" class="inline-flex items-center gap-1.5 max-w-full min-w-0 text-left ${classSegura} hover:text-[#003B73] hover:underline cursor-pointer transition-colors min-h-[28px] rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003B73]" title="${escapeHTML(title)}">${contenidoSeguro}</button>`;
+}
+
+export function abrirFichaDesdeBoton(boton, cerrar, abrir) {
+    const id = boton?.dataset?.fichaDonante;
+    if (!id) return;
+    if (boton.dataset.cerrarResumen === 'true') cerrar();
+    abrir(id);
 }

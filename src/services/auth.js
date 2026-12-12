@@ -1,4 +1,4 @@
-import { supabaseClient } from './supabase.js';
+import { supabaseClient, isMockActive } from './supabase.js';
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { ROL_OCULTO_SISTEMA } from '../config/constants.js';
 
@@ -424,14 +424,30 @@ export async function iniciarSesionConDocumento(documento, password, opciones = 
  * Cierra la sesión en Supabase Auth, invalida intentos previos en vuelo
  * y limpia el estado del usuario en memoria y almacenamiento local.
  */
-export async function cerrarSesion() {
+export async function cerrarSesion(opciones) {
     avanzarSesionEpoch();
     limpiarUsuarioActual();
     try {
-        await supabaseClient.auth.signOut();
+        await supabaseClient.auth.signOut(opciones);
     } catch (e) {
         console.error('Error al cerrar sesión:', e);
     }
     limpiarUsuarioActual();
 }
 
+
+// Revalidar en el servidor antes de descargar, también para informes en memoria.
+export async function permiteDescargarInforme(epoch = getSesionEpoch()) {
+    const actual = getUsuarioActual();
+    if (epoch !== getSesionEpoch() || !tienePermiso('exportar_excel')) return false;
+    if (isMockActive) return true;
+    try {
+        const { data, error } = await supabaseClient.auth.getSession();
+        if (error || !actual?.id || data.session?.user?.id !== actual.id) return false;
+        const rol = await supabaseClient.rpc('current_user_role');
+        return !rol.error && PERMISOS.exportar_excel.includes(rol.data) &&
+            epoch === getSesionEpoch() && getUsuarioActual()?.id === actual.id;
+    } catch {
+        return false;
+    }
+}

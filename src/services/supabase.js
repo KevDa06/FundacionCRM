@@ -208,7 +208,7 @@ export function resolverConfiguracionEntorno(params = {}) {
       };
     }
 
-    if (esCredencialSupabaseReal(envUrl, envKey)) {
+    if (esCredencialSupabaseReal(envUrl, envKey) && new URL(envUrl).protocol === 'https:') {
       return {
         url: normalizarUrlSupabase(envUrl),
         key: String(envKey).trim(),
@@ -424,18 +424,18 @@ export async function verificarConexionSupabase(timeoutMs = 5000) {
         ok: false,
         error: {
           message: 'Error de Conexión: No se pudo conectar con el servidor de base de datos.',
-          details: error.message || 'Error en respuesta de Supabase'
+          details: 'No se pudo recuperar la sesión.'
         }
       };
     }
 
     return { ok: true, isMock: false };
-  } catch (err) {
+  } catch {
     return {
       ok: false,
       error: {
         message: 'Error de Conexión: No se pudo conectar con el servidor de base de datos.',
-        details: err?.message || String(err)
+        details: 'No se pudo comprobar la conexión. Verifica la red y la configuración.'
       }
     };
   }

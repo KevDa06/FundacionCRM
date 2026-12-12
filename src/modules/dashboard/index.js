@@ -109,7 +109,7 @@ export function renderizarPanelPrioridadesDashboard(donacionesPorDonantePre = nu
             subtexto: `Compromiso: ${r.fecha_recordatorio}`,
             badgeClass: info.categoria === 'hoy' ? 'ui-badge-warn' : 'ui-badge-danger',
             badgeTexto: info.texto,
-            accionIr: "cambiarTab('alertas'); cambiarSubTabAlertas('recordatorios');",
+            accionIr: () => { window.cambiarTab('alertas'); window.cambiarSubTabAlertas('recordatorios'); },
             accionLabel: 'Ver agenda'
         });
     }
@@ -127,7 +127,7 @@ export function renderizarPanelPrioridadesDashboard(donacionesPorDonantePre = nu
                 subtexto: `Aporte esperado (${f.fechaEsperadaStr || '-'})`,
                 badgeClass: 'ui-badge-brand',
                 badgeTexto: f.diasFaltantes === 0 ? 'Hoy' : f.diasFaltantes === 1 ? 'Mañana' : `En ${f.diasFaltantes}d`,
-                accionIr: "irADonantesDesdeResumen('proximas3dias')",
+                accionIr: () => { window.irADonantesDesdeResumen('proximas3dias'); },
                 accionLabel: 'Ver donantes'
             });
         }
@@ -142,7 +142,7 @@ export function renderizarPanelPrioridadesDashboard(donacionesPorDonantePre = nu
                 subtexto: `Periodicidad ${d.periodicidad || 'fija'} · ${alerta.dias_ausencia} días sin aporte`,
                 badgeClass: 'ui-badge-danger',
                 badgeTexto: 'Retención',
-                accionIr: "cambiarTab('alertas'); cambiarSubTabAlertas('alertas');",
+                accionIr: () => { window.cambiarTab('alertas'); window.cambiarSubTabAlertas('alertas'); },
                 accionLabel: 'Atender'
             });
         }
@@ -160,7 +160,7 @@ export function renderizarPanelPrioridadesDashboard(donacionesPorDonantePre = nu
                 subtexto: dias === 0 ? 'Cumpleaños hoy' : dias === 1 ? 'Cumpleaños mañana' : `Cumple años en ${dias} días`,
                 badgeClass: dias === 0 ? 'ui-badge-warn' : 'ui-badge-success',
                 badgeTexto: dias === 0 ? 'Cumple hoy' : `En ${dias}d`,
-                accionIr: "cambiarTab('cumpleanos')",
+                accionIr: () => { window.cambiarTab('cumpleanos'); },
                 accionLabel: 'Felicitar'
             });
         }
@@ -197,12 +197,15 @@ export function renderizarPanelPrioridadesDashboard(donacionesPorDonantePre = nu
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 <span class="ui-badge ${escapeHTML(item.badgeClass)}">${escaparHTML(item.badgeTexto)}</span>
-                <button type="button" onclick="${escapeHTML(item.accionIr)}" class="btn btn-ghost btn-sm text-xs text-[#003B73]">
+                <button type="button" data-ir-prioridad class="btn btn-ghost btn-sm text-xs text-[#003B73]">
                     ${escaparHTML(item.accionLabel)}
                 </button>
             </div>
         </div>
     `).join('');
+    listaEl.querySelectorAll?.('[data-ir-prioridad]').forEach((boton, i) => {
+        boton.addEventListener('click', visibles[i].accionIr);
+    });
 }
 
 export function actualizarKPIs() {

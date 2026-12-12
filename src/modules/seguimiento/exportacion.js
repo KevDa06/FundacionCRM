@@ -13,6 +13,7 @@ import {
     TASAS_CAMBIO_DEFAULT,
     LOC_MONEDA_DEFAULT
 } from '../../utils/formatters.js';
+import { getSesionEpoch, permiteDescargarInforme } from '../../services/auth.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { formatearVinculacionesTexto } from '../../utils/vinculaciones.js';
@@ -196,6 +197,7 @@ export function construirLibroInformeSeguimiento({
  * @returns {boolean}
  */
 export async function generarInformeSeguimientoExcel(obtenerInfoPeriodoSeguimiento, calcularMetricasSeguimiento) {
+    const epoch = getSesionEpoch();
     if (!tienePermiso('exportar_excel')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para exportar informes de seguimiento.');
         return false;
@@ -228,6 +230,10 @@ export async function generarInformeSeguimientoExcel(obtenerInfoPeriodoSeguimien
         }
 
         const nombreArchivo = generarNombreArchivoSeguimiento(infoPeriodo);
+        if (!await permiteDescargarInforme(epoch)) {
+            mostrarNotificacion('peligro', 'Acceso denegado', 'Verifica tu sesión y los permisos de exportación.');
+            return false;
+        }
         const descargado = descargarExcel(nombreArchivo, libro, x);
 
         if (!descargado) {

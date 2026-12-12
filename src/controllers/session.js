@@ -18,6 +18,7 @@ import { actualizarUIPerfilUsuario, limpiarListaUsuarios } from '../modules/usua
 import { limpiarListaAuditoria } from '../modules/auditoria/index.js';
 import { limpiarEstadoTutorial } from '../modules/tutorial/index.js';
 import { resetearEstadoSeguimiento } from '../modules/seguimiento/index.js';
+import { limpiarReporteImportacion } from '../modules/importacion/index.js';
 import { resetearEstadoImportacionDonaciones } from '../modules/importacion/importacionDonaciones.js';
 import { resetearPaginacionDonantes } from '../modules/donantes/index.js';
 import { resetearPaginacionDonaciones } from '../modules/donaciones/index.js';
@@ -238,6 +239,7 @@ export function limpiarDatosSesion() {
     limpiarListaUsuarios();
     limpiarListaAuditoria();
     resetearEstadoImportacionDonaciones();
+    limpiarReporteImportacion();
     resetearPaginacionDonantes();
     resetearPaginacionDonaciones();
     limpiarEstadoSesion();
@@ -286,6 +288,8 @@ export function limpiarDatosSesion() {
     });
 
     const camposFiltro = [
+        'cambiar-pwd-nueva',
+        'usuario-password',
         'buscar-donante',
         'filtro-vinculacion-donante',
         'filtro-tipo-donante',

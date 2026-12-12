@@ -227,3 +227,27 @@ export function validarFechaImportacion(valor) {
 
     return { valido: true, fecha: iso, motivo: '' };
 }
+
+// Límites técnicos anteriores a la conversión a objetos. Leer una fila extra
+// permite detectar excesos sin importar un prefijo truncado como carga válida.
+export const MAX_BYTES_IMPORTACION = 10 * 1024 * 1024;
+export const OPCIONES_LECTURA_EXCEL = {
+    type: 'array', cellDates: true, cellHTML: false, cellFormula: true,
+    sheets: 0, sheetRows: MAX_FILAS_IMPORTACION * 2 + 2
+};
+
+export function validarHojaImportada(hoja, xlsx) {
+    if (!hoja?.['!ref']) throw new Error('Hoja vacía.');
+    const rango = xlsx.utils.decode_range(hoja['!fullref'] || hoja['!ref']);
+    if (rango.e.r > MAX_FILAS_IMPORTACION * 2 || rango.e.c >= 128) {
+        throw new Error('Hoja demasiado extensa.');
+    }
+    if (Object.values(hoja).some(celda => celda?.f || celda?.F)) {
+        throw new Error('Importa solo valores, sin fórmulas.');
+    }
+}
+
+export function csvConErrores(resultado) {
+    return Boolean(resultado.meta?.truncated || resultado.errors?.length ||
+        Object.keys(resultado.meta?.renamedHeaders || {}).length);
+}

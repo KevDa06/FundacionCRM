@@ -339,7 +339,7 @@ export const actualizar = (id, payload) => {
     return supabaseClient.from('donantes').update(saneado).eq('id', id);
 };
 
-export const eliminar = (id) => supabaseClient.from('donantes').delete().eq('id', id);
+export const eliminar = (id) => supabaseClient.from('donantes').delete().eq('id', id).select('id').single();
 
 export const buscarPorDocumento = (documento) => {
     const docTrim = String(documento || '').trim();

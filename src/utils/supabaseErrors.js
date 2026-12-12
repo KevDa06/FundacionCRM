@@ -90,6 +90,6 @@ export function clasificarErrorSupabase(error) {
         tipo: 'servidor',
         esRed: false,
         titulo: 'Error del Servidor',
-        mensaje: error.message || 'Ocurrió un error al procesar la solicitud en Supabase.'
+        mensaje: 'No se pudo confirmar la operación. Comprueba el estado del registro antes de reintentar.'
     };
 }

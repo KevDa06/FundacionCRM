@@ -4,7 +4,6 @@
  */
 import { store } from '../../state/store.js';
 import * as donantesService from '../../services/donantesService.js';
-import * as donacionesService from '../../services/donacionesService.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escapeHTML, escaparHTML, sanitizarUrlSegura, normalizarDocumento } from '../../utils/formatters.js';
@@ -427,16 +426,11 @@ export function confirmarEliminarDonante(id) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para eliminar donantes.');
         return;
     }
-    mostrarNotificacion('peligro', 'Eliminar Permanente', '¿Borrar este donante y sus transacciones asociadas?', async () => {
+    mostrarNotificacion('peligro', 'Eliminar Permanente', '¿Borrar permanentemente este donante, sus donaciones y sus recordatorios asociados?', async () => {
         if (store.eliminandoDonante) return;
         store.eliminandoDonante = true;
         try {
-            const { error: errDonaciones } = await donacionesService.eliminarPorDonante(id);
-            if (errDonaciones) {
-                const info = clasificarErrorSupabase(errDonaciones);
-                return mostrarNotificacion('peligro', info.titulo, 'No se pudieron eliminar las transacciones asociadas: ' + info.mensaje);
-            }
-
+            // Las claves foráneas existentes hacen la cascada en una sola transacción.
             const { error: errDonante } = await donantesService.eliminar(id);
             if (errDonante) {
                 const info = clasificarErrorSupabase(errDonante);

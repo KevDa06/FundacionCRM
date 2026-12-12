@@ -2,6 +2,7 @@
  * Servicio para gestión de usuarios, roles, contraseñas y auditoría en Supabase.
  * Control de jerarquía estricta, validaciones de seguridad y ejecución de Edge Functions.
  */
+import { validarNuevaPassword } from '../utils/credenciales.js';
 import { supabaseClient } from './supabase.js';
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { normalizarDocumento, getUsuarioActual, esUsuarioOcultoCRM } from './auth.js';
@@ -98,8 +99,9 @@ export async function crearUsuario({ nombre, documento, password, rol, email }) 
     if (emailLimpio && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpio)) {
         return { data: null, error: { titulo: 'Correo Inválido', mensaje: 'El correo electrónico proporcionado no tiene un formato válido.' } };
     }
-    if (!passwordLimpia || passwordLimpia.length < 6) {
-        return { data: null, error: { titulo: 'Contraseña Inválida', mensaje: 'La contraseña inicial debe tener al menos 6 caracteres.' } };
+    const errorPassword = validarNuevaPassword(passwordLimpia);
+    if (errorPassword) {
+        return { data: null, error: { titulo: 'Contraseña Inválida', mensaje: errorPassword } };
     }
     if (!['admin', 'operador', 'lector'].includes(rolNormalizado)) {
         return { data: null, error: { titulo: 'Rol Inválido', mensaje: 'El rol seleccionado no es válido.' } };
@@ -266,8 +268,9 @@ export async function cambiarEstadoUsuario(userId, activo, version) {
  */
 export async function cambiarPasswordUsuario(userId, nuevaPassword, version) {
     const passwordLimpia = String(nuevaPassword ?? '');
-    if (!passwordLimpia || passwordLimpia.length < 6) {
-        return { data: null, error: { titulo: 'Contraseña Inválida', mensaje: 'La contraseña debe tener al menos 6 caracteres.' } };
+    const errorPassword = validarNuevaPassword(passwordLimpia);
+    if (errorPassword) {
+        return { data: null, error: { titulo: 'Contraseña Inválida', mensaje: errorPassword } };
     }
 
     const currentUser = getUsuarioActual();

@@ -15,6 +15,12 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "http://localhost:3000"
 ];
 
+// Contar puntos de código como PostgreSQL y evitar el truncamiento de bcrypt.
+function passwordValida(valor: unknown): boolean {
+  return typeof valor === "string" && valor.length <= 72 &&
+    Array.from(valor).length >= 8 && new TextEncoder().encode(valor).length <= 72;
+}
+
 function getAllowedOrigins(): Set<string> {
   const extra = (Deno.env.get("ALLOWED_ORIGINS") || "")
     .split(",")
@@ -162,7 +168,7 @@ serve(async (req) => {
       const rol = (body.rol || "operador").trim().toLowerCase();
       const email = String(body.email || "").trim().toLowerCase() || documento + "@auth.fundacion.local";
       if (documento.length < 3 || !nombre || !roles.includes(rol) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-          typeof body.password !== "string" || body.password.length < 6) throw new Fallo("INVALIDA");
+          !passwordValida(body.password)) throw new Fallo("INVALIDA");
       for (const [campo, valor] of [["documento", documento], ["email", email]]) {
         const consulta = db.from("profiles").select("id");
         const { data, error } = await (campo === "email"
@@ -219,7 +225,7 @@ serve(async (req) => {
     await autorizar(db, user.id, actual);
     if (!alta && body.version !== undefined && actual.updated_at !== body.version) throw new Fallo("CONFLICTO");
     if (accion === "cambiar_password") {
-      if (typeof body.nuevaPassword !== "string" || body.nuevaPassword.length < 6) throw new Fallo("INVALIDA");
+      if (!passwordValida(body.nuevaPassword)) throw new Fallo("INVALIDA");
       const { data, error } = await db.auth.admin.updateUserById(id, { password: body.nuevaPassword });
       if (error || data.user?.id !== id) throw new Fallo(error?.status === 422 ? "INVALIDA" : "TEMPORAL");
       return exito({ userId: id });

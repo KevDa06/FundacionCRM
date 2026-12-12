@@ -1,6 +1,7 @@
 /**
  * Módulo de Gestión de Usuarios y Roles (Panel de Administrador)
  */
+import { validarNuevaPassword } from '../../utils/credenciales.js';
 import * as usuariosService from '../../services/usuariosService.js';
 import { getUsuarioActual, tienePermiso, puedeModificarUsuario, esUsuarioOcultoCRM } from '../../utils/permissions.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
@@ -356,9 +357,10 @@ export async function guardarUsuario() {
         return;
     }
 
-    if (!password || password.length < 6) {
-        mostrarErrorCampo(inputPwd, 'La contraseña debe tener como mínimo 6 caracteres.');
-        mostrarNotificacion('alerta', 'Contraseña débil', 'La contraseña inicial debe tener como mínimo 6 caracteres.');
+    const errorPassword = validarNuevaPassword(password);
+    if (errorPassword) {
+        mostrarErrorCampo(inputPwd, errorPassword);
+        mostrarNotificacion('alerta', 'Contraseña inválida', errorPassword);
         if (inputPwd) inputPwd.focus?.();
         return;
     }
@@ -541,9 +543,10 @@ export async function confirmarCambiarPassword() {
     const id = inputId ? inputId.value : '';
     const nuevaPassword = inputPwd ? String(inputPwd.value ?? '') : '';
 
-    if (!nuevaPassword || nuevaPassword.length < 6) {
-        mostrarErrorCampo(inputPwd, 'La contraseña debe tener al menos 6 caracteres.');
-        mostrarNotificacion('alerta', 'Contraseña débil', 'La nueva contraseña debe contener al menos 6 caracteres.');
+    const errorPassword = validarNuevaPassword(nuevaPassword);
+    if (errorPassword) {
+        mostrarErrorCampo(inputPwd, errorPassword);
+        mostrarNotificacion('alerta', 'Contraseña inválida', errorPassword);
         if (inputPwd) inputPwd.focus?.();
         return;
     }

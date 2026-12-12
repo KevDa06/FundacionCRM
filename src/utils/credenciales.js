@@ -47,3 +47,14 @@ export function esClavePrivilegiadaSupabase(key) {
 
   return false;
 }
+
+// Solo altas y restablecimientos. No transformar las credenciales de inicio de sesión.
+export function validarNuevaPassword(valor) {
+  if (typeof valor !== 'string' || Array.from(valor).length < 8) {
+    return 'La contraseña debe tener al menos 8 caracteres.';
+  }
+  if (new TextEncoder().encode(valor).length > 72) {
+    return 'La contraseña supera el límite de 72 bytes en UTF-8.';
+  }
+  return '';
+}

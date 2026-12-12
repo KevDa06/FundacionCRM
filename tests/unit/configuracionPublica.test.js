@@ -1,6 +1,7 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { validarNuevaPassword } from '../../src/utils/credenciales.js';
 import { resolveConfig } from 'vite';
 
 async function configuracion(variables) {
@@ -43,4 +44,11 @@ it('la CSP de entrega restringe scripts, estilos y fuentes a los orígenes neces
         "font-src 'self' data:", "object-src 'none'", "frame-ancestors 'none'"]) {
         assert.ok(csp.includes(regla), regla);
     }
+});
+
+it('una nueva contraseña conserva espacios y respeta caracteres Unicode y bytes de bcrypt', () => {
+    assert.match(validarNuevaPassword('123456😀'), /8 caracteres/);
+    assert.equal(validarNuevaPassword(' abcdef '), '');
+    assert.equal(validarNuevaPassword('á'.repeat(36)), '');
+    assert.match(validarNuevaPassword('á'.repeat(37)), /72 bytes/);
 });

@@ -616,7 +616,7 @@ export const TUTORIAL_SECCIONES = [
                 titulo: 'Crear una cuenta de usuario',
                 queEs: 'Permite dar acceso al equipo de la fundación usando su documento de identidad, contraseña inicial y rol.',
                 comoUsar: [
-                    'Selecciona "Nuevo usuario" e ingresa nombre completo, documento y una contraseña de mínimo 6 caracteres.',
+                    'Selecciona "Nuevo usuario" e ingresa nombre completo, documento y una contraseña de mínimo 8 caracteres.',
                     'Elige el rol adecuado: Administrador (control total), Operador (gestión diaria) o Lector (solo consulta).'
                 ],
                 ejemplo: 'Si ingresa un voluntario solo para revisar listados, créale una cuenta con rol "Lector".'

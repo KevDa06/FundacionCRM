@@ -86,7 +86,7 @@ async function run() {
     sql(readFileSync(join(directory, 'claims.sql'), 'utf8'));
     const path = 'supabase/migrations';
     const migrations = readdirSync(path).filter(name => name.endsWith('.sql')).sort();
-    if (migrations.length !== 8) throw new Error('Revisar inventario de migraciones');
+    if (migrations.length !== 9) throw new Error('Revisar inventario de migraciones');
     for (const name of migrations) {
         sql(readFileSync(join(path, name), 'utf8'));
         console.log('Migración aplicada', name);
@@ -147,7 +147,7 @@ async function run() {
     console.log('Integración', counts);
     assert.equal(counts.omitidas + counts.pendientes, 0, 'Hay pruebas de integración sin ejecutar');
     assert.equal(counts.aprobadas + counts.fallidas, counts.total);
-    for (const [file, minimum] of Object.entries({ rls: 15, integridad: 4, administracion: 22 })) {
+    for (const [file, minimum] of Object.entries({ rls: 15, integridad: 6, administracion: 23 })) {
         const suite = summary.testResults.find(test => test.name.endsWith('/' + file + '.test.js'));
         assert.ok(suite?.assertionResults.length >= minimum, 'Inventario incompleto en ' + file);
     }

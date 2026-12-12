@@ -181,8 +181,10 @@ def imports(page):
                                       'buffer': source.encode()})
     people = ('Nombre_Razon_Social;Documento;Tipo_Persona;Fecha_Nacimiento_YYYY_MM_DD;Telefono;Correo;Periodicidad;Estado\n'
               'Entidad Archivo;999000882;Natural;1992-07-14;3000000001;csv@example.invalid;Mensual;Activo')
-    csv('#input-importar-archivo', people)
+    csv('#input-importar-archivo', people + '\nEjemplo;999000883;Natural;1993-05-08;3000000002;invalido;Anual;Activo')
     expect(page.locator('#preview-donantes')).to_be_visible()
+    expect(page.locator('#resumen-preview')).to_have_text('1 fila válida · 1 fila con observaciones · 0 recordatorios')
+    expect(page.locator('#preview-donantes tbody')).to_contain_text('Correo inválido')
     page.keyboard.press('Escape')
     csv('#input-importar-archivo', people)
     page.click('#preview-donantes [value=save]')

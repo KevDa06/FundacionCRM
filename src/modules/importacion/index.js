@@ -354,8 +354,10 @@ function revisarFilasDonantes({ numerosFila, errores, recordatoriosAProcesar }) 
     if (dialog.open) return Promise.resolve(false);
     const body = dialog.querySelector('tbody');
     const filas = numerosFila.map(fila => ({ fila, causa: 'Válida' })).concat(errores);
-    dialog.querySelector('#resumen-preview').textContent =
-        `${numerosFila.length} filas válidas · ${errores.length} con observaciones · ${recordatoriosAProcesar.length} recordatorios`;
+    const validas = numerosFila.length === 1 ? '1 fila válida' : `${numerosFila.length} filas válidas`;
+    const avisos = errores.length === 1 ? '1 fila con observaciones' : `${errores.length} filas con observaciones`;
+    const agenda = recordatoriosAProcesar.length === 1 ? '1 recordatorio' : `${recordatoriosAProcesar.length} recordatorios`;
+    dialog.querySelector('#resumen-preview').textContent = [validas, avisos, agenda].join(' · ');
     filas.sort((a, b) => a.fila - b.fila).slice(0, 100).forEach(({ fila, causa }) => {
         const row = body.insertRow();
         row.insertCell().textContent = fila;

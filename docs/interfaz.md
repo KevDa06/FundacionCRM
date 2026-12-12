@@ -25,15 +25,15 @@ Se usó Chromium 156 en Linux, con datos ficticios del modo local. La comparaci�
 | Área y referencia WCAG 2.2 | Evidencia | Pendiente |
 | --- | --- | --- |
 | Texto y contraste, 1.4.3 y 1.4.11 | Texto principal sobre superficie 14,96∶1 en claro y 14,77∶1 en oscuro. Texto secundario atenuado 6,02∶1 y 8,81∶1. Borde fuerte 3,20∶1 y 4,82∶1. | Revisar colores forzados del sistema. |
-| Reflujo y tamaño, 1.4.10 y 2.5.8 | 16 vistas o estados en ambos temas a 360, 390, 768, 1024, 1366 y 1920 px. Sin desbordamiento global detectado. Controles táctiles principales de 44 px. | Dispositivos físicos, zoom al 400 % y 320 px. |
+| Reflujo y tamaño, 1.4.10 y 2.5.8 | 16 vistas o estados en ambos temas a 360, 390, 768, 1024, 1366 y 1920 px. Se comprobó también el ancho global de los nueve módulos a 320 px. Sin desbordamiento global detectado. Controles táctiles principales de 44 px. | Dispositivos físicos y zoom al 400 %. |
 | Teclado y foco, 2.1.1, 2.4.3, 2.4.7 y 2.4.11 | Tab, Mayús+Tab, Escape, retorno de foco, menú contraído, pausa y reanudación. Revisión visual y recorrido por flechas de 39 pasos de administrador a 360 y 1366 px. | Teclado físico y lectores de pantalla. |
-| Nombres, mensajes y errores, 3.3.1, 4.1.2 y 4.1.3 | axe-core 4.10.3 sin infracciones detectadas en la muestra tras correcciones. Acceso, 16 vistas y 6 estados adicionales a 360 y 1366 px en ambos temas. Se probó el error de carga de Chart.js. | Verificar anuncios con NVDA y VoiceOver. |
+| Nombres, mensajes y errores, 3.3.1, 4.1.2 y 4.1.3 | axe-core 4.10.3 sin infracciones detectadas en la muestra tras correcciones. Acceso, 16 vistas y 6 estados adicionales a 360 y 1366 px en ambos temas. También se revisaron el menú, la cuenta y un archivo de donantes con filas válidas e inválidas a 360 × 640 px. Se probó el error de carga de Chart.js. | Verificar anuncios con NVDA y VoiceOver. |
 
 La revisión combinó capturas, inspección de foco y teclado automatizado. Se usaron las etiquetas A y AA de axe hasta WCAG 2.2. Las comprobaciones automáticas no cubren todos los criterios. Quedan por validar las tareas con personal administrativo, otros navegadores y el rol técnico en un entorno autorizado. Esta evidencia no certifica conformidad con WCAG ni con las normas ISO.
 
 ### Reproducción local
 
-En una copia limpia, sin variables de servicios externos, ejecuta `npm ci`, `npm run lint`, `npm test` y `npm run build`. Pasaron 45 pruebas Vitest y 123 de Node, frente a 45 y 121 en la base. También pasaron las dos pruebas HTTP simuladas de `python scripts/test_validate_managed_staging.py`. La integración aislada requiere Docker y Deno 2.5.6. En este entorno faltó Deno, por lo que se debe consultar el trabajo `integration-rls` del PR.
+En una copia limpia, sin variables de servicios externos, ejecuta `npm ci`, `npm run lint`, `npm test` y `npm run build`. Pasaron 45 pruebas Vitest y 123 de Node, frente a 45 y 121 en la base. También pasaron las dos pruebas HTTP simuladas de `python scripts/test_validate_managed_staging.py`. La integración aislada requiere Docker y Deno 2.5.6. Deno no estaba instalado en el entorno de desarrollo. En [GitHub Actions](https://github.com/KevDa06/FundacionCRM/actions/runs/48932952982) pasaron las 43 pruebas de integración y las verificaciones de la función Edge. El total de las tres suites pasó de 209 a 211.
 
 Para la interfaz se necesita Python con Playwright y Chromium en `/usr/bin/chromium`. Sirve la compilación de prueba solo en el equipo local. Nunca publiques esa carpeta.
 
@@ -50,10 +50,10 @@ La prueba bloquea solicitudes externas y cubre apariencia, errores y carga, nave
 
 | Medición | Base | Rediseño |
 | --- | ---: | ---: |
-| Archivos de producción | 2 285 639 B | 2 199 026 B |
+| Archivos de producción | 2 285 639 B | 2 199 157 B |
 | HTML gzip | 25,49 kB | 25,28 kB |
 | CSS gzip | 19,70 kB | 19,90 kB |
-| JavaScript principal gzip | 173,87 kB | 175,64 kB |
+| JavaScript principal gzip | 173,87 kB | 175,68 kB |
 | Inicio de tema gzip | — | 0,62 kB |
 | Primera pintura con contenido, mediana | 184 ms | 136 ms |
 

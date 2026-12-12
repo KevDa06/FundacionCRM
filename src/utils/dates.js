@@ -2,6 +2,11 @@
  * Utilidades para fechas de calendario, manipulación sin desfases horarios y cálculos de períodos.
  */
 
+// La fecha civil del registro no cambia con la zona horaria del equipo.
+export function fechaCortaCO(valor) {
+    return String(valor || '-').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
+}
+
 // Devuelve la fecha actual en formato local YYYY-MM-DD
 export function obtenerFechaActualLocal() {
     const hoy = new Date();

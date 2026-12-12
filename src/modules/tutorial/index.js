@@ -24,6 +24,7 @@ import {
     cerrarHubTutorialesDOM
 } from './tutorialHubModal.js';
 
+let origenTutorial;
 const estadoTutorial = {
     modo: 'idle', // 'idle' | 'hub' | 'running' | 'paused'
     tipo: null,   // 'completo' | 'seccion'
@@ -83,7 +84,7 @@ function prepararEntornoPaso(paso) {
         cambiarSubTabAlertas(paso.subtab);
     }
 
-    if (paso.setup === 'openSidebar') {
+    if (paso.setup === 'openSidebar' && window.innerWidth < 1024) {
         toggleSidebar(true);
     } else if (paso.setup === 'closeSidebar') {
         toggleSidebar(false);
@@ -116,8 +117,11 @@ function mostrarPasoActual() {
 
     esperarRenderizado(() => {
         if (estadoTutorial.modo !== 'running') return;
+        if (estadoTutorial.pasos[estadoTutorial.indice] !== paso) return;
+        const target = paso.target === '#btn-menu-sidebar' && window.innerWidth >= 1024
+            ? '#btn-collapse-sidebar' : paso.target;
         mostrarPasoSpotlight({
-            paso,
+            paso: { ...paso, target },
             indice: estadoTutorial.indice,
             total: estadoTutorial.pasos.length,
             tituloRecorrido: estadoTutorial.tituloRecorrido,
@@ -171,6 +175,7 @@ export function abrirCentroTutoriales() {
     const completadosSet = obtenerCompletadosSet();
 
     toggleSidebar(false);
+    origenTutorial = document.activeElement;
     limpiarVistaSpotlight();
     estadoTutorial.modo = 'hub';
 
@@ -188,7 +193,16 @@ export function abrirCentroTutoriales() {
     });
 }
 
+function devolverFoco() {
+    const origen = origenTutorial;
+    origenTutorial = null;
+    if (!origen || !estaUsuarioAutenticadoEnUI()) return;
+    const boton = origen.offsetWidth ? origen : document.getElementById('btn-abrir-tutorial');
+    boton?.focus?.({ preventScroll: true });
+}
+
 export function cerrarCentroTutoriales() {
+    devolverFoco();
     cerrarHubTutorialesDOM();
     if (estadoTutorial.modo === 'hub') {
         estadoTutorial.modo = 'idle';
@@ -311,6 +325,7 @@ export function limpiarEstadoTutorial() {
     cerrarHubTutorialesDOM();
     limpiarVistaSpotlight();
     toggleSidebar(false);
+    devolverFoco();
 }
 
 /**

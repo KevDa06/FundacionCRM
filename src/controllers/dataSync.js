@@ -127,9 +127,9 @@ export async function cargarDatosSupabase() {
         const statusEl = typeof document !== 'undefined' ? document.getElementById('status-db') : null;
         if (statusEl) {
             statusEl.innerText = 'Error de conexión';
-            statusEl.className = 'text-xs font-semibold text-[#DC2626]';
+            statusEl.className = 'text-xs font-semibold text-danger';
             if (statusEl.previousElementSibling) {
-                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-[#DC2626] shrink-0';
+                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-red-700 shrink-0';
             }
         }
         const infoError = clasificarErrorSupabase(err);

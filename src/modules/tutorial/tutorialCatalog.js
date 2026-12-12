@@ -7,7 +7,7 @@ import { VISTAS } from '../../config/constants.js';
 
 export const CATEGORIAS_TUTORIAL = [
     { id: 'inicio', titulo: 'Inicio y navegación' },
-    { id: 'operacion', titulo: 'Gestión diaria del libro' },
+    { id: 'operacion', titulo: 'Gestión diaria' },
     { id: 'herramientas', titulo: 'Datos y catálogos' },
     { id: 'administracion', titulo: 'Administración del sistema' }
 ];
@@ -36,7 +36,7 @@ export const TUTORIAL_SECCIONES = [
                 titulo: 'Alternar el menú lateral',
                 queEs: 'En escritorio contrae o expande la barra lateral fija para ganar espacio, y en pantallas móviles abre el panel lateral de navegación.',
                 comoUsar: [
-                    'Haz clic en el botón del menú en la esquina superior izquierda.',
+                    'Selecciona el botón del menú en la esquina superior izquierda.',
                     'Elige cualquier sección de la barra lateral para cambiar de módulo al instante.'
                 ],
                 ejemplo: 'Si estás revisando una tabla ancha de donaciones en portátil, contrae la barra lateral para aprovechar todo el ancho de pantalla.'
@@ -52,7 +52,7 @@ export const TUTORIAL_SECCIONES = [
                     'Selecciona cualquier módulo de la lista para cambiar de vista al instante.',
                     'Los contadores en Cumpleaños y Alertas te avisan cuántos casos requieren atención.'
                 ],
-                ejemplo: 'Si ves un número en rojo junto a Alertas y compromisos, entra ahí para revisar quién lleva tiempo sin aportar.'
+                ejemplo: 'Si ves un número en rojo junto a Alertas y agenda, entra ahí para revisar quién lleva tiempo sin aportar.'
             },
             {
                 id: 'nav-usuario-sesion',
@@ -60,10 +60,10 @@ export const TUTORIAL_SECCIONES = [
                 target: '#sidebar-user-badge',
                 placement: 'right',
                 titulo: 'Tu perfil y cierre de sesión',
-                queEs: 'Muestra tu nombre, documento y rol actual junto al acceso rápido para cerrar sesión de forma segura.',
+                queEs: 'Muestra tu nombre y rol actual junto al acceso rápido para cerrar sesión de forma segura.',
                 comoUsar: [
                     'Verifica en la tarjeta inferior con qué usuario y permisos estás operando.',
-                    'Pulsa el icono rojo de salida a la derecha cuando termines tu jornada para bloquear el sistema.'
+                    'Pulsa el botón de salida a la derecha cuando termines tu jornada para bloquear el sistema.'
                 ],
                 ejemplo: 'Si compartes el equipo en la oficina, usa el botón de salida al retirarte para proteger la información de los donantes.'
             },
@@ -88,10 +88,23 @@ export const TUTORIAL_SECCIONES = [
                 titulo: 'Centro operativo y novedades',
                 queEs: 'La campana reúne en un solo resumen los donantes pendientes de aporte, próximas donaciones en 3 días, recordatorios y cumpleaños de la semana.',
                 comoUsar: [
-                    'Haz clic en la campana superior cuando quieras ver el panorama del día.',
+                    'Selecciona la campana superior cuando quieras ver el panorama del día.',
                     'Usa los botones dentro de cada tarjeta para ir directo a la lista correspondiente.'
                 ],
                 ejemplo: 'Al iniciar tu jornada, abre la campana para ver cuántos donantes cumplen años hoy o tienen compromiso esta semana.'
+            },
+            {
+                id: 'nav-apariencia',
+                setup: 'closeSidebar',
+                target: '#header-user-badge',
+                placement: 'bottom',
+                titulo: 'Cuenta y apariencia',
+                queEs: 'En el botón con tus iniciales puedes revisar tu rol, cambiar el tema y cerrar la sesión.',
+                comoUsar: [
+                    'Pausa la guía y selecciona tus iniciales en la esquina superior derecha.',
+                    'En Apariencia elige Claro, Oscuro o Automático. Este último sigue el tema del dispositivo.'
+                ],
+                ejemplo: 'La preferencia se conserva en este navegador. También puedes cambiarla al iniciar sesión.'
             },
             {
                 id: 'nav-estado-db',
@@ -101,8 +114,8 @@ export const TUTORIAL_SECCIONES = [
                 titulo: 'Estado de conexión y respaldo',
                 queEs: 'Muestra si la aplicación está sincronizada en línea con la base de datos o trabajando en modo local demostrativo.',
                 comoUsar: [
-                    'Observa el punto de color junto al texto en la parte superior derecha.',
-                    'Haz clic si necesitas revisar o ajustar la conexión a la base de datos.'
+                    'En pantallas pequeñas, abre el botón con el icono de base de datos para leer el estado.',
+                    'Selecciona si necesitas revisar o ajustar la conexión a la base de datos.'
                 ],
                 ejemplo: 'Antes de una jornada de registro importante, verifica que el indicador diga sistema en línea.'
             }
@@ -121,13 +134,13 @@ export const TUTORIAL_SECCIONES = [
                 vista: VISTAS.DASHBOARD,
                 target: '#dashboard-kpi-strip',
                 placement: 'bottom',
-                titulo: 'Indicadores principales del libro',
+                titulo: 'Indicadores principales',
                 queEs: 'Resume en cuatro cifras clave el total histórico recaudado, los donantes activos, el recaudo del período elegido y los casos en seguimiento.',
                 comoUsar: [
                     'Revisa "Total recaudado" para conocer el acumulado histórico completo.',
-                    'Compara "Mes seleccionado" con tus metas y revisa "En seguimiento" si sube la cifra.'
+                    'Consulta el mes indicado y selecciona “Revisar alertas” para ver los compromisos.'
                 ],
-                ejemplo: 'Si ves "En seguimiento: 4", significa que hay 4 donantes que superaron su fecha esperada de aporte o aún no registran donaciones.'
+                ejemplo: 'Si ves "Fuera de ciclo · 4", significa que hay 4 donantes que superaron su fecha esperada de aporte o aún no registran donaciones.'
             },
             {
                 id: 'dash-acciones',
@@ -138,10 +151,10 @@ export const TUTORIAL_SECCIONES = [
                 titulo: 'Botones de registro rápido',
                 queEs: 'Atajos directos para registrar un nuevo aporte o crear la ficha de un donante sin salir del tablero.',
                 comoUsar: [
-                    'Pulsa "Registrar aporte" cuando acabes de recibir una transferencia o efectivo.',
+                    'Pulsa "Registrar donación" cuando acabes de recibir una transferencia o efectivo.',
                     'Pulsa "Nuevo donante" para inscribir a una persona o empresa antes de cargar su primer aporte.'
                 ],
-                ejemplo: 'Si un benefactor nuevo hace una transferencia por Nequi, primero regístralo con "Nuevo donante" y luego carga el ingreso con "Registrar aporte".'
+                ejemplo: 'Si un benefactor nuevo hace una transferencia por Nequi, primero regístralo con "Nuevo donante" y luego carga el ingreso con "Registrar donación".'
             },
             {
                 id: 'dash-filtros-grafico',
@@ -151,10 +164,10 @@ export const TUTORIAL_SECCIONES = [
                 titulo: 'Evolución y filtros del gráfico',
                 queEs: 'Controla cómo se agrupan las barras o líneas de ingresos según el período que necesites analizar.',
                 comoUsar: [
-                    'Elige entre vista Mensual (por días), Trimestral (por semanas) o Anual (por meses).',
+                    'Elige “Por día” para un mes, “Por semana” para un trimestre o “Por mes” para un año.',
                     'Ajusta el año, el mes o el trimestre y cambia entre gráfico de Barras o Línea.'
                 ],
-                ejemplo: 'Selecciona "Anual (por meses)" y el año actual para comparar en qué mes hubo mayor recaudación.'
+                ejemplo: 'Selecciona “Por mes” y el año actual para comparar en qué mes hubo mayor recaudación.'
             },
             {
                 id: 'dash-medios-pago',
@@ -162,12 +175,12 @@ export const TUTORIAL_SECCIONES = [
                 target: '#chart-medios-pago',
                 placement: 'left',
                 titulo: 'Distribución por medios de pago',
-                queEs: 'Muestra qué canales prefieren los donantes (transferencia, efectivo, PSE / Nequi / Daviplata, tarjeta, entre otros) en el período seleccionado.',
+                queEs: 'El anillo cuenta las transacciones de cada medio de pago. La lista muestra las cantidades exactas.',
                 comoUsar: [
-                    'Pasa el cursor sobre cada segmento del anillo para ver el monto exacto por canal.',
+                    'Lee el período indicado bajo el título. Al elegir un trimestre, el anillo conserva el total del año.',
                     'Cambia el mes o el año en el panel izquierdo para actualizar también este gráfico.'
                 ],
-                ejemplo: 'Puedes comprobar rápidamente cuánto ingresó por PSE / Nequi / Daviplata frente a transferencias bancarias en el mes.'
+                ejemplo: 'Puedes comprobar rápidamente cuántas transacciones hubo por PSE frente a transferencias bancarias en el mes.'
             }
         ]
     },
@@ -189,7 +202,7 @@ export const TUTORIAL_SECCIONES = [
                 titulo: 'Crear una persona o donante',
                 queEs: 'Abre el formulario para inscribir una persona natural o jurídica con sus datos de contacto, cumpleaños, periodicidad y su vinculación (Padrino, Beneficiario, ambos o sin clasificación).',
                 comoUsar: [
-                    'Haz clic en "Nuevo donante" y selecciona si es Persona natural o Persona jurídica.',
+                    'Selecciona "Nuevo donante" y selecciona si es Persona natural o Persona jurídica.',
                     'Marca si la persona es Padrino, Beneficiario o ambos a la vez (sin duplicar el registro) y completa su documento, contacto y estado.'
                 ],
                 ejemplo: 'Si Andrés aporta a la fundación y también participa en un programa de apoyo, márcalo con ambas casillas en un único registro.'
@@ -203,7 +216,7 @@ export const TUTORIAL_SECCIONES = [
                 queEs: 'Combina búsqueda general con limpieza rápida, una bandeja desplegable de Filtros (vinculación, tipo, periodicidad y estado) y ordenamiento por selector o encabezados de tabla.',
                 comoUsar: [
                     'Escribe cualquier dato en el buscador o pulsa el botón "Filtros" para desplegar criterios de Vinculación, Tipo, Periodicidad y Estado.',
-                    'Haz clic en los encabezados ordenables de la tabla o cambia el selector "Ordenar", y usa la × de cada chip activo para limpiar filtros.'
+                    'Usa los encabezados o el selector “Ordenar”. Quita cada filtro con su botón ×.'
                 ],
                 ejemplo: 'Abre "Filtros", selecciona Vinculación "Padrino y Beneficiario" y ordena por "Creación: más recientes" para auditar los registros multi-rol.'
             },
@@ -214,10 +227,10 @@ export const TUTORIAL_SECCIONES = [
                 target: '#tabla-donantes-wrap',
                 placement: 'top',
                 titulo: 'Vinculación, panel lateral 360° y acciones por fila',
-                queEs: 'Muestra cada persona con sus iniciales, documento, badges de vinculación, contacto, periodicidad, estado y botones para consultar, editar o eliminar.',
+                queEs: 'Muestra cada persona con sus iniciales, documento, etiquetas de vinculación, contacto desplegable, periodicidad, estado y botones para consultar, editar o eliminar.',
                 comoUsar: [
-                    'Identifica de un vistazo en la columna Vinculación si la persona es Padrino, Beneficiario, ambos o figura Sin clasificación.',
-                    'Haz clic en el nombre o en el ícono de detalle (ojo) para abrir el panel lateral 360° con su historial, línea de tiempo y total aportado.'
+                    'Revisa Vinculación y despliega “Ver contacto” solo cuando necesites el teléfono o el correo.',
+                    'Selecciona el nombre o en el ícono de detalle (ojo) para abrir el panel lateral 360° con su historial, línea de tiempo y total aportado.'
                 ],
                 ejemplo: 'Antes de llamar a un benefactor, abre su panel lateral 360° para revisar su vinculación, actividad reciente y notas guardadas.'
             },
@@ -255,7 +268,7 @@ export const TUTORIAL_SECCIONES = [
                 titulo: 'Registrar un nuevo aporte',
                 queEs: 'Permite anotar una donación recibida asociándola a un donante, con fecha, valor, moneda, medio de pago, destinación y comprobante.',
                 comoUsar: [
-                    'Haz clic en "Registrar aporte" y selecciona el donante en la lista.',
+                    'Selecciona "Registrar donación" y selecciona el donante en la lista.',
                     'Ingresa la fecha, el monto, el medio de pago, la destinación y guarda el comprobante.'
                 ],
                 ejemplo: 'Cuando recibas una transferencia de $200.000 para "Útiles Escolares", selecciónalo en Destinación y anota el número de referencia bancaria.'
@@ -349,7 +362,7 @@ export const TUTORIAL_SECCIONES = [
                 titulo: 'Alternar entre Donaron y No donaron',
                 queEs: 'Cambia la tabla entre quienes aportaron en el período y quienes están pendientes, mostrando ahora su Vinculación y las Destinación(es) agrupadas del período consultado.',
                 comoUsar: [
-                    'Haz clic en "Donaron" o "No donaron" para alternar la lista y revisar en las columnas la Vinculación y las Destinación(es) de ese corte.',
+                    'Selecciona "Donaron" o "No donaron" para alternar la lista y revisar en las columnas la Vinculación y las Destinación(es) de ese corte.',
                     'Usa el buscador de la derecha para localizar personas por nombre, documento, vinculación o destinación.'
                 ],
                 ejemplo: 'Si un padrino realizó dos aportes en el mes para distintas causas, verás todas sus destinaciones agrupadas en una sola fila sin duplicar la persona.'
@@ -363,7 +376,7 @@ export const TUTORIAL_SECCIONES = [
                 titulo: 'Informe de donantes ocasionales',
                 queEs: 'Separa a los benefactores sin compromiso fijo para consultar su vinculación, sus aportes eventuales y las destinaciones de sus donaciones en el rango seleccionado.',
                 comoUsar: [
-                    'Haz clic en la pestaña "Donantes Ocasionales".',
+                    'Selecciona la pestaña "Donantes Ocasionales".',
                     'Filtra por período activo, trimestre, año o histórico completo, o busca por nombre, documento, vinculación o destinación.'
                 ],
                 ejemplo: 'Úsalo para identificar donantes ocasionales que apoyaron una campaña específica y evaluar invitarlos a un plan mensual.'
@@ -379,7 +392,7 @@ export const TUTORIAL_SECCIONES = [
                 queEs: 'Genera un archivo .xlsx con el resumen de cumplimiento, la lista de quienes donaron y no donaron, y los ocasionales, incluyendo Vinculación y Destinaciones del período.',
                 comoUsar: [
                     'Configura primero el año y período que deseas reportar.',
-                    'Haz clic en "Descargar Informe" para guardar el archivo listo para compartir en reuniones.'
+                    'Selecciona "Descargar Informe" para guardar el archivo listo para compartir en reuniones.'
                 ],
                 ejemplo: 'Al terminar el trimestre, descarga el informe de seguimiento para presentarlo en el comité directivo.'
             }
@@ -481,7 +494,7 @@ export const TUTORIAL_SECCIONES = [
                 titulo: 'Agenda de recordatorios de donación',
                 queEs: 'Administra compromisos específicos con fecha exacta, monto esperado y seguimiento por WhatsApp.',
                 comoUsar: [
-                    'Haz clic en "Recordatorios de donación" para ver las tarjetas de resumen (Para Hoy, Vencidos, Próximos y Gestionados).',
+                    'Selecciona "Recordatorios de donación" para ver las tarjetas de resumen (Para Hoy, Vencidos, Próximos y Gestionados).',
                     'Revisa la columna "Plazo / Vencimiento" para priorizar primero los compromisos de hoy o vencidos.'
                 ],
                 ejemplo: 'Si un donante te pidió que le escribas el día 15 porque ese día recibe su pago, agenda aquí ese compromiso.'
@@ -532,11 +545,11 @@ export const TUTORIAL_SECCIONES = [
                 permiso: 'exportar_excel',
                 target: '#card-exportar-excel',
                 placement: 'bottom',
-                titulo: 'Exportar bases completas a Excel',
-                queEs: 'Descarga en archivos .xlsx separados toda la base de donantes o todo el historial de donaciones.',
+                titulo: 'Descargar listados en Excel',
+                queEs: 'La descarga respeta los filtros del listado, incluidas las páginas que no están a la vista.',
                 comoUsar: [
-                    'Haz clic en "Donantes" para descargar el directorio completo en Excel.',
-                    'Haz clic en "Donaciones" para exportar todas las transacciones con sus columnas ordenadas.'
+                    'Selecciona "Donantes" para descargar los donantes filtrados en Excel.',
+                    'Selecciona "Donaciones" para exportar las transacciones filtradas con sus columnas ordenadas.'
                 ],
                 ejemplo: 'Úsalo al cierre de cada mes para guardar una copia contable en tus archivos de la fundación.'
             },
@@ -565,7 +578,7 @@ export const TUTORIAL_SECCIONES = [
                 queEs: 'Registra múltiples personas o empresas a la vez desde una hoja de cálculo y genera reporte si alguna fila tiene datos inválidos.',
                 comoUsar: [
                     'Descarga la "Plantilla" de Donantes para asegurar el formato correcto de documento, tipo y periodicidad.',
-                    'Carga el archivo con "Seleccionar Archivo" y revisa el reporte. Si quedaron recordatorios sin confirmar, vuelve a cargar el mismo archivo sin editarlo.'
+                    'Elige “Seleccionar archivo”. Revisa las filas y confirma con “Importar donantes válidos”. Si quedaron recordatorios sin confirmar, vuelve a cargar el mismo archivo sin editarlo.'
                 ],
                 ejemplo: 'Ideal cuando migras un listado histórico de benefactores que tenías en hojas de cálculo.'
             },
@@ -603,7 +616,7 @@ export const TUTORIAL_SECCIONES = [
                 titulo: 'Crear una cuenta de usuario',
                 queEs: 'Permite dar acceso al equipo de la fundación usando su documento de identidad, contraseña inicial y rol.',
                 comoUsar: [
-                    'Haz clic en "Nuevo usuario" e ingresa nombre completo, documento y una contraseña de mínimo 6 caracteres.',
+                    'Selecciona "Nuevo usuario" e ingresa nombre completo, documento y una contraseña de mínimo 6 caracteres.',
                     'Elige el rol adecuado: Administrador (control total), Operador (gestión diaria) o Lector (solo consulta).'
                 ],
                 ejemplo: 'Si ingresa un voluntario solo para revisar listados, créale una cuenta con rol "Lector".'

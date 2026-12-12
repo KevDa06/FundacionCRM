@@ -114,13 +114,13 @@ export function formatearFechaAuditoria(fechaRaw) {
 
 export function formatearValorAuditoria(campo, valor) {
     if (valor === null || valor === undefined || valor === '') {
-        return '<span class="text-slate-400 italic text-xs font-normal">(Vacío)</span>';
+        return '<span class="text-muted italic text-xs font-normal">(Vacío)</span>';
     }
 
     if (typeof valor === 'boolean') {
         return valor
-            ? '<span class="ui-badge ui-badge-success"><i class="fa-solid fa-check text-[10px]" aria-hidden="true"></i> Sí / Activo</span>'
-            : '<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-xmark text-[10px]" aria-hidden="true"></i> No / Inactivo</span>';
+            ? '<span class="ui-badge ui-badge-success"><i class="fa-solid fa-check text-xs" aria-hidden="true"></i> Sí / Activo</span>'
+            : '<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i> No / Inactivo</span>';
     }
 
     const cMinus = String(campo || '').toLowerCase();
@@ -128,39 +128,39 @@ export function formatearValorAuditoria(campo, valor) {
     if (cMinus.includes('monto') || cMinus.includes('valor') || cMinus.includes('total') || cMinus.includes('precio')) {
         const num = Number(valor);
         if (!isNaN(num)) {
-            return `<strong class="text-emerald-700 font-mono text-xs tracking-tight">$ ${num.toLocaleString('es-CO')}</strong>`;
+            return `<strong class="text-success font-mono text-xs tracking-tight">$ ${num.toLocaleString('es-CO')}</strong>`;
         }
     }
 
     if (typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valor)) {
         if (valor.includes('T') || valor.includes(':')) {
-            return `<span class="font-mono text-xs text-slate-700">${escapeHTML(formatearFechaAuditoria(valor))}</span>`;
+            return `<span class="font-mono text-xs text-ink">${escapeHTML(formatearFechaAuditoria(valor))}</span>`;
         } else if (/^\d{4}-\d{2}-\d{2}$/.test(valor.trim())) {
             const partes = valor.trim().split('-');
-            return `<span class="font-mono text-xs text-slate-700">${escapeHTML(partes[2])}/${escapeHTML(partes[1])}/${escapeHTML(partes[0])}</span>`;
+            return `<span class="font-mono text-xs text-ink">${escapeHTML(partes[2])}/${escapeHTML(partes[1])}/${escapeHTML(partes[0])}</span>`;
         }
     }
 
     if (typeof valor === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(valor)) {
-        return `<span class="font-mono text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200" title="${escaparHTML(valor)}">${escapeHTML(valor.substring(0, 8))}...</span>`;
+        return `<span class="font-mono text-xs bg-subtle text-muted px-2 py-0.5 rounded border border-line" title="${escaparHTML(valor)}">${escapeHTML(valor.substring(0, 8))}...</span>`;
     }
 
     if (cMinus === 'vinculaciones' && Array.isArray(valor)) {
         if (valor.length === 0) {
-            return '<span class="text-slate-500 italic text-xs">Sin clasificación</span>';
+            return '<span class="text-muted italic text-xs">Sin clasificación</span>';
         }
-        return `<span class="text-indigo-800 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded text-xs font-semibold">${escaparHTML(valor.join(' y '))}</span>`;
+        return `<span class="text-link bg-info border border-line px-2 py-0.5 rounded text-xs font-semibold">${escaparHTML(valor.join(' y '))}</span>`;
     }
 
     if (typeof valor === 'object') {
         try {
-            return `<code class="font-mono text-xs bg-slate-100 p-1 rounded text-slate-700">${escaparHTML(JSON.stringify(valor))}</code>`;
+            return `<code class="font-mono text-xs bg-subtle p-1 rounded text-ink">${escaparHTML(JSON.stringify(valor))}</code>`;
         } catch (_e) {
             return escaparHTML(String(valor));
         }
     }
 
-    return `<span class="text-slate-800 text-xs font-medium">${escaparHTML(String(valor))}</span>`;
+    return `<span class="text-ink text-xs font-medium">${escaparHTML(String(valor))}</span>`;
 }
 
 export function renderizarComparativaAuditoria(operacion, datosAnteriores, datosNuevos) {
@@ -196,9 +196,9 @@ export function renderizarComparativaAuditoria(operacion, datosAnteriores, datos
 
         if (modificados.length === 0) {
             return `
-                <div class="p-8 text-center text-slate-400">
-                    <i class="fa-solid fa-circle-check text-2xl text-emerald-400 mb-2 block"></i>
-                    <p class="text-xs font-semibold text-slate-600">No se detectaron diferencias entre los valores anteriores y los nuevos.</p>
+                <div class="p-8 text-center text-muted">
+                    <i class="fa-solid fa-circle-check text-2xl text-success mb-2 block"></i>
+                    <p class="text-xs font-semibold text-muted">No se detectaron diferencias entre los valores anteriores y los nuevos.</p>
                 </div>
             `;
         }
@@ -206,17 +206,17 @@ export function renderizarComparativaAuditoria(operacion, datosAnteriores, datos
         return `
             <table class="w-full text-left border-collapse text-xs">
                 <thead>
-                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-bold tracking-wider text-[11px]">
+                    <tr class="bg-canvas border-b border-line text-muted uppercase font-bold tracking-wider text-xs">
                         <th class="px-5 py-3 w-1/3">Campo Modificado</th>
-                        <th class="px-5 py-3 w-1/3 bg-rose-50/50 text-rose-800">
-                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left text-rose-500"></i> Valor Anterior (OLD)</span>
+                        <th class="px-5 py-3 w-1/3 bg-critical/50 text-danger">
+                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left text-danger"></i> Valor Anterior (OLD)</span>
                         </th>
-                        <th class="px-5 py-3 w-1/3 bg-emerald-50/50 text-emerald-800">
-                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-sparkles text-emerald-500"></i> Valor Nuevo (NEW)</span>
+                        <th class="px-5 py-3 w-1/3 bg-positive/50 text-success">
+                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-circle-info text-success"></i> Valor Nuevo (NEW)</span>
                         </th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody class="divide-y divide-line">
                     ${modificados.map(key => {
                         const label = DICCIONARIO_CAMPOS_AUDITORIA[key] || key;
                         const vOld = oldObj[key];
@@ -225,15 +225,15 @@ export function renderizarComparativaAuditoria(operacion, datosAnteriores, datos
                         const htmlNew = formatearValorAuditoria(key, vNew);
 
                         return `
-                            <tr class="hover:bg-slate-50/70 transition-colors">
+                            <tr class="hover:bg-canvas/70 transition-colors">
                                 <td class="px-5 py-3.5 align-top">
-                                    <div class="font-bold text-slate-800 text-xs">${escaparHTML(label)}</div>
-                                    <div class="font-mono text-[10px] text-slate-400 mt-0.5">${escaparHTML(key)}</div>
+                                    <div class="font-bold text-ink text-xs">${escaparHTML(label)}</div>
+                                    <div class="font-mono text-xs text-muted mt-0.5">${escaparHTML(key)}</div>
                                 </td>
-                                <td class="px-5 py-3.5 align-top bg-rose-50/20">
-                                    <div class="text-rose-900 line-through opacity-80">${htmlOld}</div>
+                                <td class="px-5 py-3.5 align-top bg-critical/20">
+                                    <div class="text-danger line-through opacity-80">${htmlOld}</div>
                                 </td>
-                                <td class="px-5 py-3.5 align-top bg-emerald-50/20 font-semibold">
+                                <td class="px-5 py-3.5 align-top bg-positive/20 font-semibold">
                                     <div class="text-emerald-950">${htmlNew}</div>
                                 </td>
                             </tr>
@@ -253,38 +253,38 @@ export function renderizarComparativaAuditoria(operacion, datosAnteriores, datos
 
         if (claves.length === 0) {
             return `
-                <div class="p-8 text-center text-slate-400">
+                <div class="p-8 text-center text-muted">
                     <p class="text-xs">No hay datos de inserción disponibles.</p>
                 </div>
             `;
         }
 
         return `
-            <div class="bg-emerald-50/70 text-emerald-900 px-5 py-2.5 text-xs font-semibold border-b border-emerald-100 flex items-center gap-2">
-                <i class="fa-solid fa-circle-plus text-emerald-600"></i> Registro Creado: Campos y valores iniciales registrados.
+            <div class="bg-positive/70 text-success px-5 py-2.5 text-xs font-semibold border-b border-line flex items-center gap-2">
+                <i class="fa-solid fa-circle-plus text-success"></i> Registro Creado: Campos y valores iniciales registrados.
             </div>
             <table class="w-full text-left border-collapse text-xs">
                 <thead>
-                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-bold tracking-wider text-[11px]">
+                    <tr class="bg-canvas border-b border-line text-muted uppercase font-bold tracking-wider text-xs">
                         <th class="px-5 py-3 w-1/3">Campo Registrado</th>
-                        <th class="px-5 py-3 w-2/3 bg-emerald-50/50 text-emerald-800">
-                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-sparkles text-emerald-500"></i> Valor Nuevo (NEW)</span>
+                        <th class="px-5 py-3 w-2/3 bg-positive/50 text-success">
+                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-circle-info text-success"></i> Valor Nuevo (NEW)</span>
                         </th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody class="divide-y divide-line">
                     ${claves.map(key => {
                         const label = DICCIONARIO_CAMPOS_AUDITORIA[key] || key;
                         const vNew = newObj[key];
                         const htmlNew = formatearValorAuditoria(key, vNew);
 
                         return `
-                            <tr class="hover:bg-slate-50/70 transition-colors">
+                            <tr class="hover:bg-canvas/70 transition-colors">
                                 <td class="px-5 py-3.5 align-top">
-                                    <div class="font-bold text-slate-800 text-xs">${escaparHTML(label)}</div>
-                                    <div class="font-mono text-[10px] text-slate-400 mt-0.5">${escaparHTML(key)}</div>
+                                    <div class="font-bold text-ink text-xs">${escaparHTML(label)}</div>
+                                    <div class="font-mono text-xs text-muted mt-0.5">${escaparHTML(key)}</div>
                                 </td>
-                                <td class="px-5 py-3.5 align-top bg-emerald-50/20">
+                                <td class="px-5 py-3.5 align-top bg-positive/20">
                                     ${htmlNew}
                                 </td>
                             </tr>
@@ -304,38 +304,38 @@ export function renderizarComparativaAuditoria(operacion, datosAnteriores, datos
 
         if (claves.length === 0) {
             return `
-                <div class="p-8 text-center text-slate-400">
+                <div class="p-8 text-center text-muted">
                     <p class="text-xs">No hay datos previos del registro eliminado.</p>
                 </div>
             `;
         }
 
         return `
-            <div class="bg-rose-50/70 text-rose-900 px-5 py-2.5 text-xs font-semibold border-b border-rose-100 flex items-center gap-2">
-                <i class="fa-solid fa-trash-can text-rose-600"></i> Registro Eliminado: Datos contenidos antes de la eliminación.
+            <div class="bg-critical/70 text-danger px-5 py-2.5 text-xs font-semibold border-b border-line flex items-center gap-2">
+                <i class="fa-solid fa-trash-can text-danger"></i> Registro Eliminado: Datos contenidos antes de la eliminación.
             </div>
             <table class="w-full text-left border-collapse text-xs">
                 <thead>
-                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-bold tracking-wider text-[11px]">
+                    <tr class="bg-canvas border-b border-line text-muted uppercase font-bold tracking-wider text-xs">
                         <th class="px-5 py-3 w-1/3">Campo Eliminado</th>
-                        <th class="px-5 py-3 w-2/3 bg-rose-50/50 text-rose-800">
-                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left text-rose-500"></i> Valor Eliminado (OLD)</span>
+                        <th class="px-5 py-3 w-2/3 bg-critical/50 text-danger">
+                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left text-danger"></i> Valor Eliminado (OLD)</span>
                         </th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody class="divide-y divide-line">
                     ${claves.map(key => {
                         const label = DICCIONARIO_CAMPOS_AUDITORIA[key] || key;
                         const vOld = oldObj[key];
                         const htmlOld = formatearValorAuditoria(key, vOld);
 
                         return `
-                            <tr class="hover:bg-slate-50/70 transition-colors">
+                            <tr class="hover:bg-canvas/70 transition-colors">
                                 <td class="px-5 py-3.5 align-top">
-                                    <div class="font-bold text-slate-800 text-xs">${escaparHTML(label)}</div>
-                                    <div class="font-mono text-[10px] text-slate-400 mt-0.5">${escaparHTML(key)}</div>
+                                    <div class="font-bold text-ink text-xs">${escaparHTML(label)}</div>
+                                    <div class="font-mono text-xs text-muted mt-0.5">${escaparHTML(key)}</div>
                                 </td>
-                                <td class="px-5 py-3.5 align-top bg-rose-50/20">
+                                <td class="px-5 py-3.5 align-top bg-critical/20">
                                     ${htmlOld}
                                 </td>
                             </tr>
@@ -347,7 +347,7 @@ export function renderizarComparativaAuditoria(operacion, datosAnteriores, datos
     }
 
     return `
-        <div class="p-6 text-center text-slate-400">
+        <div class="p-6 text-center text-muted">
             <p class="text-xs">Operación ${escaparHTML(op)}.</p>
         </div>
     `;
@@ -365,7 +365,7 @@ export async function cargarYRenderizarAuditoria({ desde, hasta, limite, mantene
         if (typeof document?.createDocumentFragment === 'function' && typeof tbody.appendChild === 'function') {
             renderizarSkeletonTabla(tbody, 6, 5);
         } else {
-            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium"><i class="fa-solid fa-circle-notch fa-spin text-xl text-[#003B73] mb-2 block"></i> Consultando registros de auditoría...</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-muted font-medium"><i class="fa-solid fa-circle-notch fa-spin text-xl text-link mb-2 block"></i> Consultando registros de auditoría...</td></tr>`;
         }
     }
 
@@ -388,7 +388,7 @@ export async function cargarYRenderizarAuditoria({ desde, hasta, limite, mantene
             if (respuestaTodos?.error) {
                 const errInfo = clasificarErrorSupabase(respuestaTodos.error);
                 if (tbody) {
-                    tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-rose-500 font-medium"><i class="fa-solid fa-circle-exclamation text-xl mb-2 block"></i> ${escaparHTML(errInfo.mensaje)}</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-danger font-medium"><i class="fa-solid fa-circle-exclamation text-xl mb-2 block"></i> ${escaparHTML(errInfo.mensaje)}</td></tr>`;
                 }
                 return;
             }
@@ -420,7 +420,7 @@ export async function cargarYRenderizarAuditoria({ desde, hasta, limite, mantene
         if (error) {
             const errInfo = clasificarErrorSupabase(error);
             if (tbody) {
-                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-rose-500 font-medium"><i class="fa-solid fa-circle-exclamation text-xl mb-2 block"></i> ${escaparHTML(errInfo.mensaje)}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-danger font-medium"><i class="fa-solid fa-circle-exclamation text-xl mb-2 block"></i> ${escaparHTML(errInfo.mensaje)}</td></tr>`;
             }
             return;
         }
@@ -438,7 +438,7 @@ export async function cargarYRenderizarAuditoria({ desde, hasta, limite, mantene
     } catch (err) {
         console.error('Error al listar auditoría:', err);
         if (tbody) {
-            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-rose-500 font-medium">Error inesperado al cargar registros de auditoría.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-danger font-medium">Error inesperado al cargar registros de auditoría.</td></tr>`;
         }
     }
 }
@@ -520,7 +520,7 @@ export function renderizarTablaAuditoria() {
     });
 
     if (filtrados.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium">No se encontraron registros de auditoría que coincidan con la búsqueda.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-muted font-medium">No se encontraron registros de auditoría que coincidan con la búsqueda.</td></tr>`;
         return;
     }
 
@@ -540,19 +540,19 @@ export function renderizarTablaAuditoria() {
 
         let usuarioTexto = escapeHTML(a.usuario_nombre || a.usuario_email || (a.usuario_id ? String(a.usuario_id).slice(0, 8) + '…' : 'Sistema'));
         if (a.usuario_documento) {
-            usuarioTexto += ` <span class="text-xs text-slate-500 font-mono-tabular">(${escaparHTML(a.usuario_documento)})</span>`;
+            usuarioTexto += ` <span class="text-xs text-muted font-mono-tabular">(${escaparHTML(a.usuario_documento)})</span>`;
         }
 
-        const tablaBadge = `<span class="bg-slate-100 text-slate-800 border border-slate-200 px-2 py-0.5 rounded-md text-xs font-mono-tabular font-medium">${escaparHTML(a.tabla || '-')}</span>`;
+        const tablaBadge = `<span class="bg-subtle text-ink border border-line px-2 py-0.5 rounded-md text-xs font-mono-tabular font-medium">${escaparHTML(a.tabla || '-')}</span>`;
         const recIdCorto = a.registro_id ? (a.registro_id.length > 10 ? a.registro_id.substring(0, 8) + '...' : a.registro_id) : '-';
 
         return `
-            <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition-colors">
-                <td class="px-5 py-3.5 text-xs text-slate-600 font-mono-tabular" data-label="Fecha">${escaparHTML(fecha)}</td>
-                <td class="px-5 py-3.5 text-xs text-slate-800 font-semibold" data-label="Usuario">${usuarioTexto}</td>
+            <tr class="border-b border-line hover:bg-canvas/80 transition-colors">
+                <td class="px-5 py-3.5 text-xs text-muted font-mono-tabular" data-label="Fecha">${escaparHTML(fecha)}</td>
+                <td class="px-5 py-3.5 text-xs text-ink font-semibold" data-label="Usuario">${usuarioTexto}</td>
                 <td class="px-5 py-3.5" data-label="Módulo">${tablaBadge}</td>
                 <td class="px-5 py-3.5" data-label="Operación">${badgeOp}</td>
-                <td class="px-5 py-3.5 font-mono-tabular text-xs text-slate-500" data-label="Registro" title="${escaparHTML(a.registro_id || '')}">${escaparHTML(recIdCorto)}</td>
+                <td class="px-5 py-3.5 font-mono-tabular text-xs text-muted" data-label="Registro" title="${escaparHTML(a.registro_id || '')}">${escaparHTML(recIdCorto)}</td>
                 <td class="px-5 py-3.5 text-right" data-label="Detalle">
                     <button type="button" data-audit-id="${escaparHTML(a.id || idx)}" data-audit-idx="${idx}" class="ui-icon-btn" title="Ver detalle" aria-label="Ver detalle de auditoría">
                         <i class="fa-solid fa-eye text-xs" aria-hidden="true"></i>

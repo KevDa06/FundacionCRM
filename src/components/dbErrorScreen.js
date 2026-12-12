@@ -21,6 +21,9 @@ export function mostrarErrorConexionDB({
     if (!overlay) {
         overlay = document.createElement('div');
         overlay.id = 'pantalla-error-conexion';
+        overlay.setAttribute("role", "alertdialog");
+        overlay.setAttribute("aria-modal", "true");
+        overlay.setAttribute("aria-label", "Error de conexión");
         overlay.className = 'fixed inset-0 z-[99999] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in';
         document.body.appendChild(overlay);
     }
@@ -29,33 +32,33 @@ export function mostrarErrorConexionDB({
     const mockPermitido = !enProd && esModoMockPermitido();
 
     overlay.innerHTML = `
-        <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 sm:p-8 text-center border border-rose-100 relative">
-            <div class="w-16 h-16 mx-auto rounded-2xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center mb-5 shadow-sm">
+        <div class="bg-surface rounded-3xl shadow-2xl max-w-lg w-full p-6 sm:p-8 text-center border border-line relative">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-critical border border-line text-danger flex items-center justify-center mb-5 shadow-sm">
                 <i class="fa-solid fa-triangle-exclamation text-3xl"></i>
             </div>
 
-            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-3 tracking-tight leading-snug">
+            <h2 class="text-xl sm:text-2xl font-extrabold text-ink mb-3 tracking-tight leading-snug">
                 ${escapeHTML(titulo)}
             </h2>
 
-            <p class="text-xs sm:text-sm text-slate-600 mb-5 leading-relaxed">
+            <p class="text-xs sm:text-sm text-muted mb-5 leading-relaxed">
                 ${escapeHTML(mensaje)}
             </p>
 
-            <div class="bg-amber-50 border border-amber-200/80 rounded-2xl p-4 mb-5 text-left flex items-start space-x-3">
-                <i class="fa-solid fa-shield-halved text-amber-600 mt-0.5 shrink-0 text-sm"></i>
-                <div class="text-xs text-amber-900 leading-relaxed">
-                    <strong class="font-bold block mb-0.5">Protección de Datos Activa (Fail-Closed)</strong>
+            <div class="bg-caution border border-line/80 rounded-2xl p-4 mb-5 text-left flex items-start space-x-3">
+                <i class="fa-solid fa-shield-halved text-warning mt-0.5 shrink-0 text-sm"></i>
+                <div class="text-xs text-warning leading-relaxed">
+                    <strong class="font-bold block mb-0.5">Acceso bloqueado por seguridad</strong>
                     ${enProd
-                        ? 'En producción no se permite el respaldo local (Mock) ni la modificación de credenciales desde el navegador. Verifica las variables de entorno del despliegue.'
+                        ? 'Intenta conectarte de nuevo. Si el problema persiste, contacta al equipo de soporte.'
                         : 'El acceso al CRM permanece bloqueado hasta restablecer una conexión válida.'}
                 </div>
             </div>
 
             ${detalle ? `
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-6 text-left">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Detalle Técnico</span>
-                <code class="text-xs text-slate-700 font-mono break-all whitespace-pre-wrap block leading-relaxed">${escapeHTML(detalle)}</code>
+            <div class="bg-canvas border border-line rounded-xl p-3 mb-6 text-left">
+                <span class="text-xs font-bold uppercase tracking-wider text-muted block mb-1">Detalle Técnico</span>
+                <code class="text-xs text-ink font-mono break-all whitespace-pre-wrap block leading-relaxed">${escapeHTML(detalle)}</code>
             </div>
             ` : ''}
 
@@ -67,7 +70,7 @@ export function mostrarErrorConexionDB({
                 <button type="button" id="btn-fallback-mock-db" class="w-full py-3 px-4 bg-[#FCD116] hover:bg-[#E5BC05] text-[#002347] font-bold text-xs rounded-xl transition-all shadow-xs flex items-center justify-center cursor-pointer">
                     <i class="fa-solid fa-laptop mr-2"></i> Continuar con Base de Datos Local (Solo Desarrollo)
                 </button>
-                <button type="button" id="btn-abrir-config-db-error" class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-all flex items-center justify-center cursor-pointer">
+                <button type="button" id="btn-abrir-config-db-error" class="w-full py-2.5 px-4 bg-subtle hover:bg-subtle text-ink font-semibold text-xs rounded-xl transition-all flex items-center justify-center cursor-pointer">
                     <i class="fa-solid fa-gear mr-2"></i> Configurar Credenciales de Desarrollo
                 </button>
                 ` : ''}
@@ -151,12 +154,12 @@ export function actualizarIndicadorMockUI(isMockActive) {
         }
         if (statusDb) {
             statusDb.innerText = 'Modo local (Demo)';
-            statusDb.className = 'text-xs font-semibold text-[#422006]';
+            statusDb.className = 'text-xs font-semibold text-warning';
             if (statusDb.previousElementSibling) {
                 statusDb.previousElementSibling.className = 'w-2 h-2 rounded-full bg-[#EAB308] shrink-0';
             }
             if (statusDb.parentElement) {
-                statusDb.parentElement.className = 'flex items-center gap-2 bg-[#FEFCE8] hover:bg-[#FEF9C3] px-3 py-1.5 rounded-lg border border-[#FDE047] transition-colors cursor-pointer';
+                statusDb.parentElement.className = 'flex items-center gap-2 bg-caution hover:bg-caution px-3 py-1.5 rounded-lg border border-line transition-colors cursor-pointer';
             }
         }
     } else {
@@ -172,12 +175,12 @@ export function actualizarIndicadorMockUI(isMockActive) {
         }
         if (statusDb) {
             statusDb.innerText = 'Sistema en línea';
-            statusDb.className = 'text-xs font-semibold text-[#15803D]';
+            statusDb.className = 'text-xs font-semibold text-success';
             if (statusDb.previousElementSibling) {
-                statusDb.previousElementSibling.className = 'w-2 h-2 rounded-full bg-[#16A34A] shrink-0';
+                statusDb.previousElementSibling.className = 'w-2 h-2 rounded-full bg-emerald-700 shrink-0';
             }
             if (statusDb.parentElement) {
-                statusDb.parentElement.className = 'flex items-center gap-2 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 transition-colors cursor-pointer';
+                statusDb.parentElement.className = 'flex items-center gap-2 bg-canvas hover:bg-subtle px-3 py-1.5 rounded-lg border border-line transition-colors cursor-pointer';
             }
         }
     }

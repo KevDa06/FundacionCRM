@@ -27,7 +27,7 @@ import {
 
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { mostrarNotificacion, cerrarNotificacion, limpiarTodosLosToasts } from '../components/toast.js';
-import { cerrarModal, cerrarModalActivoPorEscape, manejarFocusTrapModal } from '../components/modal.js';
+import { cerrarModal, cerrarModalActivoPorEscape, manejarFocusTrapModal, observarDialogos } from '../components/modal.js';
 import { gestionarBoton, abrirFichaDesdeBoton } from '../utils/ui.js';
 import { ejecutarBotonIdempotente } from '../components/ui/button.js';
 
@@ -196,10 +196,20 @@ function manejarKeydownGlobal(e) {
         return;
     }
     if (e.key === 'Escape') {
+        document.querySelector?.('#sidebar-nav .show-label')?.classList.remove('show-label');
+        if (document.querySelector?.('dialog[open], #account:popover-open')) return;
         if (manejarEscapeTutorial()) return;
+        if (document.querySelector?.('#modal-config-db:not(.hidden)')) {
+            cerrarModalActivoPorEscape();
+            return;
+        }
         const modalNotif = typeof document !== 'undefined' ? document.getElementById('modal-notificacion') : null;
         if (modalNotif && !modalNotif.classList.contains('hidden')) {
             cerrarNotificacion();
+            return;
+        }
+        if (document.querySelector?.('#modal-resumen-inicio:not(.hidden)')) {
+            cerrarModalResumenInicio();
             return;
         }
         if (cerrarModalActivoPorEscape()) return;
@@ -214,9 +224,9 @@ function manejarOnlineGlobal() {
         const statusEl = document.getElementById('status-db');
         if (statusEl) {
             statusEl.innerText = 'Sistema en línea';
-            statusEl.className = 'text-xs font-semibold text-[#15803D]';
+            statusEl.className = 'text-xs font-semibold text-success';
             if (statusEl.previousElementSibling) {
-                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-[#16A34A] shrink-0';
+                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-emerald-700 shrink-0';
             }
         }
     }
@@ -228,9 +238,9 @@ function manejarOfflineGlobal() {
         const statusEl = document.getElementById('status-db');
         if (statusEl) {
             statusEl.innerText = 'Sin conexión';
-            statusEl.className = 'text-xs font-semibold text-[#DC2626]';
+            statusEl.className = 'text-xs font-semibold text-danger';
             if (statusEl.previousElementSibling) {
-                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-[#DC2626] shrink-0';
+                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-red-700 shrink-0';
             }
         }
     }
@@ -275,6 +285,7 @@ export function registrarEventosGlobales() {
     eventosGlobalesRegistrados = true;
 
     if (typeof document !== 'undefined') {
+        observarDialogos();
         document.addEventListener('keydown', manejarKeydownGlobal);
         document.addEventListener('click', event => {
             const boton = event.target.closest?.('button[data-ficha-donante]');
@@ -282,6 +293,10 @@ export function registrarEventosGlobales() {
         });
     }
     if (typeof window !== 'undefined') {
+        window.addEventListener('crm:theme', () => {
+            if (document.getElementById('lock-screen')?.classList.contains('hidden')) renderizarGraficos();
+        });
+        window.matchMedia?.('(min-width: 64rem)')?.addEventListener?.('change', () => toggleSidebar(false));
         window.addEventListener('online', manejarOnlineGlobal);
         window.addEventListener('offline', manejarOfflineGlobal);
     }

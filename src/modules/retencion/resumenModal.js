@@ -270,11 +270,11 @@ export function mostrarModalResumenInicio() {
     const listaNoDonaronEl = document.getElementById('resumen-lista-no-donaron') || document.getElementById('resumen-preview-donantes');
     if (listaNoDonaronEl) {
         if (listaDonantesPrioritarios.length === 0) {
-            listaNoDonaronEl.innerHTML = '<div class="text-xs text-slate-400 italic">¡Excelente! Todos los donantes están al día.</div>';
+            listaNoDonaronEl.innerHTML = '<div class="text-xs text-muted italic">¡Excelente! Todos los donantes están al día.</div>';
         } else {
             listaNoDonaronEl.innerHTML = `<ul class="space-y-0.5">${listaDonantesPrioritarios.map(d => `
-                <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-none">
-                    ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-semibold text-slate-700 text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
+                <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-line last:border-none">
+                    ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-semibold text-ink text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
                     <span class="ui-badge ui-badge-danger tabular-nums shrink-0">${escaparHTML(d.motivo)}</span>
                 </li>
             `).join('')}</ul>`;
@@ -284,11 +284,11 @@ export function mostrarModalResumenInicio() {
     const listaProximosEl = document.getElementById('resumen-preview-proximas-donaciones');
     if (listaProximosEl) {
         if (listaProximosPrioritarios.length === 0) {
-            listaProximosEl.innerHTML = '<div class="text-xs text-slate-400 italic">No hay aportes esperados en las próximas 72 horas.</div>';
+            listaProximosEl.innerHTML = '<div class="text-xs text-muted italic">No hay aportes esperados en las próximas 72 horas.</div>';
         } else {
             listaProximosEl.innerHTML = `<ul class="space-y-0.5">${listaProximosPrioritarios.map(p => `
-                <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-none">
-                    ${crearBotonNombreDonanteHTML(p.id, p.nombre, { className: 'font-semibold text-slate-700 text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
+                <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-line last:border-none">
+                    ${crearBotonNombreDonanteHTML(p.id, p.nombre, { className: 'font-semibold text-ink text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
                     <span class="ui-badge ui-badge-info tabular-nums shrink-0">${escaparHTML(p.plazo)}</span>
                 </li>
             `).join('')}</ul>`;
@@ -298,12 +298,12 @@ export function mostrarModalResumenInicio() {
     const listaRecEl = document.getElementById('resumen-lista-recordatorios') || document.getElementById('resumen-preview-recordatorios');
     if (listaRecEl) {
         if (listaRecordatoriosPrioritarios.length === 0) {
-            listaRecEl.innerHTML = '<div class="text-xs text-slate-400 italic">No hay recordatorios pendientes para esta semana.</div>';
+            listaRecEl.innerHTML = '<div class="text-xs text-muted italic">No hay recordatorios pendientes para esta semana.</div>';
         } else {
             listaRecEl.innerHTML = `<ul class="space-y-0.5">${listaRecordatoriosPrioritarios.map(r => `
-                <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-none">
-                    ${crearBotonNombreDonanteHTML(r.donanteId, r.donante, { className: 'font-semibold text-slate-700 text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
-                    <span class="ui-badge tabular-nums ${r.plazo === 'Hoy' ? 'bg-[#FACC15] text-[#422006] border border-[#EAB308]' : 'ui-badge-brand'} shrink-0">${escaparHTML(r.plazo)}</span>
+                <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-line last:border-none">
+                    ${crearBotonNombreDonanteHTML(r.donanteId, r.donante, { className: 'font-semibold text-ink text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
+                    <span class="ui-badge tabular-nums ${r.plazo === 'Hoy' ? 'bg-brand-yellow text-warning border border-[#EAB308]' : 'ui-badge-brand'} shrink-0">${escaparHTML(r.plazo)}</span>
                 </li>
             `).join('')}</ul>`;
         }
@@ -312,12 +312,12 @@ export function mostrarModalResumenInicio() {
     const listaCumpleEl = document.getElementById('resumen-lista-cumpleanos') || document.getElementById('resumen-preview-cumpleanos');
     if (listaCumpleEl) {
         if (listaCumpleanosPrioritarios.length === 0) {
-            listaCumpleEl.innerHTML = '<div class="text-xs text-slate-400 italic">No hay aniversarios de donantes en los próximos 7 días.</div>';
+            listaCumpleEl.innerHTML = '<div class="text-xs text-muted italic">No hay aniversarios de donantes en los próximos 7 días.</div>';
         } else {
             listaCumpleEl.innerHTML = `<ul class="space-y-0.5">${listaCumpleanosPrioritarios.map(c => `
-                <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-none">
-                    ${crearBotonNombreDonanteHTML(c.id, c.nombre, { className: 'font-semibold text-slate-700 text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
-                    <span class="ui-badge tabular-nums ${c.plazo.includes('Hoy') ? 'bg-[#FACC15] text-[#422006] border border-[#EAB308]' : 'ui-badge-success'} shrink-0">${escaparHTML(c.plazo)}</span>
+                <li class="flex items-center justify-between gap-2 text-xs py-1 border-b border-line last:border-none">
+                    ${crearBotonNombreDonanteHTML(c.id, c.nombre, { className: 'font-semibold text-ink text-xs max-w-[180px]', onClickPrefix: 'cerrarModalResumenInicio();' })}
+                    <span class="ui-badge tabular-nums ${c.plazo.includes('Hoy') ? 'bg-brand-yellow text-warning border border-[#EAB308]' : 'ui-badge-success'} shrink-0">${escaparHTML(c.plazo)}</span>
                 </li>
             `).join('')}</ul>`;
         }
@@ -346,24 +346,24 @@ export function cambiarTabResumen(tabName) {
         if (vistaPanel) vistaPanel.classList.add('hidden');
         if (vistaHist) vistaHist.classList.remove('hidden');
         if (btnTabHist) {
-            btnTabHist.classList.add('bg-white', 'text-[#003B73]', 'shadow-xs');
-            btnTabHist.classList.remove('text-slate-600', 'hover:text-slate-900');
+            btnTabHist.classList.add('bg-surface', 'text-link', 'shadow-xs');
+            btnTabHist.classList.remove('text-muted', 'hover:text-ink');
         }
         if (btnTabPanel) {
-            btnTabPanel.classList.remove('bg-white', 'text-[#003B73]', 'shadow-xs');
-            btnTabPanel.classList.add('text-slate-600', 'hover:text-slate-900');
+            btnTabPanel.classList.remove('bg-surface', 'text-link', 'shadow-xs');
+            btnTabPanel.classList.add('text-muted', 'hover:text-ink');
         }
         renderizarHistorialNotificacionesResumen();
     } else {
         if (vistaPanel) vistaPanel.classList.remove('hidden');
         if (vistaHist) vistaHist.classList.add('hidden');
         if (btnTabPanel) {
-            btnTabPanel.classList.add('bg-white', 'text-[#003B73]', 'shadow-xs');
-            btnTabPanel.classList.remove('text-slate-600', 'hover:text-slate-900');
+            btnTabPanel.classList.add('bg-surface', 'text-link', 'shadow-xs');
+            btnTabPanel.classList.remove('text-muted', 'hover:text-ink');
         }
         if (btnTabHist) {
-            btnTabHist.classList.remove('bg-white', 'text-[#003B73]', 'shadow-xs');
-            btnTabHist.classList.add('text-slate-600', 'hover:text-slate-900');
+            btnTabHist.classList.remove('bg-surface', 'text-link', 'shadow-xs');
+            btnTabHist.classList.add('text-muted', 'hover:text-ink');
         }
     }
 }
@@ -382,21 +382,21 @@ export function renderizarHistorialNotificacionesResumen() {
     if (notificaciones.length === 0) {
         contenedor.innerHTML = `
             <div class="text-center py-10 px-4">
-                <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+                <div class="w-12 h-12 mx-auto rounded-2xl bg-subtle text-muted flex items-center justify-center mb-3">
                     <i class="fa-regular fa-bell-slash text-xl"></i>
                 </div>
-                <p class="text-sm font-semibold text-slate-700">Sin notificaciones recientes</p>
-                <p class="text-xs text-slate-400 mt-1">Las novedades y confirmaciones del sistema aparecerán aquí en tiempo real.</p>
+                <p class="text-sm font-semibold text-ink">Sin notificaciones recientes</p>
+                <p class="text-xs text-muted mt-1">Las novedades y confirmaciones del sistema aparecerán aquí en tiempo real.</p>
             </div>
         `;
         return;
     }
 
     const estilos = {
-        exito: { border: 'border-emerald-200', bg: 'bg-emerald-50/60', text: 'text-emerald-700', icon: 'fa-circle-check' },
-        alerta: { border: 'border-amber-200', bg: 'bg-amber-50/60', text: 'text-amber-700', icon: 'fa-triangle-exclamation' },
-        peligro: { border: 'border-rose-200', bg: 'bg-rose-50/60', text: 'text-rose-700', icon: 'fa-circle-exclamation' },
-        info: { border: 'border-blue-200', bg: 'bg-blue-50/60', text: 'text-blue-700', icon: 'fa-circle-info' }
+        exito: { border: 'border-line', bg: 'bg-positive/60', text: 'text-success', icon: 'fa-circle-check' },
+        alerta: { border: 'border-line', bg: 'bg-caution/60', text: 'text-warning', icon: 'fa-triangle-exclamation' },
+        peligro: { border: 'border-line', bg: 'bg-critical/60', text: 'text-danger', icon: 'fa-circle-exclamation' },
+        info: { border: 'border-line', bg: 'bg-info/60', text: 'text-link', icon: 'fa-circle-info' }
     };
 
     contenedor.innerHTML = notificaciones.map(n => {
@@ -410,7 +410,7 @@ export function renderizarHistorialNotificacionesResumen() {
             if (telLimpio.length === 10 && telLimpio.startsWith('3')) telLimpio = '57' + telLimpio;
             const waUrl = sanitizarUrlSegura(`https://wa.me/${telLimpio}?text=${encodeURIComponent(`Hola, te contactamos desde FundaciónCRM en relación a tu notificación: ${n.titulo}`)}`);
             botonWhatsApp = waUrl !== '#' ? `
-                <a href="${escapeHTML(waUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-100/90 hover:bg-emerald-200 px-2 py-0.5 rounded-md transition-colors shrink-0" title="Contactar vía WhatsApp">
+                <a href="${escapeHTML(waUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-bold text-success bg-positive/90 hover:bg-positive px-2 py-0.5 rounded-md transition-colors shrink-0" title="Contactar vía WhatsApp">
                     <i class="fa-brands fa-whatsapp"></i>
                     <span>Contactar</span>
                 </a>
@@ -418,19 +418,19 @@ export function renderizarHistorialNotificacionesResumen() {
         }
 
         return `
-            <div class="p-3.5 rounded-xl border ${est.border} ${est.bg} flex items-start gap-3 transition-colors hover:bg-white">
-                <div class="w-8 h-8 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center shrink-0 ${est.text}">
+            <div class="p-3.5 rounded-xl border ${est.border} ${est.bg} flex items-start gap-3 transition-colors hover:bg-surface">
+                <div class="w-8 h-8 rounded-lg bg-surface border border-line/80 flex items-center justify-center shrink-0 ${est.text}">
                     <i class="fa-solid ${est.icon} text-sm"></i>
                 </div>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center justify-between gap-2">
-                        <h4 class="text-xs font-bold text-slate-800 truncate">${escaparHTML(n.titulo)}</h4>
+                        <h4 class="text-xs font-bold text-ink truncate">${escaparHTML(n.titulo)}</h4>
                         <div class="flex items-center gap-2">
                             ${botonWhatsApp}
-                            <span class="text-[10px] text-slate-400 font-medium shrink-0">${escapeHTML(horaStr)}</span>
+                            <span class="text-xs text-muted font-medium shrink-0">${escapeHTML(horaStr)}</span>
                         </div>
                     </div>
-                    <p class="text-xs text-slate-600 mt-0.5 leading-relaxed break-words">${escaparHTML(n.mensaje)}</p>
+                    <p class="text-xs text-muted mt-0.5 leading-relaxed break-words">${escaparHTML(n.mensaje)}</p>
                 </div>
             </div>
         `;

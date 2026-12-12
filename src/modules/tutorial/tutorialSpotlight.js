@@ -10,6 +10,7 @@ let resizeListener = null;
 let scrollListener = null;
 let keydownListener = null;
 let rafRepositionId = null;
+let reajustes = [];
 
 function getRootContainer() {
     let root = document.getElementById('tutorial-system-root');
@@ -23,6 +24,9 @@ function getRootContainer() {
 
 function getTargetRect(targetSelector) {
     if (!targetSelector || targetSelector === 'center') return null;
+    if (['#btn-collapse-sidebar', '#btn-menu-sidebar'].includes(targetSelector)) {
+        targetSelector = window.innerWidth >= 1024 ? '#btn-collapse-sidebar' : '#btn-menu-sidebar';
+    }
     const el = document.querySelector(targetSelector);
     if (!el) return null;
     const rect = el.getBoundingClientRect();
@@ -40,6 +44,12 @@ function calcularPosicionPopover(targetRect, popoverEl, preferredPlacement = 'bo
     const margin = 14;
     const gap = 14;
 
+    // En tablas anchas, reservar el espacio del elemento destacado y permitir
+    // que solo el cuerpo de la guía se desplace si la explicación es larga.
+    const libre = targetRect ? Math.max(targetRect.top, vh - targetRect.bottom) - margin - gap : 0;
+    const costado = targetRect ? Math.max(targetRect.left, vw - targetRect.right) - margin - gap : 0;
+    popoverEl.style.maxHeight = vw >= 640 && costado < popoverEl.offsetWidth && libre >= 255
+        ? Math.floor(libre) + 'px' : '';
     const popRect = popoverEl.getBoundingClientRect();
     const popW = popRect.width || Math.min(380, vw - margin * 2);
     const popH = popRect.height || 300;
@@ -48,7 +58,7 @@ function calcularPosicionPopover(targetRect, popoverEl, preferredPlacement = 'bo
     if (!targetRect || vw < 640) {
         const left = clamp((vw - popW) / 2, margin, Math.max(margin, vw - popW - margin));
         let top;
-        if (targetRect && targetRect.top > vh * 0.52) {
+        if (targetRect && targetRect.top > vh - targetRect.bottom) {
             top = clamp(margin + 8, margin, Math.max(margin, vh - popH - margin));
         } else {
             top = clamp(vh - popH - margin - 8, margin, Math.max(margin, vh - popH - margin));
@@ -132,6 +142,19 @@ function posicionarElementosSpotlight(targetSelector, preferredPlacement) {
             popover,
             preferredPlacement
         );
+        // Si el listado es más alto que el espacio disponible, delimitar solo
+        // la porción que puede verse sin quedar detrás de la guía.
+        const panel = popover.getBoundingClientRect();
+        const bajo = pos.top + panel.height;
+        if (pos.left < left + width && pos.left + panel.width > left && pos.top < top + height && bajo > top) {
+            const antes = pos.top - top - 8;
+            const despues = top + height - bajo - 8;
+            if (antes >= despues && antes > 16) ring.style.height = antes + 'px';
+            else if (despues > 16) {
+                ring.style.top = (bajo + 8) + 'px';
+                ring.style.height = despues + 'px';
+            }
+        }
         popover.style.top = `${pos.top}px`;
         popover.style.left = `${pos.left}px`;
     } else {
@@ -144,6 +167,9 @@ function posicionarElementosSpotlight(targetSelector, preferredPlacement) {
 }
 
 function desvincularListenersSpotlight() {
+    // Un paso anterior no debe reposicionar el resaltado de la nueva vista.
+    reajustes.forEach(id => clearTimeout(id));
+    reajustes = [];
     if (rafRepositionId) {
         if (typeof cancelAnimationFrame === 'function') {
             cancelAnimationFrame(rafRepositionId);
@@ -191,7 +217,7 @@ export function mostrarPasoSpotlight({
     const targetEl = paso.target && paso.target !== 'center' ? document.querySelector(paso.target) : null;
     if (targetEl && typeof targetEl.scrollIntoView === 'function') {
         try {
-            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+            targetEl.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: window.innerWidth < 640 ? 'start' : 'center', inline: 'nearest' });
         } catch (_e) {
             targetEl.scrollIntoView();
         }
@@ -232,7 +258,7 @@ export function mostrarPasoSpotlight({
                 <div class="tutorial-progress-fill" style="width: ${porcentaje}%"></div>
             </div>
 
-            <div class="tutorial-popover-body">
+            <div class="tutorial-popover-body" tabindex="0" role="region" aria-label="Instrucciones del paso">
                 <h3 id="tutorial-step-title" class="tutorial-step-title">${escaparHTML(paso.titulo)}</h3>
                 <p class="tutorial-step-desc">${escaparHTML(paso.queEs)}</p>
 
@@ -249,7 +275,7 @@ export function mostrarPasoSpotlight({
             <footer class="tutorial-popover-footer">
                 <div class="tutorial-footer-secondary">
                     <button type="button" id="btn-tutorial-pausar" class="btn btn-ghost btn-sm min-h-[44px]" title="Pausar para practicar en la pantalla">
-                        <i class="fa-solid fa-pause text-[11px]"></i>
+                        <i class="fa-solid fa-pause text-xs"></i>
                         <span>Pausar</span>
                     </button>
                     <button type="button" id="btn-tutorial-salir" class="btn btn-ghost btn-sm min-h-[44px]">
@@ -258,12 +284,12 @@ export function mostrarPasoSpotlight({
                 </div>
                 <div class="tutorial-footer-primary">
                     <button type="button" id="btn-tutorial-anterior" class="btn btn-secondary btn-sm min-h-[44px]" ${esPrimero ? 'disabled' : ''}>
-                        <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
                         <span>Anterior</span>
                     </button>
                     <button type="button" id="btn-tutorial-siguiente" class="btn btn-accent btn-sm min-h-[44px]">
                         <span>${esUltimo ? 'Finalizar' : 'Siguiente'}</span>
-                        ${esUltimo ? '<i class="fa-solid fa-check text-[11px]"></i>' : '<i class="fa-solid fa-chevron-right text-[11px]"></i>'}
+                        ${esUltimo ? '<i class="fa-solid fa-check text-xs"></i>' : '<i class="fa-solid fa-chevron-right text-xs"></i>'}
                     </button>
                 </div>
             </footer>
@@ -325,8 +351,7 @@ export function mostrarPasoSpotlight({
 
     // Posicionar inmediatamente y recalcular tras completar transiciones suaves
     posicionarElementosSpotlight(paso.target, paso.placement || 'bottom');
-    setTimeout(scheduleReposition, 240);
-    setTimeout(scheduleReposition, 460);
+    reajustes = [240, 460].map(ms => setTimeout(scheduleReposition, ms));
 
     if (popover) {
         popover.focus({ preventScroll: true });
@@ -351,7 +376,7 @@ export function mostrarBarraPausaTutorial({ tituloRecorrido, indice, total, onRe
             </div>
             <div class="tutorial-paused-actions">
                 <button type="button" id="btn-tutorial-reanudar" class="btn btn-accent btn-sm min-h-[44px]">
-                    <i class="fa-solid fa-play text-[11px]"></i>
+                    <i class="fa-solid fa-play text-xs"></i>
                     <span>Reanudar</span>
                 </button>
                 <button type="button" id="btn-tutorial-pausa-salir" class="btn btn-secondary btn-sm min-h-[44px]" title="Finalizar tutorial">
@@ -363,6 +388,7 @@ export function mostrarBarraPausaTutorial({ tituloRecorrido, indice, total, onRe
 
     const btnResume = document.getElementById('btn-tutorial-reanudar');
     const btnExit = document.getElementById('btn-tutorial-pausa-salir');
+    btnResume?.focus({ preventScroll: true });
     if (btnResume) btnResume.addEventListener('click', () => onReanudar?.());
     if (btnExit) btnExit.addEventListener('click', () => onSalir?.());
 }

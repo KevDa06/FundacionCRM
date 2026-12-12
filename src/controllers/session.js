@@ -14,7 +14,7 @@ import {
 } from '../services/auth.js';
 import { mostrarErrorConexionDB } from '../components/dbErrorScreen.js';
 import { mostrarNotificacion, cerrarNotificacion, limpiarTodosLosToasts } from '../components/toast.js';
-import { actualizarUIPerfilUsuario, limpiarListaUsuarios } from '../modules/usuarios/index.js';
+import { actualizarUIPerfilUsuario, limpiarListaUsuarios, togglePasswordVisibility } from '../modules/usuarios/index.js';
 import { limpiarListaAuditoria } from '../modules/auditoria/index.js';
 import { limpiarEstadoTutorial } from '../modules/tutorial/index.js';
 import { resetearEstadoSeguimiento } from '../modules/seguimiento/index.js';
@@ -166,6 +166,7 @@ export async function verificarPassword() {
     const textoOriginal = btnSubmit ? btnSubmit.innerHTML : '';
     const usaStackBtn = Boolean(btnSubmit?.classList?.contains?.('btn-grid-stack') || btnSubmit?.querySelector?.('.btn-spinner'));
     if (btnSubmit) {
+        btnSubmit.setAttribute?.('aria-busy', 'true');
         btnSubmit.disabled = true;
         btnSubmit.classList.add('is-loading', 'opacity-80', 'cursor-not-allowed');
         if (!usaStackBtn) {
@@ -222,6 +223,7 @@ export async function verificarPassword() {
     } finally {
         verificandoLogin = false;
         if (btnSubmit) {
+            btnSubmit.removeAttribute?.('aria-busy');
             btnSubmit.disabled = false;
             btnSubmit.classList.remove('is-loading', 'opacity-80', 'cursor-not-allowed');
             if (!usaStackBtn) {
@@ -253,6 +255,9 @@ export function limpiarDatosSesion() {
     if (typeof document === 'undefined') {
         return;
     }
+
+    document.getElementById('account')?.hidePopover?.();
+    if (document.getElementById('input-password')?.type === 'text') togglePasswordVisibility();
 
     const tablas = [
         'tbody-donantes',

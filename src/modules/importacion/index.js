@@ -61,6 +61,7 @@ let erroresImportacionActuales = [];
 
 export function limpiarReporteImportacion() {
     erroresImportacionActuales = [];
+    globalThis.document?.getElementById('preview-donantes')?.close?.('cancel');
     if (typeof document !== 'undefined') document.getElementById('modal-reporte-errores')?.replaceChildren?.();
 }
 
@@ -348,6 +349,31 @@ export async function descargarPlantillaDonaciones() {
     }
 }
 
+function revisarFilasDonantes({ numerosFila, errores, recordatoriosAProcesar }) {
+    const dialog = document.getElementById('preview-donantes');
+    if (dialog.open) return Promise.resolve(false);
+    const body = dialog.querySelector('tbody');
+    const filas = numerosFila.map(fila => ({ fila, causa: 'Válida' })).concat(errores);
+    const validas = numerosFila.length === 1 ? '1 fila válida' : `${numerosFila.length} filas válidas`;
+    const avisos = errores.length === 1 ? '1 fila con observaciones' : `${errores.length} filas con observaciones`;
+    const agenda = recordatoriosAProcesar.length === 1 ? '1 recordatorio' : `${recordatoriosAProcesar.length} recordatorios`;
+    dialog.querySelector('#resumen-preview').textContent = [validas, avisos, agenda].join(' · ');
+    filas.sort((a, b) => a.fila - b.fila).slice(0, 100).forEach(({ fila, causa }) => {
+        const row = body.insertRow();
+        row.insertCell().textContent = fila;
+        row.insertCell().textContent = causa;
+    });
+    dialog.returnValue = 'cancel';
+    return new Promise(resolve => {
+        dialog.addEventListener('close', () => {
+            body.replaceChildren();
+            dialog.querySelector('#resumen-preview').textContent = '';
+            resolve(dialog.returnValue === 'save');
+        }, { once: true });
+        dialog.showModal();
+    });
+}
+
 export async function procesarImportacionArchivo(event, onCompletado) {
     if (!tienePermiso('importar_donaciones')) {
         if (event?.target) event.target.value = '';
@@ -372,8 +398,8 @@ export async function procesarImportacionArchivo(event, onCompletado) {
         return;
     }
 
-    const statusEl = document.getElementById('status-db');
-    if (statusEl) statusEl.innerText = 'Importando...';
+    const statusEl = document.getElementById('estado-importar-donantes');
+    if (statusEl) statusEl.innerText = 'Leyendo el archivo…';
 
     if (esCSV) {
         try {
@@ -381,7 +407,7 @@ export async function procesarImportacionArchivo(event, onCompletado) {
             if (!vigente()) return;
             if (!parser || !parser.parse) {
                 mostrarNotificacion('peligro', 'Error', 'La librería CSV (PapaParse) no está disponible.');
-                if (statusEl) statusEl.innerText = 'Sistema en línea';
+                if (statusEl) statusEl.innerText = '';
                 event.target.value = '';
                 return;
             }
@@ -392,7 +418,7 @@ export async function procesarImportacionArchivo(event, onCompletado) {
                 complete: (resultados) => {
                     if (!vigente()) return;
                     if (csvConErrores(resultados)) manejarErrorLecturaArchivo(event);
-                    else finalizarImportacionDonantes(resultados.data, event, onCompletado);
+                    else finalizarImportacionDonantes(resultados.data, event, onCompletado, revisarFilasDonantes);
                 },
                 error: () => { if (vigente()) manejarErrorLecturaArchivo(event); }
             });
@@ -405,7 +431,7 @@ export async function procesarImportacionArchivo(event, onCompletado) {
             const x = await cargarXLSX();
             if (!x || !x.read) {
                 mostrarNotificacion('peligro', 'Error', 'La librería Excel no está disponible.');
-                if (statusEl) statusEl.innerText = 'Sistema en línea';
+                if (statusEl) statusEl.innerText = '';
                 event.target.value = '';
                 return;
             }
@@ -418,7 +444,7 @@ export async function procesarImportacionArchivo(event, onCompletado) {
                     const hoja = libro.Sheets[libro.SheetNames[0]];
                     validarHojaImportada(hoja, x);
                     const filas = x.utils.sheet_to_json(hoja, { defval: '', raw: false });
-                    finalizarImportacionDonantes(filas, event, onCompletado);
+                    finalizarImportacionDonantes(filas, event, onCompletado, revisarFilasDonantes);
                 } catch (_err) {
                     if (vigente()) manejarErrorLecturaArchivo(event);
                 }
@@ -434,8 +460,8 @@ export async function procesarImportacionArchivo(event, onCompletado) {
 
 export function manejarErrorLecturaArchivo(event) {
     mostrarNotificacion('peligro', 'Archivo Inválido', 'No se pudo leer el archivo. Verifica que el formato y las columnas sean correctos.');
-    const statusEl = document.getElementById('status-db');
-    if (statusEl) statusEl.innerText = 'Sistema en línea';
+    const statusEl = document.getElementById('estado-importar-donantes');
+    if (statusEl) statusEl.innerText = '';
     if (event?.target) event.target.value = '';
 }
 
@@ -670,7 +696,7 @@ export function validarYPrepararImportacionDonantes(filas, documentosExistentes 
 
 let importacionDonantesEnCurso = false;
 
-export async function finalizarImportacionDonantes(filas, event, onCompletado) {
+export async function finalizarImportacionDonantes(filas, event, onCompletado, revisar) {
     if (!tienePermiso('importar_donaciones')) {
         if (event?.target) event.target.value = '';
         return mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para importar donantes.');
@@ -706,6 +732,13 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
         }
 
         verificarSesion();
+        if (revisar) {
+            const estado = document.getElementById('estado-importar-donantes');
+            if (estado) estado.innerText = 'Esperando confirmación…';
+            if (!await revisar({ numerosFila, errores, recordatoriosAProcesar })) return;
+            verificarSesion();
+            if (estado) estado.innerText = 'Guardando y verificando los registros…';
+        }
         const ids = candidatos.map(donante => donante.id);
         const previos = await consultarIds(supabaseClient, 'donantes', ids);
         const pendientes = candidatos.filter(donante => !previos.has(donante.id));
@@ -794,8 +827,8 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
         mostrarNotificacion('peligro', infoError.titulo || 'Error de Importación', infoError.mensaje || 'No se pudo completar la importación.');
     } finally {
         importacionDonantesEnCurso = false;
-        const statusEl = document.getElementById('status-db');
-        if (statusEl) statusEl.innerText = 'Sistema en línea';
+        const statusEl = document.getElementById('estado-importar-donantes');
+        if (statusEl) statusEl.innerText = '';
         if (event && event.target) event.target.value = '';
     }
 }
@@ -809,46 +842,49 @@ export function mostrarModalReporteErrores(mensajeResumen) {
         document.body.appendChild(modal);
     }
 
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Revisar errores de importación');
     modal.className = 'fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[50] flex items-center justify-center p-4 transition-all';
     modal.innerHTML = `
-        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-100 flex flex-col overflow-hidden" style="max-height: 90vh;">
-            <div class="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
+        <div class="bg-surface rounded-2xl max-w-2xl w-full shadow-2xl border border-line flex flex-col overflow-hidden" style="max-height: 90vh;">
+            <div class="p-6 border-b border-line flex items-center justify-between bg-canvas shrink-0">
                 <div>
-                    <h3 class="font-bold text-lg text-slate-800">Reporte de Errores / Observaciones</h3>
-                    <p class="text-xs text-slate-500 mt-1">${escaparHTML(mensajeResumen)}</p>
+                    <h3 class="font-bold text-lg text-ink">Reporte de Errores / Observaciones</h3>
+                    <p class="text-xs text-muted mt-1">${escaparHTML(mensajeResumen)}</p>
                 </div>
                 <button type="button" data-reporte="cerrar" class="ui-icon-btn" aria-label="Cerrar reporte de errores">
                     <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
                 </button>
             </div>
 
-            <div class="p-6 flex flex-col bg-white gap-4">
+            <div class="p-6 flex flex-col bg-surface gap-4">
                 <div class="shrink-0 flex gap-2">
-                    <input type="text" id="buscar-error-reporte" placeholder="Buscar por fila, motivo o detalle..." class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 shadow-sm">
-                    <button data-reporte="abrir" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-slate-200 transition-colors" title="Abrir en pantalla completa">
+                    <input type="text" id="buscar-error-reporte" aria-label="Buscar en el reporte" placeholder="Buscar por fila, motivo o detalle..." class="w-full px-4 py-2.5 border border-line rounded-xl text-sm focus:outline-none focus:border-line shadow-sm">
+                    <button data-reporte="abrir" class="px-3 py-2 bg-subtle hover:bg-subtle text-ink text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-line transition-colors" title="Abrir en pantalla completa">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i> Nueva ventana
                     </button>
-                    <button data-reporte="descargar" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-slate-200 transition-colors" title="Guardar como TXT">
+                    <button data-reporte="descargar" class="px-3 py-2 bg-subtle hover:bg-subtle text-ink text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-line transition-colors" title="Guardar como TXT">
                         <i class="fa-solid fa-download"></i> TXT
                     </button>
                 </div>
 
-                <div class="border border-slate-200 rounded-xl shadow-inner bg-white relative block" style="height: 350px; overflow-y: auto; display: block;">
+                <div class="border border-line rounded-xl shadow-inner bg-surface relative block" style="height: 350px; overflow-y: auto; display: block;">
                     <table class="w-full text-left border-collapse">
-                        <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-xs text-slate-600 uppercase font-bold z-10 shadow-sm">
+                        <thead class="sticky top-0 bg-canvas border-b border-line text-xs text-muted uppercase font-bold z-10 shadow-sm">
                             <tr>
                                 <th class="py-3 px-4 whitespace-nowrap w-28">FILA</th>
                                 <th class="py-3 px-4">MOTIVO</th>
                                 <th class="py-3 px-4">DETALLE</th>
                             </tr>
                         </thead>
-                        <tbody id="tbody-reporte-errores" class="text-xs divide-y divide-slate-100">
+                        <tbody id="tbody-reporte-errores" class="text-xs divide-y divide-line">
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            <div class="p-5 border-t border-slate-100 flex justify-end bg-slate-50 shrink-0">
+            <div class="p-5 border-t border-line flex justify-end bg-canvas shrink-0">
                 <button data-reporte="cerrar" class="px-6 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-sm rounded-xl transition-colors shadow-md">
                     Cerrar Reporte
                 </button>
@@ -874,7 +910,7 @@ export function renderizarFilasErrores(lista) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
         td.colSpan = 3;
-        td.className = 'py-6 text-center text-slate-400';
+        td.className = 'py-6 text-center text-muted';
         td.textContent = 'No se encontraron errores o la lista está vacía.';
         tr.appendChild(td);
         tbody.appendChild(tr);
@@ -884,18 +920,18 @@ export function renderizarFilasErrores(lista) {
     const fragment = document.createDocumentFragment();
     lista.forEach(err => {
         const tr = document.createElement('tr');
-        tr.className = 'hover:bg-slate-50';
+        tr.className = 'hover:bg-canvas';
 
         const tdFila = document.createElement('td');
-        tdFila.className = 'py-2.5 px-4 font-mono font-bold text-rose-600';
+        tdFila.className = 'py-2.5 px-4 font-mono font-bold text-danger';
         tdFila.textContent = `#${err.fila}`;
 
         const tdCausa = document.createElement('td');
-        tdCausa.className = 'py-2.5 px-4 font-semibold text-slate-700';
+        tdCausa.className = 'py-2.5 px-4 font-semibold text-ink';
         tdCausa.textContent = err.causa || '';
 
         const tdDetalle = document.createElement('td');
-        tdDetalle.className = 'py-2.5 px-4 text-slate-500';
+        tdDetalle.className = 'py-2.5 px-4 text-muted';
         tdDetalle.textContent = err.detalle || '';
 
         tr.appendChild(tdFila);
@@ -949,13 +985,17 @@ export function abrirReporteEnNuevaVentana() {
     const metaCharset = doc.createElement('meta');
     metaCharset.setAttribute('charset', 'UTF-8');
     const style = doc.createElement('style');
+    doc.documentElement.lang = 'es-CO';
+    const tema = getComputedStyle(document.documentElement);
+    for (const token of ['bg-canvas', 'bg-surface', 'text-primary', 'text-muted', 'border-subtle', 'status-danger']) {
+        doc.documentElement.style.setProperty('--' + token, tema.getPropertyValue('--' + token));
+    }
     style.textContent = `
-        body { font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 24px; color: #0F172A; background: #F8FAFC; }
-        h2 { color: #003B73; font-weight: 700; margin-bottom: 8px; }
-        table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; border: 1px solid #E2E8F0; }
-        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #E2E8F0; font-size: 14px; }
-        th { background: #F8FAFC; text-transform: uppercase; font-size: 12px; color: #64748B; }
-        .fila { font-weight: 600; color: #DC2626; font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+        body { font: 1rem system-ui, sans-serif; padding: 1rem; color: var(--text-primary); background: var(--bg-canvas) }
+        table { width: 100%; border-collapse: collapse; background: var(--bg-surface); overflow-wrap: anywhere }
+        th, td { padding: .875rem; text-align: left; border-bottom: 1px solid var(--border-subtle) }
+        th { color: var(--text-muted) }
+        .fila { color: var(--status-danger); font-variant-numeric: tabular-nums }
     `;
     doc.head.appendChild(metaCharset);
     doc.head.appendChild(style);

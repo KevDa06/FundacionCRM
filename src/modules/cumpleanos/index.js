@@ -96,17 +96,17 @@ export function renderizarModuloCumpleanos() {
 
     tbody.innerHTML = '';
     if (filtrados.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-12 text-center text-slate-400 font-medium">No se encontraron donantes para el criterio de cumpleaños seleccionado.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-12 text-center text-muted font-medium">No se encontraron donantes para el criterio de cumpleaños seleccionado.</td></tr>`;
         return;
     }
 
     filtrados.forEach(d => {
         const tr = document.createElement('tr');
-        tr.className = 'border-b border-slate-100 hover:bg-amber-50/40 transition-colors';
+        tr.className = 'border-b border-line hover:bg-caution/40 transition-colors';
 
         let badgeProximidad;
         if (d.diasFaltantes === 0) {
-            badgeProximidad = '<span class="ui-badge bg-[#FACC15] text-[#422006] border border-[#EAB308] tabular-nums"><i class="fa-solid fa-cake-candles text-[10px]" aria-hidden="true"></i><span>Hoy</span></span>';
+            badgeProximidad = '<span class="ui-badge bg-brand-yellow text-warning border border-[#EAB308] tabular-nums"><i class="fa-solid fa-cake-candles text-xs" aria-hidden="true"></i><span>Hoy</span></span>';
         } else if (d.diasFaltantes === 1) {
             badgeProximidad = '<span class="ui-badge ui-badge-brand tabular-nums">Mañana</span>';
         } else if (d.diasFaltantes <= 7) {
@@ -126,26 +126,26 @@ export function renderizarModuloCumpleanos() {
                 <div class="flex items-center gap-3">
                     ${crearAvatarInicialesHTML(d.nombre, d.id, 'sm')}
                     <div class="min-w-0">
-                        ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-semibold text-slate-900 text-sm' })}
-                        <div class="text-xs text-slate-500 font-mono-tabular">${escaparHTML(d.documento || 'Sin documento')}</div>
+                        ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-semibold text-ink text-sm' })}
+                        <div class="text-xs text-muted font-mono-tabular">${escaparHTML(d.documento || 'Sin documento')}</div>
                     </div>
                 </div>
             </td>
             <td class="px-5 py-4">
-                <span class="font-semibold text-slate-800">${escaparHTML(d.fechaCumpleTexto)}</span>
+                <span class="font-semibold text-ink">${escaparHTML(d.fechaCumpleTexto)}</span>
                 ${esCumpleSinAnio(d.fecha_nac)
-                    ? '<div class="text-[11px] text-amber-700 font-medium inline-flex items-center gap-1 mt-0.5"><i class="fa-solid fa-cake-candles text-[10px]" aria-hidden="true"></i> Solo día y mes (Sin año)</div>'
-                    : `<div class="text-[11px] text-slate-500 font-mono-tabular">Nac: ${escaparHTML(d.fecha_nac)}</div>`}
+                    ? '<div class="text-xs text-warning font-medium inline-flex items-center gap-1 mt-0.5"><i class="fa-solid fa-cake-candles text-xs" aria-hidden="true"></i> Solo día y mes (Sin año)</div>'
+                    : `<div class="text-xs text-muted font-mono-tabular">Nac: ${escaparHTML(d.fecha_nac)}</div>`}
             </td>
             <td class="px-5 py-4">
                 ${badgeProximidad}
             </td>
-            <td class="px-5 py-4 font-semibold text-slate-700 tabular-nums">
+            <td class="px-5 py-4 font-semibold text-ink tabular-nums">
                 ${d.edad ? `${escaparHTML(d.edad)} años` : '<span class="ui-badge ui-badge-neutral">Sin año</span>'}
             </td>
             <td class="px-5 py-4 text-xs">
-                <div class="text-slate-700 font-medium tabular-nums">${d.telefono ? escaparHTML(d.telefono) : '<span class="text-slate-400 italic">Sin teléfono</span>'}</div>
-                <div class="text-slate-500 truncate max-w-[180px]">${d.correo ? escaparHTML(d.correo) : '<span class="text-slate-400 italic">Sin correo</span>'}</div>
+                <div class="text-ink font-medium tabular-nums">${d.telefono ? escaparHTML(d.telefono) : '<span class="text-muted italic">Sin teléfono</span>'}</div>
+                <div class="text-muted truncate max-w-[180px]">${d.correo ? escaparHTML(d.correo) : '<span class="text-muted italic">Sin correo</span>'}</div>
             </td>
             <td class="px-5 py-4 text-right whitespace-nowrap">
                 <div class="inline-flex items-center justify-end gap-1.5">
@@ -155,7 +155,7 @@ export function renderizarModuloCumpleanos() {
                             <span>Felicitar</span>
                         </a>
                     ` : `
-                        <button type="button" disabled class="btn btn-sm bg-slate-100 text-slate-400 cursor-not-allowed">
+                        <button type="button" disabled class="btn btn-sm bg-subtle text-muted cursor-not-allowed">
                             <i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i>
                             <span>Sin tel</span>
                         </button>

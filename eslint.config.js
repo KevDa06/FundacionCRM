@@ -11,7 +11,7 @@ export default [
     },
     js.configs.recommended,
     {
-        files: ['src/**/*.js'],
+        files: ['src/**/*.js', 'public/appearance.js'],
         languageOptions: {
             ecmaVersion: 'latest',
             sourceType: 'module',

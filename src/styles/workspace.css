@@ -1,0 +1,244 @@
+#dashboard-kpi-strip, .plots { display: grid; gap: 1rem; grid-template-columns: repeat(4,minmax(0,1fr)) }
+#dashboard-kpi-strip > div {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-panel);
+    padding: 1.125rem;
+    color: var(--text-muted);
+    font-size: .8125rem;
+    container-type: inline-size;
+    overflow-wrap: anywhere;
+}
+#dashboard-kpi-strip > div:first-child {
+    background: #193e84;
+    border-color: transparent;
+    color: #d7e6ff;
+}
+#dashboard-kpi-strip p { display: flex; align-items: center; gap: .65rem; font-weight: 650; color: var(--text-secondary); font-size: .875rem }
+#dashboard-kpi-strip p i {
+    display: grid; place-items: center; color: var(--link); background: var(--brand-primary-soft);
+    width: 2rem; height: 2rem; border-radius: var(--radius-control); flex-shrink: 0;
+}
+#dashboard-kpi-strip > div:first-child i { color: #ffda64; background: #305497 }
+#dashboard-kpi-strip > div:nth-child(3) p i { color: var(--status-success); background: var(--status-success-bg) }
+#dashboard-kpi-strip > div:last-child p i { color: var(--status-warning); background: var(--status-warning-bg) }
+#dashboard-kpi-strip h3, [id^="kpi-"] {
+    font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.035em;
+    overflow-wrap: anywhere; white-space: normal;
+}
+#dashboard-kpi-strip h3 { font-size: clamp(1.3rem, 13cqi, 2rem); color: var(--text-primary); margin: .625rem 0 .25rem; line-height: 1.25 }
+#dashboard-kpi-strip > div:first-child :is(h3,p) { color: white }
+#dashboard-kpi-strip a, .plots summary { color: var(--link); font-weight: 650; cursor: pointer; padding: .25rem 0 }
+#dashboard-kpi-strip a i { font-size: .7rem; margin-left: .25rem }
+#dashboard-kpi-strip a:hover, .plots summary:hover { text-decoration: underline }
+.plots { grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr); align-items: stretch }
+.plots .ui-card { min-width: 0; padding: 1.25rem }
+.plots .ui-card > div:first-child { flex-wrap: wrap; border: 0; padding: 0; margin-bottom: 1.25rem }
+#dashboard-filtros-grafico { gap: .375rem; max-width: 100% }
+#dashboard-filtros-grafico :is(select,input) { flex: 1 0 auto; font-size: .8125rem; padding-inline: .5rem; min-height: var(--height-compact) }
+#dashboard-filtros-grafico input { width: 5.1rem }
+.plot { position: relative; height: 15rem; flex: 1 0 auto }
+.ring-plot { height: 10rem; max-height: 15rem }
+.plots dl { display: grid; grid-template-columns: minmax(0,1fr) auto; font-size: .875rem; margin-top: 1rem; gap: .5rem }
+.plots dl:empty { display: none }
+.plots dt { overflow-wrap: anywhere; color: var(--text-secondary) }
+.plots dd { font-weight: 650; font-variant-numeric: tabular-nums }
+#medios dt::before { content: ""; display: inline-block; margin-right: .5rem; width: .7rem; height: .7rem; background: var(--marca); border-radius: 50% }
+.plots details { font-size: .8125rem; margin-top: .7rem }
+#dashboard-prioridades-lista > div + div { border-top: 1px solid var(--border-subtle); border-radius: 0 }
+@media (max-width: 76rem) {
+    #dashboard-kpi-strip { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
+@media (max-width: 55rem), (min-width: 64rem) and (max-width: 70rem) {
+    .plots { grid-template-columns: 1fr }
+}
+@media (max-width: 40rem) {
+    #dashboard-kpi-strip { gap: .625rem }
+    #dashboard-kpi-strip > div { padding: .875rem .625rem }
+    #dashboard-kpi-strip p { font-size: .8rem; flex-direction: column; align-items: start }
+    #dashboard-kpi-strip h3 { font-size: clamp(1rem, 12cqi, 1.4rem) }
+    #dashboard-acciones-rapidas:not(.hidden) { display: flex; width: 100%; gap: .5rem }
+    #dashboard-acciones-rapidas .btn { flex: 1; padding: .5rem }
+    .plots .ui-card { padding: 1rem }
+    #dashboard-filtros-grafico :is(input,select) { flex-basis: 46%; width: 46% }
+}
+
+/* Directorios y listados administrativos */
+.ui-table-wrap:focus-visible { outline-offset: -3px }
+.ui-table-wrap { scroll-padding-top: 4rem; overscroll-behavior-inline: contain }
+.ui-table-wrap table { font-size: .875rem }
+.ui-table-wrap table thead th {
+    text-transform: none; letter-spacing: 0; font-size: .8125rem;
+    font-weight: 650; background: var(--bg-subtle); padding: .75rem .875rem;
+}
+.ui-table-wrap table tbody td { padding: .75rem .875rem; border-bottom: 1px solid var(--border-subtle) }
+.ui-table-wrap tbody tr:last-child td { border-bottom: none }
+.ui-table-wrap tbody tr:focus-within { background: var(--brand-primary-soft) }
+.ui-table-wrap table .avatar { border-radius: 50% }
+.ui-table-wrap [data-ficha-donante] { color: var(--link); max-width: 18rem }
+.ui-table-wrap [data-ficha-donante] .truncate { white-space: normal; overflow-wrap: anywhere }
+.ui-table-wrap .contact summary { cursor: pointer; font-size: .8125rem; font-weight: 600; color: var(--link); padding-block: .5rem }
+.ui-table-wrap .contact .truncate { white-space: normal; overflow-wrap: anywhere }
+#tabla-donaciones-wrap th:nth-child(3) { text-align: right }
+.ui-table-wrap th:has(.ui-th-sort) { padding-block: .25rem }
+.ui-th-sort { min-height: 2.25rem }
+[id$="-filtros-barra"] { background: var(--bg-surface); flex-wrap: wrap }
+[id$="-filtros-barra"] > *, [id$="-filtros-barra"] > div > * { max-width: 100%; min-width: 0 }
+:is(#donantes-filtros-barra,#donaciones-filtros-barra) > div:first-child > div:first-child { min-width: min(100%,16rem) }
+:is(#donantes-filtros-barra,#donaciones-filtros-barra) > div:first-child > div:has(select) { min-height: var(--height-control); border-color: var(--border-strong) }
+[id$="-filtros-barra"] select { min-width: 0; max-width: 100% }
+[id$="-filtros-activos"] span { white-space: normal; overflow-wrap: anywhere }
+[id$="-filtros-activos"] button { min-height: 28px; min-width: 28px }
+[id$="-paginacion"] button { min-height: var(--height-compact); min-width: var(--height-compact) }
+[id^=btn-subtab-] { white-space: normal; text-align: left; min-height: 44px }
+[id^=btn-subtab-][aria-pressed=true] { background: var(--brand-primary-soft); color: var(--link); border-color: var(--link) }
+#seguimiento-kpis-panel > div, #cumpleanos-kpis > div { padding: 1rem; min-width: 0 }
+#seguimiento-kpis-panel h3 { font-size: clamp(1.25rem,1.9vw,1.85rem) }
+#seguimiento-kpis-panel .truncate { white-space: normal }
+#dashboard-kpi-strip .ui-skeleton { color: transparent !important }
+#tab-herramientas [id^=card-] { min-width: 0; gap: .5rem }
+#tab-herramientas [id^=card-] > div:last-child { flex-wrap: wrap }
+#tab-herramientas [id^=card-] > div:first-child > div:first-child:has(i) { float: left; margin-right: 1rem }
+#tab-herramientas [id^=card-] h3 { min-height: 44px; display: flex; align-items: center }
+#tab-herramientas [id^=card-] p { clear: both }
+#tab-herramientas [id^=card-] .btn { min-width: fit-content }
+#preview-donantes {
+    margin: auto; width: min(36rem,95vw); max-height: 92dvh;
+    border-radius: var(--radius-panel); background: var(--bg-surface); color: var(--text-primary);
+}
+#preview-donantes::backdrop { background: #091a36a6 }
+#preview-donantes form { padding: var(--gutter); display: grid; gap: 1rem }
+#preview-donantes h2 { font-size: 1.25rem; font-weight: 700 }
+#preview-donantes .ui-table-wrap { max-height: 40dvh }
+#preview-donantes caption { font-size: .8125rem; color: var(--text-muted); padding-bottom: .5rem }
+#modal-importar-donaciones .modal-scroll-body { overflow-y: auto }
+#modal-importar-donaciones .modal-scroll-body > * { flex-shrink: 0 }
+#modal-importar-donaciones .ui-table-wrap { flex: 1 0 14rem; max-height: 45vh }
+#modal-importar-donaciones .ui-badge { white-space: normal }
+#modal-importar-donaciones label > :is(input,select) { display: block; margin: .5rem 0 }
+#modal-importar-donaciones .modal-scroll-body > :has(#import-donaciones-total) { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+#modal-importar-donaciones .modal-scroll-body > :has(#import-donaciones-total) > div { padding: .75rem }
+#modal-reporte-errores > div { overflow-y: auto }
+#modal-reporte-errores .shrink-0:has(input) { flex-wrap: wrap }
+#modal-reporte-errores input { flex: 1 0 min(100%,16rem) }
+.modal-scroll-body { overscroll-behavior: contain }
+.form-section { font-size: .875rem; font-weight: 700; color: var(--link); border-bottom: 1px solid var(--border-subtle); padding-bottom: .625rem }
+.field-group { min-width: 0 }
+.field-group label { font-size: .875rem }
+#donante-vinculaciones-grupo label { min-height: 44px; display: flex; align-items: center; padding: .6rem }
+#donante-vinculaciones-grupo label:has(:checked) { background: var(--brand-primary-soft); color: var(--link); border-color: var(--link) }
+#modal-config-db > div, #pantalla-error-conexion > div { max-height: 94dvh; overflow-y: auto }
+#modal-config-db > div, #modal-notificacion > div, #pantalla-error-conexion > div { border-radius: var(--radius-panel); box-shadow: var(--shadow-dialog) }
+#modal-config-db input { background-color: var(--bg-canvas); color: var(--text-primary) }
+@media (max-width: 48rem) {
+    .ui-table-wrap table tbody td { padding: .75rem }
+    .ui-table-wrap :is(th,td) { white-space: normal; min-width: 8rem }
+    .ui-table-wrap td:last-child { white-space: nowrap }
+    .ui-table-wrap td[colspan] { white-space: normal }
+    .ui-table-wrap td[colspan] > div { max-width: min(72vw,21rem); margin-inline: 0 }
+    .ui-table-wrap td:has([data-ficha-donante]) { min-width: 14rem }
+    .ui-table-wrap [data-ficha-donante] { min-height: 44px }
+    #tab-herramientas [id^=card-] { padding: 1rem }
+    [id$="-filtros-barra"] > div:has(select) { flex-wrap: wrap; width: 100% }
+    [id$="-filtros-barra"] :is(#orden-donantes,#orden-donaciones) { flex: 1; font-size: .875rem }
+    #seguimiento-kpis-panel, #cumpleanos-kpis { grid-template-columns: repeat(2,minmax(0,1fr)) }
+    [id^=btn-subtab-] { padding: .75rem .5rem; flex-wrap: wrap; justify-content: center; text-align: center }
+    [id^=modal-][role=dialog]:not(.tutorial-hub-backdrop) { padding: 0; align-items: flex-end }
+    [id^=modal-][role=dialog] > div:first-child:not(.tutorial-hub-dialog) { max-height: 98dvh; border-radius: 1rem 1rem 0 0; padding-bottom: env(safe-area-inset-bottom) }
+    [role=dialog] :is(.modal-scroll-body,.px-6,.p-6) { padding: 1rem }
+    #modal-donacion .ui-input.has-icon-left { padding-right: 5rem }
+    #modal-importar-donaciones .modal-scroll-body > :has(#import-donaciones-total) > div { padding: .5rem }
+}
+
+#tab-resumen-contenido-operativo > *, #tab-resumen-contenido-operativo .flex > * { min-width: 0 }
+#tab-resumen-contenido-operativo .flex { flex-wrap: wrap }
+#tab-resumen-contenido-operativo .truncate { white-space: normal; overflow-wrap: anywhere }
+#modal-resumen-inicio :is(header,footer) .flex { flex-wrap: wrap }
+#modal-resumen-inicio header { padding: 1rem }
+#modal-resumen-inicio [id^=btn-tab-resumen] { white-space: normal }
+#dashboard-prioridades-lista > div { flex-wrap: wrap }
+#dashboard-prioridades-lista > div > div { max-width: 100%; flex-wrap: wrap }
+#dashboard-prioridades-lista > div > div:first-child { flex-wrap: nowrap }
+#dashboard-prioridades-lista .truncate { white-space: normal; overflow-wrap: anywhere }
+#dashboard-prioridades-lista > div > div:last-child { margin-left: auto }
+@media (min-width: 64rem) {
+    #tabla-donantes-wrap table :is(td, th), #tabla-donaciones-wrap table :is(td, th) { padding-inline: .625rem }
+    #tabla-donantes-wrap :is(td,th):last-child, #tabla-donaciones-wrap :is(td,th):last-child {
+        position: sticky;
+        right: 0;
+        background: var(--bg-surface);
+        border-left: 1px solid var(--border-subtle);
+    }
+    :is(#tabla-donantes-wrap,#tabla-donaciones-wrap) { scroll-padding-right: 11rem }
+    :is(#tabla-donantes-wrap,#tabla-donaciones-wrap) table th:last-child { background: var(--bg-subtle) }
+}
+@media (max-width: 40rem) {
+    #tutorial-system-root .tutorial-popover { max-height: min(53dvh, calc(100dvh - 28px)) }
+    #tutorial-system-root .tutorial-popover-footer { gap: .5rem; flex-wrap: wrap }
+    #tutorial-system-root .tutorial-popover-footer .btn { padding-inline: .55rem }
+    #tutorial-system-root .tutorial-popover-body { padding: .875rem; overflow-y: auto }
+    #tutorial-system-root .tutorial-hub-body { padding: 1rem }
+    #tutorial-system-root .tutorial-hub-hero-actions, #tutorial-system-root .tutorial-hub-grid { grid-template-columns: minmax(0,1fr) }
+    #tutorial-system-root .tutorial-hub-card-top, .tutorial-hub-footer, .tutorial-paused-pill { flex-wrap: wrap }
+    #tutorial-system-root .tutorial-paused-pill { max-width: calc(100vw - 1.5rem) }
+}
+#modal-detalle-donante .bg-brand-primary { background: #173b78 }
+#modal-detalle-donante .bg-brand-primary .ui-icon-btn { color: white; background: transparent }
+#modal-detalle-donante .bg-brand-primary .ui-icon-btn:hover { background: #102955 }
+#modal-detalle-donante .bg-brand-primary :focus-visible { outline-color: var(--brand-yellow) !important }
+#detalle-nombre { white-space: normal; overflow-wrap: anywhere }
+#modal-detalle-donante div:has(> #detalle-filtro-mes) { flex-wrap: wrap }
+#detalle-filtro-mes { min-width: min(100%, 11rem) }
+#toast-container { top: 4.5rem; max-height: calc(100dvh - 5rem); width: min(26rem,100%); right: 0; padding: 0 1rem }
+#toast-container .toast-item { background: var(--bg-surface); border-radius: var(--radius-panel); box-shadow: var(--shadow-floating) }
+#tutorial-system-root .tutorial-popover-body { overscroll-behavior: contain }
+#tutorial-system-root .tutorial-popover-body > * { flex-shrink: 0 }
+#tutorial-system-root .tutorial-popover-body:focus-visible { outline-offset: -3px }
+@media (max-width: 40rem) {
+    #tutorial-system-root .tutorial-popover-header, #tutorial-system-root .tutorial-popover-footer { padding: .5rem .75rem }
+    #tutorial-system-root .tutorial-popover-footer { justify-content: space-between }
+    #tutorial-system-root .tutorial-popover-footer :is(.btn,.tutorial-footer-secondary,.tutorial-footer-primary) { gap: .25rem; font-size: .78rem }
+    #tutorial-system-root .tutorial-popover-footer .btn { padding-inline: .35rem }
+    #tutorial-system-root .tutorial-popover-footer i { display: none }
+    #tutorial-system-root .tutorial-popover { min-height: min(17rem,90dvh) }
+}
+
+/* Una sola tabla y los mismos controles de orden, también en pantallas estrechas. */
+.cell-label { display: none }
+@media (max-width: 39.99rem) {
+    .ui-table-wrap:has(.responsive-ledger) { max-height: none; overflow: visible }
+    .responsive-ledger, .responsive-ledger :is(tbody,thead) { display: block }
+    .responsive-ledger thead tr { display: flex; background: var(--bg-subtle); gap: .5rem }
+    .responsive-ledger thead th:not(:has(button)) {
+        position: absolute; clip-path: inset(50%); width: 1px; height: 1px;
+        min-width: 0; padding: 0; overflow: hidden;
+    }
+    .responsive-ledger thead th:has(button) { min-width: 0; position: static; border: 0 }
+    .responsive-ledger tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-bottom: 1px solid var(--border-subtle);
+        padding: .75rem;
+        gap: .75rem;
+    }
+    .ui-table-wrap .responsive-ledger tbody td {
+        min-width: 0; padding: 0; border: none; overflow-wrap: anywhere; white-space: normal;
+    }
+    .responsive-ledger td:has([data-ficha-donante]), .responsive-ledger td:last-child, .responsive-ledger td[colspan] { grid-column: 1 / -1 }
+    .responsive-ledger td:has([data-ficha-donante]) { grid-row: 1 }
+    .responsive-ledger .ui-badge { white-space: normal; max-width: 100% }
+    .responsive-ledger .cell-label {
+        display: block;
+        color: var(--text-muted);
+        font-size: .8125rem;
+        font-weight: 600;
+        margin-bottom: .25rem;
+    }
+    .responsive-ledger td:has([data-ficha-donante]) > .cell-label, .responsive-ledger td:last-child .cell-label { display: none }
+    .responsive-ledger td:last-child:not([colspan]) { background: var(--bg-canvas); border-radius: var(--radius-control) }
+    .responsive-ledger td .ui-icon-btn { width: 44px; height: 44px; color: var(--text-secondary) }
+    .responsive-ledger td .ui-icon-btn.danger { color: var(--status-danger) }
+    .responsive-ledger td .contact summary { padding: .5rem 0 }
+    .responsive-ledger .contact .truncate { max-width: 100% }
+    .responsive-ledger [data-ficha-donante] { min-height: 32px }
+}

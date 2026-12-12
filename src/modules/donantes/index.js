@@ -2,12 +2,13 @@
  * Módulo Donantes
  * Gestión integral de perfiles de donantes (CRUD), validaciones de identidad, historial de aportes y métricas.
  */
+import { rotularFila } from '../../components/table.js';
 import { store } from '../../state/store.js';
 import * as donantesService from '../../services/donantesService.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escapeHTML, escaparHTML, sanitizarUrlSegura, normalizarDocumento } from '../../utils/formatters.js';
-import { obtenerFechaActualLocal, esFechaValida, normalizarFechaNacimiento } from '../../utils/dates.js';
+import { fechaCortaCO, obtenerFechaActualLocal, esFechaValida, normalizarFechaNacimiento } from '../../utils/dates.js';
 import { validarEmail, validarTelefono } from '../../utils/validation.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
@@ -56,14 +57,17 @@ function actualizarIndicadoresOrdenDonantes(ordenActual = 'nombre_asc') {
         const col = btn.getAttribute('data-sort-col');
         const esActivo = col === campoActivo;
         btn.setAttribute('data-sort-active', esActivo ? 'true' : 'false');
+        const header = btn.closest?.('th');
+        if (esActivo) header?.setAttribute('aria-sort', dirActiva === 'asc' ? 'ascending' : 'descending');
+        else header?.removeAttribute('aria-sort');
         const icono = btn.querySelector?.('i');
         if (icono) {
             if (!esActivo) {
-                icono.className = 'fa-solid fa-sort text-[10px] text-slate-400';
+                icono.className = 'fa-solid fa-sort text-xs text-muted';
             } else if (dirActiva === 'desc') {
-                icono.className = 'fa-solid fa-sort-down text-[10px] text-[#003B73]';
+                icono.className = 'fa-solid fa-sort-down text-xs text-link';
             } else {
-                icono.className = 'fa-solid fa-sort-up text-[10px] text-[#003B73]';
+                icono.className = 'fa-solid fa-sort-up text-xs text-link';
             }
         }
     });
@@ -78,9 +82,9 @@ export function toggleFiltrosAvanzadosDonantes(forzarEstado = null) {
     panel.classList.toggle('hidden', !mostrar);
     if (btn) {
         btn.setAttribute('aria-expanded', mostrar ? 'true' : 'false');
-        btn.classList.toggle('bg-blue-50', mostrar);
-        btn.classList.toggle('border-[#2563EB]', mostrar);
-        btn.classList.toggle('text-[#003B73]', mostrar);
+        btn.classList.toggle('bg-info', mostrar);
+        btn.classList.toggle('border-link', mostrar);
+        btn.classList.toggle('text-link', mostrar);
     }
 }
 
@@ -161,7 +165,7 @@ export function abrirModalDonante(id = null) {
     const chkBeneficiario = document.getElementById('donante-vinculacion-beneficiario');
 
     if (id) {
-        if (tituloModal) tituloModal.innerText = 'Editar Donante';
+        if (tituloModal) tituloModal.innerText = 'Editar donante';
         setBtnLabel('Guardar Cambios');
         const d = store.globalDonantes.find(x => x.id === id);
         if (d) {
@@ -189,8 +193,8 @@ export function abrirModalDonante(id = null) {
             if (recMontoInput) recMontoInput.value = recExistente?.monto_recordatorio || '';
         }
     } else {
-        if (tituloModal) tituloModal.innerText = 'Nuevo Donante';
-        setBtnLabel('Guardar Datos');
+        if (tituloModal) tituloModal.innerText = 'Nuevo donante';
+        setBtnLabel('Guardar datos');
         if (chkPadrino) chkPadrino.checked = false;
         if (chkBeneficiario) chkBeneficiario.checked = false;
         const recFechaInput = document.getElementById('donante-fecha-recordatorio');
@@ -206,6 +210,18 @@ export function abrirModalDonante(id = null) {
 }
 
 export async function guardarDonante() {
+    // También bloquear Enter mientras se consulta el documento, antes de la escritura.
+    const form = document.getElementById('form-donante');
+    if (form?.getAttribute?.('aria-busy') === 'true') return;
+    form?.setAttribute?.('aria-busy', 'true');
+    try {
+        await validarYGuardarDonante();
+    } finally {
+        form?.removeAttribute?.('aria-busy');
+    }
+}
+
+async function validarYGuardarDonante() {
     if (store.editandoDonanteId ? !tienePermiso('editar_donantes') : !tienePermiso('crear_donantes')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'No cuentas con los permisos necesarios para guardar datos de donantes.');
         return;
@@ -325,8 +341,9 @@ export async function guardarDonante() {
 
     const btnGuardar = document.getElementById('btn-guardar-donante');
     const labelSpan = btnGuardar?.querySelector?.('.btn-content');
-    const textoOriginal = labelSpan ? labelSpan.textContent : (btnGuardar ? btnGuardar.innerText : (store.editandoDonanteId ? 'Guardar Cambios' : 'Guardar Datos'));
+    const textoOriginal = labelSpan ? labelSpan.textContent : (btnGuardar ? btnGuardar.innerText : (store.editandoDonanteId ? 'Guardar Cambios' : 'Guardar datos'));
     if (btnGuardar) {
+        btnGuardar.setAttribute?.('aria-busy', 'true');
         btnGuardar.disabled = true;
         if (labelSpan) {
             btnGuardar.classList?.add('is-loading');
@@ -412,6 +429,7 @@ export async function guardarDonante() {
     } finally {
         store.guardandoDonante = false;
         if (btnGuardar) {
+            btnGuardar.removeAttribute?.('aria-busy');
             btnGuardar.disabled = false;
             btnGuardar.classList?.remove('is-loading', 'opacity-70', 'cursor-not-allowed');
             if (labelSpan) labelSpan.textContent = textoOriginal;
@@ -653,7 +671,7 @@ export async function renderizarTablaDonantes() {
     }
 
     if (totalFiltrados === 0 || itemsPagina.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-12 text-center"><div class="flex flex-col items-center justify-center max-w-sm mx-auto"><div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3"><i class="fa-solid fa-users-slash text-xl" aria-hidden="true"></i></div><p class="font-bold text-slate-700 text-sm mb-1">No se encontraron personas</p><p class="text-xs text-slate-500">Verifica los filtros o el término de búsqueda ingresado.</p></div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-12 text-center"><div class="flex flex-col items-center justify-center max-w-sm mx-auto"><div class="w-12 h-12 rounded-xl bg-subtle text-muted flex items-center justify-center mb-3"><i class="fa-solid fa-users-slash text-xl" aria-hidden="true"></i></div><p class="font-bold text-ink text-sm mb-1">No se encontraron personas</p><p class="text-xs text-muted">Verifica los filtros o el término de búsqueda ingresado.</p></div></td></tr>`;
         return;
     }
 
@@ -671,13 +689,13 @@ export async function renderizarTablaDonantes() {
         const tieneCamposFaltantes = docVacio || telVacio || correoVacio || nombreVacio || tipoVacio || periVacia;
 
         if (tieneCamposFaltantes) {
-            tr.className = 'border-b border-rose-100 bg-rose-50/30 hover:bg-rose-50/50 transition-colors';
+            tr.className = 'border-b border-line bg-critical/30 hover:bg-critical/50 transition-colors';
         } else {
-            tr.className = 'border-b border-[#E2E8F0] hover:bg-[#F8FAFC] transition-colors';
+            tr.className = 'border-b border-line hover:bg-canvas transition-colors';
         }
 
         const badgeEstado = estadoVacio
-            ? '<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-exclamation text-[10px]" aria-hidden="true"></i><span>Sin estado</span></span>'
+            ? '<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-exclamation text-xs" aria-hidden="true"></i><span>Sin estado</span></span>'
             : crearBadgeEstadoHTML(d.estado);
 
         const idSeguro = escapeHTML(d.id);
@@ -687,14 +705,14 @@ export async function renderizarTablaDonantes() {
         if (d._flagProximaDonacion && d._flagProximaDonacion.activa) {
             const f = d._flagProximaDonacion;
             const plazoBadge = f.diasFaltantes === 0
-                ? '<span class="bg-[#FACC15] text-[#422006] border border-[#EAB308] px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider tabular-nums">Hoy</span>'
+                ? '<span class="bg-brand-yellow text-warning border border-[#EAB308] px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider tabular-nums">Hoy</span>'
                 : f.diasFaltantes === 1
-                    ? '<span class="bg-[#FEF9C3] text-[#422006] border border-[#FDE047] px-2 py-0.5 rounded text-[10px] font-bold tabular-nums">Mañana</span>'
-                    : `<span class="bg-[#FEF9C3] text-[#422006] border border-[#FDE047] px-2 py-0.5 rounded text-[10px] font-bold tabular-nums">En ${escapeHTML(f.diasFaltantes)}d</span>`;
+                    ? '<span class="bg-caution text-warning border border-line px-2 py-0.5 rounded text-xs font-bold tabular-nums">Mañana</span>'
+                    : `<span class="bg-caution text-warning border border-line px-2 py-0.5 rounded text-xs font-bold tabular-nums">En ${escapeHTML(f.diasFaltantes)}d</span>`;
 
             flagHtml = `
-                <div class="inline-flex items-center gap-1.5 px-2 py-0.5 mt-1 rounded-md bg-[#FEFCE8] border border-[#FDE047] text-[11px] font-semibold text-[#422006]" title="Próxima donación esperada el ${escapeHTML(f.fechaEsperadaStr)} (${escapeHTML(f.motivo)})">
-                    <i class="fa-solid fa-clock text-[10px] text-[#CA8A04]" aria-hidden="true"></i>
+                <div class="inline-flex items-center gap-1.5 px-2 py-0.5 mt-1 rounded-md bg-caution border border-line text-xs font-semibold text-warning" title="Próxima donación esperada el ${escapeHTML(f.fechaEsperadaStr)} (${escapeHTML(f.motivo)})">
+                    <i class="fa-solid fa-clock text-xs text-[#CA8A04]" aria-hidden="true"></i>
                     <span class="truncate">Próxima donación:</span>
                     ${plazoBadge}
                 </div>
@@ -706,7 +724,7 @@ export async function renderizarTablaDonantes() {
                 if (telLimpio.length === 10 && telLimpio.startsWith('3')) telLimpio = '57' + telLimpio;
                 if (telLimpio) {
                     const urlWa = sanitizarUrlSegura(`https://wa.me/${telLimpio}?text=${encodeURIComponent(msg)}`, ['https:']);
-                    botonContactoProximo = `<a href="${escapeHTML(urlWa)}" target="_blank" rel="noopener noreferrer" class="ui-icon-btn text-[#16A34A] hover:text-[#15803D] hover:bg-emerald-50" title="Contactar por WhatsApp sobre próxima donación" aria-label="Contactar por WhatsApp"><i class="fa-brands fa-whatsapp text-sm"></i></a>`;
+                    botonContactoProximo = `<a href="${escapeHTML(urlWa)}" target="_blank" rel="noopener noreferrer" class="ui-icon-btn text-success hover:text-success hover:bg-positive" title="Contactar por WhatsApp sobre próxima donación" aria-label="Contactar por WhatsApp"><i class="fa-brands fa-whatsapp text-sm"></i></a>`;
                 }
             }
         }
@@ -724,35 +742,35 @@ export async function renderizarTablaDonantes() {
             ? crearBotonNombreDonanteHTML(d.id, 'Sin nombre registrado', {
                 className: 'font-bold text-xs',
                 title: 'Ver ficha completa del donante',
-                contenidoHtml: `<span class="inline-flex items-center gap-1.5 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md text-xs font-bold"><i class="fa-solid fa-triangle-exclamation text-[10px]"></i> Sin nombre registrado</span>`
+                contenidoHtml: `<span class="inline-flex items-center gap-1.5 text-danger bg-critical border border-line px-2 py-0.5 rounded-md text-xs font-bold"><i class="fa-solid fa-triangle-exclamation text-xs"></i> Sin nombre registrado</span>`
             })
             : crearBotonNombreDonanteHTML(d.id, d.nombre, {
-                className: 'font-semibold text-slate-900 text-sm'
+                className: 'font-semibold text-ink text-sm'
             });
 
         const alertaFaltantes = tieneCamposFaltantes
-            ? `<div class="inline-flex items-center gap-1 px-2 py-0.5 mt-1 rounded-md bg-rose-100/70 border border-rose-300 text-[11px] font-semibold text-rose-800" title="Este registro tiene datos faltantes. Haz clic en el lápiz para completarlos."><i class="fa-solid fa-circle-exclamation text-[10px] text-rose-600"></i> Datos incompletos</div>`
+            ? `<div class="inline-flex items-center gap-1 px-2 py-0.5 mt-1 rounded-md bg-critical/70 border border-line text-xs font-semibold text-danger" title="Este registro tiene datos faltantes. Haz clic en el lápiz para completarlos."><i class="fa-solid fa-circle-exclamation text-xs text-danger"></i> Datos incompletos</div>`
             : '';
 
         const docHtml = docVacio
-            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-id-card-clip text-[10px]"></i> Sin documento</span>`
-            : `<span class="font-mono-tabular text-xs font-medium text-slate-700">${escaparHTML(d.documento)}</span>`;
+            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-id-card-clip text-xs"></i> Sin documento</span>`
+            : `<span class="font-mono-tabular text-xs font-medium text-ink">${escaparHTML(d.documento)}</span>`;
 
         const telHtml = telVacio
-            ? `<div class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded text-[11px] font-semibold"><i class="fa-solid fa-phone-slash text-[9px]"></i> Sin teléfono</div>`
-            : `<div class="text-sm font-medium text-slate-800 tabular-nums">${escaparHTML(d.telefono)}</div>`;
+            ? `<div class="inline-flex items-center gap-1 text-danger bg-critical border border-line px-1.5 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-phone-slash text-xs"></i> Sin teléfono</div>`
+            : `<div class="text-sm font-medium text-ink tabular-nums">${escaparHTML(d.telefono)}</div>`;
 
         const correoHtml = correoVacio
-            ? `<div class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded text-[11px] font-semibold mt-0.5"><i class="fa-solid fa-envelope text-[9px]"></i> Sin correo</div>`
-            : `<div class="text-xs text-slate-500 truncate max-w-[200px]">${escaparHTML(d.correo)}</div>`;
+            ? `<div class="inline-flex items-center gap-1 text-danger bg-critical border border-line px-1.5 py-0.5 rounded text-xs font-semibold mt-0.5"><i class="fa-solid fa-envelope text-xs"></i> Sin correo</div>`
+            : `<div class="text-xs text-muted truncate max-w-[200px]">${escaparHTML(d.correo)}</div>`;
 
         const tipoHtml = tipoVacio
-            ? `<div class="text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded text-xs font-semibold inline-block">Sin tipo</div>`
-            : `<div class="text-sm text-slate-700">${escaparHTML(d.tipo)}</div>`;
+            ? `<div class="text-danger bg-critical border border-line px-1.5 py-0.5 rounded text-xs font-semibold inline-block">Sin tipo</div>`
+            : `<div class="text-sm text-ink">${escaparHTML(d.tipo)}</div>`;
 
         const periHtml = periVacia
-            ? `<div class="text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded text-xs font-semibold inline-block mt-0.5">Sin periodicidad</div>`
-            : `<div class="text-xs font-semibold text-[#2563EB]">${escaparHTML(d.periodicidad)}</div>`;
+            ? `<div class="text-danger bg-critical border border-line px-1.5 py-0.5 rounded text-xs font-semibold inline-block mt-0.5">Sin periodicidad</div>`
+            : `<div class="text-xs font-semibold text-link">${escaparHTML(d.periodicidad)}</div>`;
 
         const vinculacionHtml = renderizarBadgesVinculacionHTML(d);
 
@@ -762,7 +780,7 @@ export async function renderizarTablaDonantes() {
                     ${avatarHtml}
                     <div class="min-w-0">
                         ${nombreHtml}
-                        <div class="text-[11px] text-slate-500 mt-0.5 tabular-nums">Registrado: ${escaparHTML(d.fecha_registro || '-')}</div>
+                        <div class="text-xs text-muted mt-0.5 tabular-nums">Registrado: ${escaparHTML(fechaCortaCO(d.fecha_registro || '-'))}</div>
                         <div class="flex flex-wrap items-center gap-1.5">
                             ${alertaFaltantes}
                             ${flagHtml}
@@ -773,8 +791,11 @@ export async function renderizarTablaDonantes() {
             <td class="px-5 py-3.5">${docHtml}</td>
             <td class="px-5 py-3.5">${vinculacionHtml}</td>
             <td class="px-5 py-3.5">
-                ${telHtml}
-                ${correoHtml}
+                <details class="contact">
+                    <summary>Ver contacto</summary>
+                    ${telHtml}
+                    ${correoHtml}
+                </details>
             </td>
             <td class="px-5 py-3.5">
                 ${tipoHtml}
@@ -785,6 +806,7 @@ export async function renderizarTablaDonantes() {
                 ${botonesAcciones}
             </td>
         `;
+        rotularFila(tr, tbody);
         tbody.appendChild(tr);
     });
 }

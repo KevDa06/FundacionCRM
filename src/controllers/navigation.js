@@ -50,16 +50,20 @@ export function toggleSidebar(forzarEstado = null) {
     const estaAbierto = !sidebar.classList.contains('-translate-x-full');
     const abrir = forzarEstado !== null ? forzarEstado : !estaAbierto;
 
+    const trigger = document.getElementById('btn-menu-sidebar');
+    const app = document.getElementById('application');
+    trigger?.setAttribute('aria-expanded', String(abrir));
+    if (app) app.inert = abrir;
     if (abrir) {
         sidebar.classList.remove('-translate-x-full');
         sidebar.classList.add('translate-x-0');
         if (overlay) overlay.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden', 'lg:overflow-auto');
+        sidebar.querySelector('[aria-current], #sidebar-nav button')?.focus();
     } else {
         sidebar.classList.add('-translate-x-full');
         sidebar.classList.remove('translate-x-0');
         if (overlay) overlay.classList.add('hidden');
-        document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
+        if (estaAbierto) trigger?.focus();
     }
 }
 
@@ -91,6 +95,24 @@ export function toggleSidebarCollapse(forzarColapsado = null) {
  */
 export function restaurarEstadoSidebarEscritorio() {
     if (typeof document === 'undefined') return;
+    const nav = document.getElementById('sidebar-nav');
+    if (nav && !nav.dataset.rotulos) {
+        nav.dataset.rotulos = '1';
+        nav.querySelectorAll('.sidebar-nav-btn').forEach(boton => boton.removeAttribute('title'));
+        const ocultar = () => nav.querySelector('.show-label')?.classList.remove('show-label');
+        const mostrar = event => {
+            const boton = event.target.closest('.sidebar-nav-btn');
+            if (!boton) return;
+            ocultar();
+            const rect = boton.getBoundingClientRect();
+            boton.style.setProperty('--tip-y', (rect.top + rect.height / 2) + 'px');
+            boton.classList.add('show-label');
+        };
+        nav.addEventListener('focusin', mostrar);
+        nav.addEventListener('mouseover', mostrar);
+        nav.addEventListener('click', ocultar);
+        nav.addEventListener('scroll', ocultar);
+    }
     try {
         const guardado = localStorage.getItem(SIDEBAR_COLLAPSE_KEY);
         if (guardado === '1') {
@@ -140,13 +162,8 @@ export function cambiarTab(tabId) {
 
     if (typeof document === 'undefined') return;
 
-    const baseSidebarBtnClasses = 'sidebar-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-1';
-    const inactiveSidebarBtnClasses = `${baseSidebarBtnClasses} font-medium text-slate-600 hover:bg-slate-100 hover:text-[#0F172A] border border-transparent`;
-    const activeSidebarBtnClasses = `${baseSidebarBtnClasses} bg-[#EFF6FF] text-[#003B73] font-semibold border border-[#BFDBFE]`;
-
     document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
     document.querySelectorAll('aside nav button').forEach(el => {
-        el.className = inactiveSidebarBtnClasses;
         el.removeAttribute('aria-current');
     });
 
@@ -158,7 +175,6 @@ export function cambiarTab(tabId) {
 
     const targetBtn = document.getElementById(`btn-tab-${tabId}`);
     if (targetBtn) {
-        targetBtn.className = activeSidebarBtnClasses;
         targetBtn.setAttribute('aria-current', 'page');
     }
 
@@ -180,5 +196,15 @@ export function cambiarTab(tabId) {
     if (tabId === VISTAS.USUARIOS) cargarYRenderizarUsuarios();
     if (tabId === VISTAS.AUDITORIA) cargarYRenderizarAuditoria();
 
+    const desdeMenu = document.activeElement?.closest?.('#sidebar, main');
     toggleSidebar(false);
+    const main = document.getElementById('workspace');
+    if (main && desdeMenu) {
+        main.scrollTop = 0;
+        const heading = targetTab?.querySelector('h2');
+        if (heading) {
+            heading.tabIndex = -1;
+            heading.focus({ preventScroll: true });
+        }
+    }
 }

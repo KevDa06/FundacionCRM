@@ -1,0 +1,134 @@
+/*!
+ * Font Awesome Free 6.4.0 by @fontawesome - https://fontawesome.com
+ * License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License)
+ * Copyright 2023 Fonticons, Inc.
+ */
+/* Subconjunto local del CRM. Los iconos decorativos se acompañan de texto o un nombre accesible. */
+@font-face {font-family: "CRM Solid"; src: url("./solid.woff2") format("woff2"); font-display: block}
+@font-face {font-family: "CRM Brands"; src: url("./brands.woff2") format("woff2"); font-display: block}
+.fa, .fa-solid, .fa-regular, .fas, .far, .fa-brands, .fab {
+    display: inline-block;
+    font: normal 1em/1 "CRM Solid";
+    text-rendering: auto;
+    -webkit-font-smoothing: antialiased;
+}
+.fa-brands, .fab { font-family: "CRM Brands" }
+.fa-fw { width: 1.25em; text-align: center }
+.fa-spin { animation: girar 1.2s linear infinite }
+@keyframes girar { to { transform: rotate(360deg) } }
+.fa-address-book::before { content: "\f2b9" }
+.fa-angles-left::before { content: "\f100" }
+.fa-arrow-down-a-z::before { content: "\f15d" }
+.fa-arrow-down-wide-short::before { content: "\f160" }
+.fa-arrow-left::before { content: "\f060" }
+.fa-arrow-right::before { content: "\f061" }
+.fa-arrow-right-from-bracket::before { content: "\f08b" }
+.fa-arrow-right-to-bracket::before { content: "\f090" }
+.fa-arrow-up-right-from-square::before { content: "\f08e" }
+.fa-bars::before { content: "\f0c9" }
+.fa-bell::before { content: "\f0f3" }
+.fa-bell-slash::before { content: "\f1f6" }
+.fa-bolt-lightning::before { content: "\e0b7" }
+.fa-book-open::before { content: "\f518" }
+.fa-cake-candles::before { content: "\f1fd" }
+.fa-calendar::before { content: "\f133" }
+.fa-calendar-check::before { content: "\f274" }
+.fa-calendar-days::before { content: "\f073" }
+.fa-calendar-xmark::before { content: "\f273" }
+.fa-chart-column::before { content: "\e0e3" }
+.fa-chart-line::before { content: "\f201" }
+.fa-chart-pie::before { content: "\f200" }
+.fa-check::before { content: "\f00c" }
+.fa-chevron-down::before { content: "\f078" }
+.fa-chevron-left::before { content: "\f053" }
+.fa-chevron-right::before { content: "\f054" }
+.fa-circle-check::before { content: "\f058" }
+.fa-circle-exclamation::before { content: "\f06a" }
+.fa-circle-half-stroke::before { content: "\f042" }
+.fa-circle-info::before { content: "\f05a" }
+.fa-circle-notch::before { content: "\f1ce" }
+.fa-circle-pause::before { content: "\f28b" }
+.fa-circle-plus::before { content: "\f055" }
+.fa-circle-question::before { content: "\f059" }
+.fa-circle-xmark::before { content: "\f057" }
+.fa-clipboard-check::before { content: "\f46c" }
+.fa-clipboard-list::before { content: "\f46d" }
+.fa-clock::before { content: "\f017" }
+.fa-clock-rotate-left::before { content: "\f1da" }
+.fa-cloud::before { content: "\f0c2" }
+.fa-cloud-arrow-up::before { content: "\f0ee" }
+.fa-code::before { content: "\f121" }
+.fa-code-compare::before { content: "\e13a" }
+.fa-coins::before { content: "\f51e" }
+.fa-compass::before { content: "\f14e" }
+.fa-credit-card::before { content: "\f09d" }
+.fa-database::before { content: "\f1c0" }
+.fa-desktop::before { content: "\f390" }
+.fa-download::before { content: "\f019" }
+.fa-envelope::before { content: "\f0e0" }
+.fa-envelope-circle-check::before { content: "\e4e8" }
+.fa-eye::before { content: "\f06e" }
+.fa-eye-slash::before { content: "\f070" }
+.fa-file-arrow-up::before { content: "\f574" }
+.fa-file-excel::before { content: "\f1c3" }
+.fa-file-export::before { content: "\f56e" }
+.fa-file-import::before { content: "\f56f" }
+.fa-gear::before { content: "\f013" }
+.fa-hand-holding-dollar::before { content: "\f4c0" }
+.fa-hand-holding-heart::before { content: "\f4be" }
+.fa-heart::before { content: "\f004" }
+.fa-id-card::before { content: "\f2c2" }
+.fa-id-card-clip::before { content: "\f47f" }
+.fa-inbox::before { content: "\f01c" }
+.fa-key::before { content: "\f084" }
+.fa-laptop::before { content: "\f109" }
+.fa-layer-group::before { content: "\f5fd" }
+.fa-location-arrow::before { content: "\f124" }
+.fa-magnifying-glass::before { content: "\f002" }
+.fa-moon::before { content: "\f186" }
+.fa-note-sticky::before { content: "\f249" }
+.fa-pause::before { content: "\f04c" }
+.fa-pen::before { content: "\f304" }
+.fa-pen-to-square::before { content: "\f044" }
+.fa-people-roof::before { content: "\e537" }
+.fa-phone::before { content: "\f095" }
+.fa-phone-slash::before { content: "\f3dd" }
+.fa-play::before { content: "\f04b" }
+.fa-plus::before { content: "\2b" }
+.fa-print::before { content: "\f02f" }
+.fa-receipt::before { content: "\f543" }
+.fa-rotate::before { content: "\f2f1" }
+.fa-rotate-left::before { content: "\f2ea" }
+.fa-rotate-right::before { content: "\f2f9" }
+.fa-route::before { content: "\f4d7" }
+.fa-shield-halved::before { content: "\f3ed" }
+.fa-sliders::before { content: "\f1de" }
+.fa-sort::before { content: "\f0dc" }
+.fa-sort-down::before { content: "\f0dd" }
+.fa-sort-up::before { content: "\f0de" }
+.fa-spinner::before { content: "\f110" }
+.fa-sun::before { content: "\f185" }
+.fa-table-columns::before { content: "\f0db" }
+.fa-tag::before { content: "\f02b" }
+.fa-tags::before { content: "\f02c" }
+.fa-timeline::before { content: "\e29c" }
+.fa-times::before { content: "\f00d" }
+.fa-times-circle::before { content: "\f057" }
+.fa-toolbox::before { content: "\f552" }
+.fa-trash::before { content: "\f1f8" }
+.fa-trash-can::before { content: "\f2ed" }
+.fa-triangle-exclamation::before { content: "\f071" }
+.fa-upload::before { content: "\f093" }
+.fa-user-check::before { content: "\f4fc" }
+.fa-user-group::before { content: "\f500" }
+.fa-user-lock::before { content: "\f502" }
+.fa-user-pen::before { content: "\f4ff" }
+.fa-user-plus::before { content: "\f234" }
+.fa-user-slash::before { content: "\f506" }
+.fa-user-xmark::before { content: "\f235" }
+.fa-users::before { content: "\f0c0" }
+.fa-users-gear::before { content: "\f509" }
+.fa-users-slash::before { content: "\e073" }
+.fa-wallet::before { content: "\f555" }
+.fa-whatsapp::before { content: "\f232" }
+.fa-xmark::before { content: "\f00d" }

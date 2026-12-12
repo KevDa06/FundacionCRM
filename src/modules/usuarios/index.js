@@ -136,7 +136,7 @@ export async function cargarYRenderizarUsuarios() {
         if (typeof document?.createDocumentFragment === 'function' && typeof tbody.appendChild === 'function') {
             renderizarSkeletonTabla(tbody, 6, 4);
         } else {
-            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium"><i class="fa-solid fa-circle-notch fa-spin text-xl text-[#003B73] mb-2 block"></i> Cargando usuarios...</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-muted font-medium"><i class="fa-solid fa-circle-notch fa-spin text-xl text-link mb-2 block"></i> Cargando usuarios...</td></tr>`;
         }
     }
 
@@ -147,7 +147,7 @@ export async function cargarYRenderizarUsuarios() {
         if (error) {
             const errInfo = clasificarErrorSupabase(error);
             if (tbody) {
-                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-rose-500 font-medium"><i class="fa-solid fa-circle-exclamation text-xl mb-2 block"></i> ${escaparHTML(errInfo.mensaje)}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-danger font-medium"><i class="fa-solid fa-circle-exclamation text-xl mb-2 block"></i> ${escaparHTML(errInfo.mensaje)}</td></tr>`;
             }
             return;
         }
@@ -157,7 +157,7 @@ export async function cargarYRenderizarUsuarios() {
     } catch (err) {
         console.error('Error al listar usuarios:', err);
         if (tbody) {
-            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-rose-500 font-medium">Error inesperado al cargar la lista de usuarios.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-danger font-medium">Error inesperado al cargar la lista de usuarios.</td></tr>`;
         }
     }
 }
@@ -208,7 +208,7 @@ export function filtrarTablaUsuarios() {
     });
 
     if (filtrados.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-slate-400 font-medium">No se encontraron usuarios con los criterios indicados.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-muted font-medium">No se encontraron usuarios con los criterios indicados.</td></tr>`;
         return;
     }
 
@@ -241,17 +241,17 @@ export function filtrarTablaUsuarios() {
 
         if (!jerarquiaPermitida) {
             btnCambiarRol = `
-                <button type="button" disabled class="ui-icon-btn opacity-30 cursor-not-allowed text-slate-300" title="Acceso Denegado: No tienes permisos para modificar el rol de un administrador de mayor o igual jerarquía." aria-label="Cambiar rol no permitido">
+                <button type="button" disabled class="ui-icon-btn opacity-30 cursor-not-allowed text-muted" title="Acceso Denegado: No tienes permisos para modificar el rol de un administrador de mayor o igual jerarquía." aria-label="Cambiar rol no permitido">
                     <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
                 </button>
             `;
             btnCambiarPassword = `
-                <button type="button" disabled class="ui-icon-btn warn opacity-30 cursor-not-allowed text-slate-300" title="Acceso Denegado: No tienes permisos para modificar a un administrador de mayor o igual jerarquía." aria-label="Restablecer contraseña no permitido">
+                <button type="button" disabled class="ui-icon-btn warn opacity-30 cursor-not-allowed text-muted" title="Acceso Denegado: No tienes permisos para modificar a un administrador de mayor o igual jerarquía." aria-label="Restablecer contraseña no permitido">
                     <i class="fa-solid fa-key" aria-hidden="true"></i>
                 </button>
             `;
             btnToggleEstado = `
-                <button type="button" disabled class="ui-icon-btn opacity-30 cursor-not-allowed text-slate-300" title="Acceso Denegado: No tienes permisos para desactivar a un administrador de mayor o igual jerarquía." aria-label="Modificar estado no permitido">
+                <button type="button" disabled class="ui-icon-btn opacity-30 cursor-not-allowed text-muted" title="Acceso Denegado: No tienes permisos para desactivar a un administrador de mayor o igual jerarquía." aria-label="Modificar estado no permitido">
                     <i class="fa-solid fa-user-lock" aria-hidden="true"></i>
                 </button>
             `;
@@ -274,20 +274,20 @@ export function filtrarTablaUsuarios() {
         }
 
         return `
-            <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition-colors">
+            <tr class="border-b border-line hover:bg-canvas/80 transition-colors">
                 <td class="px-5 py-4" data-label="Usuario">
                     <div class="flex items-center gap-3">
                         ${crearAvatarInicialesHTML(u.nombre, u.id, 'sm')}
                         <div class="min-w-0">
-                            <div class="font-semibold text-slate-900 text-sm">${nombreSeguro}</div>
+                            <div class="font-semibold text-ink text-sm">${nombreSeguro}</div>
                             ${esMismoUsuario ? '<span class="ui-badge ui-badge-info mt-0.5">Tu cuenta actual</span>' : ''}
                         </div>
                     </div>
                 </td>
-                <td class="px-5 py-4 font-mono-tabular text-xs text-slate-600" data-label="Documento">${docSeguro}</td>
+                <td class="px-5 py-4 font-mono-tabular text-xs text-muted" data-label="Documento">${docSeguro}</td>
                 <td class="px-5 py-4" data-label="Rol">${badgeRol}</td>
                 <td class="px-5 py-4" data-label="Estado">${badgeEstado}</td>
-                <td class="px-5 py-4 font-mono-tabular text-xs text-slate-500" data-label="Registrado">${escapeHTML(fechaReg)}</td>
+                <td class="px-5 py-4 font-mono-tabular text-xs text-muted" data-label="Registrado">${escapeHTML(fechaReg)}</td>
                 <td class="px-5 py-4 text-right whitespace-nowrap" data-label="Acciones">
                     <div class="inline-flex items-center justify-end gap-1">
                         ${btnCambiarRol}
@@ -661,6 +661,7 @@ export function toggleVisibilidadPasswordUsuario(inputId, iconId) {
     const input = document.getElementById(inputId);
     const icon = document.getElementById(iconId);
     if (!input || !icon) return;
+    icon.closest?.('button')?.setAttribute('aria-pressed', String(input.type === 'password'));
     if (input.type === 'password') {
         input.type = 'text';
         icon.classList.remove('fa-eye');

@@ -4,7 +4,7 @@
  */
 import { store } from '../../state/store.js';
 import { escapeHTML, sanitizarUrlSegura, formatearMoneda, normalizarACOP } from '../../utils/formatters.js';
-import { esCumpleSinAnio, formatearFechaCumple } from '../../utils/dates.js';
+import { fechaCortaCO, esCumpleSinAnio, formatearFechaCumple } from '../../utils/dates.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { cerrarModal, registrarFocoAperturaModal } from '../../components/modal.js';
@@ -23,8 +23,8 @@ function renderizarTimelineActividadDetalle(donante, donacionesDonante = []) {
             fecha: fechaRegistro,
             titulo: 'Perfil registrado en FundaciónCRM',
             detalle: `Clasificación inicial: ${donante?.tipo || 'Natural'} • ${donante?.periodicidad || 'Ocasional'}`,
-            icono: 'fa-solid fa-user-check text-[#003B73]',
-            fondoIcono: 'bg-blue-50 border-blue-200'
+            icono: 'fa-solid fa-user-check text-link',
+            fondoIcono: 'bg-info border-line'
         });
     }
 
@@ -40,8 +40,8 @@ function renderizarTimelineActividadDetalle(donante, donacionesDonante = []) {
             fecha: don.fecha || '',
             titulo: `Aporte recibido por ${montoVisual}`,
             detalle: `${don.destinacion || 'General'} • ${don.medio || 'Sin medio'}${don.comprobante && don.comprobante !== 'S/N' ? ` • Ref: ${don.comprobante}` : ''}`,
-            icono: 'fa-solid fa-hand-holding-dollar text-[#16A34A]',
-            fondoIcono: 'bg-emerald-50 border-emerald-200'
+            icono: 'fa-solid fa-hand-holding-dollar text-success',
+            fondoIcono: 'bg-positive border-line'
         });
     });
 
@@ -55,8 +55,8 @@ function renderizarTimelineActividadDetalle(donante, donacionesDonante = []) {
             fecha: rec.fecha_recordatorio || '',
             titulo: `Recordatorio ${rec.estado_recordatorio || 'Pendiente'}${montoRec}`,
             detalle: rec.nota_recordatorio || 'Seguimiento programado de aporte',
-            icono: 'fa-solid fa-bell text-[#A16207]',
-            fondoIcono: 'bg-amber-50 border-amber-200'
+            icono: 'fa-solid fa-bell text-warning',
+            fondoIcono: 'bg-caution border-line'
         });
     });
 
@@ -64,21 +64,21 @@ function renderizarTimelineActividadDetalle(donante, donacionesDonante = []) {
     const recientes = eventos.slice(0, 8);
 
     if (recientes.length === 0) {
-        timelineEl.innerHTML = '<p class="text-xs text-slate-400">Sin actividad registrada en el historial de esta persona.</p>';
+        timelineEl.innerHTML = '<p class="text-xs text-muted">Sin actividad registrada en el historial de esta persona.</p>';
         return;
     }
 
     timelineEl.innerHTML = recientes.map((ev) => `
-        <div class="flex items-start gap-3 pb-3 last:pb-0 border-b border-slate-100 last:border-b-0">
+        <div class="flex items-start gap-3 pb-3 last:pb-0 border-b border-line last:border-b-0">
             <div class="w-7 h-7 rounded-lg border ${ev.fondoIcono} flex items-center justify-center shrink-0 mt-0.5 text-xs">
                 <i class="${ev.icono}" aria-hidden="true"></i>
             </div>
             <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-2">
-                    <p class="text-xs font-semibold text-slate-800 truncate">${escapeHTML(ev.titulo)}</p>
-                    <span class="text-[11px] font-medium text-slate-500 tabular-nums shrink-0">${escapeHTML(ev.fecha || '-')}</span>
+                    <p class="text-xs font-semibold text-ink truncate">${escapeHTML(ev.titulo)}</p>
+                    <span class="text-xs font-medium text-muted tabular-nums shrink-0">${escapeHTML(fechaCortaCO(ev.fecha || '-'))}</span>
                 </div>
-                <p class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHTML(ev.detalle)}</p>
+                <p class="text-xs text-muted truncate mt-0.5">${escapeHTML(ev.detalle)}</p>
             </div>
         </div>
     `).join('');
@@ -95,7 +95,7 @@ export function verDetalleDonante(id) {
     const nombreEl = document.getElementById('detalle-nombre');
     if (nombreEl) {
         if (!d.nombre || d.nombre.trim() === '' || d.nombre === 'Sin nombre registrado') {
-            nombreEl.innerHTML = '<span class="text-rose-200 font-bold bg-rose-950/60 px-2.5 py-0.5 rounded border border-rose-500/40">Sin nombre registrado</span>';
+            nombreEl.innerHTML = '<span class="text-rose-200 font-bold bg-rose-950/60 px-2.5 py-0.5 rounded border border-line/40">Sin nombre registrado</span>';
         } else {
             nombreEl.innerText = d.nombre;
         }
@@ -104,7 +104,7 @@ export function verDetalleDonante(id) {
     const docEl = document.getElementById('detalle-doc');
     if (docEl) {
         if (!d.documento || String(d.documento).trim() === '') {
-            docEl.innerHTML = '<span class="inline-flex items-center gap-1 text-rose-200 font-semibold bg-rose-950/60 px-2 py-0.5 rounded border border-rose-500/40"><i class="fa-solid fa-triangle-exclamation text-[10px]" aria-hidden="true"></i> Sin documento registrado</span>';
+            docEl.innerHTML = '<span class="inline-flex items-center gap-1 text-rose-200 font-semibold bg-rose-950/60 px-2 py-0.5 rounded border border-line/40"><i class="fa-solid fa-triangle-exclamation text-xs" aria-hidden="true"></i> Sin documento registrado</span>';
         } else {
             docEl.innerText = `ID: ${d.documento}`;
         }
@@ -119,10 +119,10 @@ export function verDetalleDonante(id) {
     const badgeTipo = document.getElementById('detalle-badge-tipo');
     if (badgeTipo) {
         badgeTipo.innerText = d.tipo || 'Sin tipo';
-        badgeTipo.className = `px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase ${
+        badgeTipo.className = `px-2 py-0.5 rounded-md text-xs font-bold tracking-wider uppercase ${
             d.tipo === 'Juridica'
-                ? 'bg-indigo-500/25 text-indigo-100 border border-indigo-300/35'
-                : 'bg-white/15 text-blue-100 border border-white/20'
+                ? 'bg-surface/10 text-white border border-line/35'
+                : 'bg-surface/10 text-white border border-white/20'
         }`;
     }
 
@@ -131,11 +131,11 @@ export function verDetalleDonante(id) {
         const est = d.estado || 'Activo';
         badgeEstado.innerText = est;
         if (est === 'Activo') {
-            badgeEstado.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
+            badgeEstado.className = 'px-2 py-0.5 rounded-md text-xs font-bold tracking-wider uppercase bg-emerald-500/20 text-emerald-200 border border-line/30';
         } else if (est === 'Inactivo') {
-            badgeEstado.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-[#FACC15]/20 text-[#FEF08A] border border-[#FACC15]/40';
+            badgeEstado.className = 'px-2 py-0.5 rounded-md text-xs font-bold tracking-wider uppercase bg-brand-yellow/20 text-[#FEF08A] border border-brand-yellow/40';
         } else {
-            badgeEstado.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-rose-500/25 text-rose-200 border border-rose-400/35';
+            badgeEstado.className = 'px-2 py-0.5 rounded-md text-xs font-bold tracking-wider uppercase bg-rose-500/25 text-rose-200 border border-line/35';
         }
     }
 
@@ -146,7 +146,7 @@ export function verDetalleDonante(id) {
 
     const fechaRegEl = document.getElementById('detalle-fecha-registro');
     if (fechaRegEl) {
-        fechaRegEl.innerText = `Registrado: ${d.fecha_registro || d.created_at?.slice(0, 10) || 'Sin fecha'}`;
+        fechaRegEl.innerText = `Registrado: ${fechaCortaCO(d.fecha_registro || d.created_at?.slice(0, 10) || 'Sin fecha')}`;
     }
 
     // 2. Banner de campos faltantes
@@ -185,7 +185,7 @@ export function verDetalleDonante(id) {
             if (telHrefSanitizado) {
                 const aTel = document.createElement('a');
                 aTel.href = sanitizarUrlSegura(`tel:${telHrefSanitizado}`, ['tel:']);
-                aTel.className = 'text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center gap-1';
+                aTel.className = 'text-sm font-semibold text-link hover:text-link hover:underline inline-flex items-center gap-1';
                 const iTel = document.createElement('i');
                 iTel.className = 'fa-solid fa-phone text-xs';
                 aTel.appendChild(iTel);
@@ -193,7 +193,7 @@ export function verDetalleDonante(id) {
                 wrap.appendChild(aTel);
             } else {
                 const spanTel = document.createElement('span');
-                spanTel.className = 'text-sm font-semibold text-slate-700 inline-flex items-center gap-1';
+                spanTel.className = 'text-sm font-semibold text-ink inline-flex items-center gap-1';
                 spanTel.textContent = telLimpio;
                 wrap.appendChild(spanTel);
             }
@@ -203,17 +203,17 @@ export function verDetalleDonante(id) {
                 aWa.href = sanitizarUrlSegura(`https://wa.me/${telSoloNumeros}`, ['https:']);
                 aWa.target = '_blank';
                 aWa.rel = 'noopener noreferrer';
-                aWa.className = 'px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-md text-[11px] font-bold inline-flex items-center gap-1 transition-colors';
+                aWa.className = 'px-2 py-0.5 bg-positive hover:bg-positive text-success border border-line rounded-md text-xs font-bold inline-flex items-center gap-1 transition-colors';
                 aWa.title = 'Abrir WhatsApp';
                 const iWa = document.createElement('i');
-                iWa.className = 'fa-brands fa-whatsapp text-emerald-600';
+                iWa.className = 'fa-brands fa-whatsapp text-success';
                 aWa.appendChild(iWa);
                 aWa.appendChild(document.createTextNode(' WhatsApp'));
                 wrap.appendChild(aWa);
             }
             telCont.appendChild(wrap);
         } else {
-            telCont.innerHTML = '<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-phone-slash text-[10px]"></i> Sin teléfono registrado</span>';
+            telCont.innerHTML = '<span class="inline-flex items-center gap-1 text-danger bg-critical border border-line px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-phone-slash text-xs"></i> Sin teléfono registrado</span>';
         }
     }
 
@@ -230,14 +230,14 @@ export function verDetalleDonante(id) {
                 .join('');
             const aMail = document.createElement('a');
             aMail.href = sanitizarUrlSegura(`mailto:${correoSeguroHref}`, ['mailto:']);
-            aMail.className = 'text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline inline-flex items-center gap-1.5 break-all';
+            aMail.className = 'text-sm font-semibold text-link hover:text-link hover:underline inline-flex items-center gap-1.5 break-all';
             const iMail = document.createElement('i');
             iMail.className = 'fa-solid fa-envelope text-xs';
             aMail.appendChild(iMail);
             aMail.appendChild(document.createTextNode(` ${correoLimpio}`));
             correoCont.appendChild(aMail);
         } else {
-            correoCont.innerHTML = '<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-envelope text-[10px]"></i> Sin correo registrado</span>';
+            correoCont.innerHTML = '<span class="inline-flex items-center gap-1 text-danger bg-critical border border-line px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-envelope text-xs"></i> Sin correo registrado</span>';
         }
     }
 
@@ -256,7 +256,7 @@ export function verDetalleDonante(id) {
     if (fechaNacCont) {
         if (d.fecha_nac) {
             if (esCumpleSinAnio(d.fecha_nac)) {
-                fechaNacCont.innerHTML = `<span class="text-sm font-semibold text-slate-800 inline-flex items-center gap-1.5"><i class="fa-solid fa-cake-candles text-amber-500"></i> ${escapeHTML(formatearFechaCumple(d.fecha_nac))} <span class="text-xs text-slate-500 font-normal italic">(Cumpleaños sin año)</span></span>`;
+                fechaNacCont.innerHTML = `<span class="text-sm font-semibold text-ink inline-flex items-center gap-1.5"><i class="fa-solid fa-cake-candles text-warning"></i> ${escapeHTML(formatearFechaCumple(d.fecha_nac))} <span class="text-xs text-muted font-normal italic">(Cumpleaños sin año)</span></span>`;
             } else {
                 let edadStr = '';
                 try {
@@ -271,10 +271,10 @@ export function verDetalleDonante(id) {
                         edadStr = ` (${edad} años)`;
                     }
                 } catch (_e) { /* ignore */ }
-                fechaNacCont.innerHTML = `<span class="text-sm font-semibold text-slate-800">${escapeHTML(d.fecha_nac)}${escapeHTML(edadStr)}</span>`;
+                fechaNacCont.innerHTML = `<span class="text-sm font-semibold text-ink">${escapeHTML(fechaCortaCO(d.fecha_nac))}${escapeHTML(edadStr)}</span>`;
             }
         } else {
-            fechaNacCont.innerHTML = '<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-calendar-xmark text-[10px]"></i> Sin fecha de nacimiento</span>';
+            fechaNacCont.innerHTML = '<span class="inline-flex items-center gap-1 text-danger bg-critical border border-line px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-calendar-xmark text-xs"></i> Sin fecha de nacimiento</span>';
         }
     }
 
@@ -282,9 +282,9 @@ export function verDetalleDonante(id) {
     const perCont = document.getElementById('detalle-periodicidad-contenedor');
     if (perCont) {
         if (d.periodicidad && d.periodicidad.trim() !== '') {
-            perCont.innerHTML = `<span class="text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-lg inline-block">${escapeHTML(d.periodicidad)}</span>`;
+            perCont.innerHTML = `<span class="text-sm font-bold text-link bg-info border border-line px-2.5 py-0.5 rounded-lg inline-block">${escapeHTML(d.periodicidad)}</span>`;
         } else {
-            perCont.innerHTML = '<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-clock text-[10px]"></i> Sin periodicidad definida</span>';
+            perCont.innerHTML = '<span class="inline-flex items-center gap-1 text-danger bg-critical border border-line px-2 py-0.5 rounded text-xs font-semibold"><i class="fa-solid fa-clock text-xs"></i> Sin periodicidad definida</span>';
         }
     }
 
@@ -298,22 +298,22 @@ export function verDetalleDonante(id) {
                 ? ` por ${formatearMoneda(recExistente.monto_recordatorio, store.monedaActual, store.tasasCambio, store.locMoneda)}`
                 : '';
             const badgeRec = recExistente.estado_recordatorio === 'Gestionado'
-                ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Gestionado</span>'
-                : '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">Pendiente</span>';
+                ? '<span class="px-1.5 py-0.5 rounded text-xs font-bold bg-positive text-success">Gestionado</span>'
+                : '<span class="px-1.5 py-0.5 rounded text-xs font-bold bg-caution text-warning">Pendiente</span>';
 
             recInfoEl.innerHTML = `
                 <div class="space-y-1">
                     <div class="flex items-center justify-between">
-                        <span class="font-bold text-slate-800">${escapeHTML(recExistente.fecha_recordatorio || '-')}</span>
+                        <span class="font-bold text-ink">${escapeHTML(fechaCortaCO(recExistente.fecha_recordatorio || '-'))}</span>
                         ${badgeRec}
                     </div>
-                    <p class="text-[11px] text-slate-600 font-medium">Aporte esperado${escapeHTML(montoRec)}</p>
-                    ${recExistente.nota_recordatorio ? `<p class="text-[10px] text-slate-500 italic mt-0.5 truncate">${escapeHTML(recExistente.nota_recordatorio)}</p>` : ''}
+                    <p class="text-xs text-muted font-medium">Aporte esperado${escapeHTML(montoRec)}</p>
+                    ${recExistente.nota_recordatorio ? `<p class="text-xs text-muted italic mt-0.5 truncate">${escapeHTML(recExistente.nota_recordatorio)}</p>` : ''}
                 </div>
             `;
         } else {
             recInfoEl.innerHTML = `
-                <div class="text-slate-400 text-xs">
+                <div class="text-muted text-xs">
                     Sin recordatorio programado
                 </div>
             `;
@@ -325,10 +325,10 @@ export function verDetalleDonante(id) {
     if (notasEl) {
         if (d.nota && d.nota.trim() !== '') {
             notasEl.innerText = d.nota;
-            notasEl.className = 'text-xs sm:text-sm text-slate-700 whitespace-pre-wrap leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100 font-sans';
+            notasEl.className = 'text-xs sm:text-sm text-ink whitespace-pre-wrap leading-relaxed bg-canvas p-3 rounded-lg border border-line font-sans';
         } else {
             notasEl.innerText = 'Sin notas u observaciones registradas para este donante.';
-            notasEl.className = 'text-xs sm:text-sm text-slate-400 italic whitespace-pre-wrap leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100 font-sans';
+            notasEl.className = 'text-xs sm:text-sm text-muted italic whitespace-pre-wrap leading-relaxed bg-canvas p-3 rounded-lg border border-line font-sans';
         }
     }
 
@@ -401,7 +401,7 @@ export function actualizarMetricasDetalle() {
         if (donacionesDonante.length > 0) {
             const ordenadas = [...donacionesDonante].sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
             const ult = ordenadas[0];
-            ultimoAporteEl.innerText = `${ult.fecha || '-'} (${formatearMoneda(normalizarACOP(ult.monto, ult.moneda_aporte, store.tasasCambio), store.monedaActual, store.tasasCambio, store.locMoneda)})`;
+            ultimoAporteEl.innerText = `${fechaCortaCO(ult.fecha)} (${formatearMoneda(normalizarACOP(ult.monto, ult.moneda_aporte, store.tasasCambio), store.monedaActual, store.tasasCambio, store.locMoneda)})`;
         } else {
             ultimoAporteEl.innerText = 'Sin aportes';
         }
@@ -447,38 +447,38 @@ export function actualizarMetricasDetalle() {
         tbody.innerHTML = '';
         if (donacionesDonante.length === 0) {
             if (!sinDonacionesEl) {
-                tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 italic">No hay donaciones registradas para este donante.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-muted italic">No hay donaciones registradas para este donante.</td></tr>';
             }
         } else {
             const ordenadas = [...donacionesDonante].sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
             ordenadas.forEach(d => {
                 const tr = document.createElement('tr');
-                tr.className = 'border-b border-slate-100 hover:bg-slate-50/70 transition-colors text-xs';
+                tr.className = 'border-b border-line hover:bg-canvas/70 transition-colors text-xs';
                 const montoVisual = formatearMoneda(normalizarACOP(d.monto, d.moneda_aporte, store.tasasCambio), store.monedaActual, store.tasasCambio, store.locMoneda);
                 const monedaOriginal = (d.moneda_aporte && d.moneda_aporte !== store.monedaActual)
-                    ? `<span class="text-[10px] text-slate-400 block">${escapeHTML(d.moneda_aporte)} ${escapeHTML(Number(d.monto).toLocaleString('es-CO'))}</span>`
+                    ? `<span class="text-xs text-muted block">${escapeHTML(d.moneda_aporte)} ${escapeHTML(Number(d.monto).toLocaleString('es-CO'))}</span>`
                     : '';
 
                 tr.innerHTML = `
-                    <td class="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap tabular-nums">${escapeHTML(d.fecha || '-')}</td>
-                    <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap tabular-nums">
+                    <td class="px-4 py-3 font-semibold text-ink whitespace-nowrap tabular-nums">${escapeHTML(fechaCortaCO(d.fecha || '-'))}</td>
+                    <td class="px-4 py-3 font-bold text-ink whitespace-nowrap tabular-nums">
                         ${escapeHTML(montoVisual)}
                         ${monedaOriginal}
                     </td>
-                    <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
+                    <td class="px-4 py-3 text-muted whitespace-nowrap">
                         <span class="ui-badge ui-badge-neutral">
                             ${escapeHTML(d.medio || 'Sin medio')}
                         </span>
                     </td>
-                    <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
+                    <td class="px-4 py-3 text-muted whitespace-nowrap">
                         <span class="ui-badge ui-badge-brand">
                             ${escapeHTML(d.destinacion || 'General')}
                         </span>
                     </td>
-                    <td class="px-4 py-3 font-mono-tabular text-slate-600 text-[11px] whitespace-nowrap">
+                    <td class="px-4 py-3 font-mono-tabular text-muted text-xs whitespace-nowrap">
                         ${escapeHTML(d.comprobante || 'S/N')}
                     </td>
-                    <td class="px-4 py-3 text-slate-500 max-w-xs truncate" title="${escapeHTML(d.nota || '')}">
+                    <td class="px-4 py-3 text-muted max-w-xs truncate" title="${escapeHTML(d.nota || '')}">
                         ${escapeHTML(d.nota || '-')}
                     </td>
                 `;

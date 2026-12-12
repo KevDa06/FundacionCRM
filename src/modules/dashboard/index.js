@@ -174,11 +174,11 @@ export function renderizarPanelPrioridadesDashboard(donacionesPorDonantePre = nu
     if (prioridades.length === 0) {
         listaEl.innerHTML = `
             <div class="py-8 px-4 text-center">
-                <div class="w-10 h-10 mx-auto rounded-xl bg-emerald-50 border border-emerald-200 text-[#16A34A] flex items-center justify-center mb-2.5">
+                <div class="w-10 h-10 mx-auto rounded-xl bg-positive border border-line text-success flex items-center justify-center mb-2.5">
                     <i class="fa-solid fa-check text-sm"></i>
                 </div>
-                <p class="text-sm font-semibold text-[#0F172A]">Todo al día</p>
-                <p class="text-xs text-[#64748B] mt-1">No hay recordatorios vencidos, alertas de retención ni cumpleaños próximos.</p>
+                <p class="text-sm font-semibold text-ink">Todo al día</p>
+                <p class="text-xs text-muted mt-1">No hay recordatorios vencidos, alertas de retención ni cumpleaños próximos.</p>
             </div>
         `;
         return;
@@ -186,17 +186,17 @@ export function renderizarPanelPrioridadesDashboard(donacionesPorDonantePre = nu
 
     const visibles = prioridades.slice(0, 6);
     listaEl.innerHTML = visibles.map((item) => `
-        <div class="flex items-center justify-between gap-3 py-2.5 px-3 rounded-lg hover:bg-slate-50 border border-transparent hover:border-slate-200/70 transition-colors">
+        <div class="flex items-center justify-between gap-3 py-2.5 px-3 rounded-lg hover:bg-canvas border border-transparent hover:border-line/70 transition-colors">
             <div class="flex items-center gap-3 min-w-0">
                 ${crearAvatarInicialesHTML(item.nombre, item.donanteId, 'sm')}
                 <div class="min-w-0">
-                    ${crearBotonNombreDonanteHTML(item.donanteId, item.nombre, { className: 'font-semibold text-[#0F172A] text-sm truncate' })}
-                    <p class="text-xs text-[#64748B] truncate">${escaparHTML(item.subtexto)}</p>
+                    ${crearBotonNombreDonanteHTML(item.donanteId, item.nombre, { className: 'font-semibold text-ink text-sm truncate' })}
+                    <p class="text-xs text-muted truncate">${escaparHTML(item.subtexto)}</p>
                 </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 <span class="ui-badge ${escapeHTML(item.badgeClass)}">${escaparHTML(item.badgeTexto)}</span>
-                <button type="button" data-ir-prioridad class="btn btn-ghost btn-sm text-xs text-[#003B73]">
+                <button type="button" data-ir-prioridad class="btn btn-ghost btn-sm text-xs text-link">
                     ${escaparHTML(item.accionLabel)}
                 </button>
             </div>
@@ -361,11 +361,38 @@ export async function renderizarGraficos() {
         if (aviso) aviso.textContent = '';
         dibujarGraficos(Chart);
     } catch {
-        if (aviso && solicitud === solicitudGraficos) aviso.textContent = 'No se pudieron mostrar los gráficos. Cambia un filtro para reintentar.';
+        if (aviso && solicitud === solicitudGraficos) aviso.textContent = 'No se pudieron mostrar los gráficos. Recarga la página para reintentar.';
     }
 }
 
+function coloresGrafico() {
+    const estilo = getComputedStyle(document.documentElement);
+    const color = token => estilo.getPropertyValue('--' + token).trim();
+    return {
+        serie: ['plot', 'plot-alt', 'plot-gold', 'plot-red', 'text-muted'].map(color),
+        fondo: color('bg-surface'),
+        linea: color('border-subtle'),
+        texto: color('text-muted')
+    };
+}
+
+function describirSerie(selector, etiquetas, valores, colores = []) {
+    const lista = document.querySelector(selector);
+    if (!lista) return;
+    lista.replaceChildren();
+    etiquetas.forEach((etiqueta, i) => {
+        const termino = document.createElement('dt');
+        const dato = document.createElement('dd');
+        termino.textContent = etiqueta;
+        if (colores.length) termino.style.setProperty('--marca', colores[i % colores.length]);
+        dato.textContent = valores[i];
+        lista.append(termino, dato);
+    });
+}
+
 function dibujarGraficos(Chart) {
+    const paleta = coloresGrafico();
+    const animation = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 260 };
     const selectAgrup = document.getElementById('select-agrupacion-grafico');
     const selectAnio = document.getElementById('filtro-anio');
     const selectTipo = document.getElementById('select-tipo-grafico');
@@ -440,6 +467,9 @@ function dibujarGraficos(Chart) {
     const datosConvertidos = datosRecaudacionCOP.map(m => m / tasaVisual);
     const hayDatosRecaudacion = datosConvertidos.some(v => v > 0);
 
+    document.querySelectorAll('[data-unit]').forEach(el => { el.textContent = monedaActual; });
+    describirSerie('#serie dl', labels.map(label => agrupacion === 'mensual' ? 'Día ' + label : label),
+        datosConvertidos.map(valor => formatearMonedaEstatica(valor, monedaActual)));
     const emptyRecEl = document.getElementById('dashboard-chart-recaudacion-empty');
     if (emptyRecEl) {
         emptyRecEl.classList.toggle('hidden', hayDatosRecaudacion);
@@ -455,9 +485,9 @@ function dibujarGraficos(Chart) {
                 datasets: [{
                     label: `Recaudado (${monedaActual})`,
                     data: datosConvertidos,
-                    backgroundColor: tipoGrafico === 'line' ? 'rgba(37, 99, 235, 0.12)' : '#003B73',
-                    hoverBackgroundColor: '#2563EB',
-                    borderColor: '#003B73',
+                    backgroundColor: tipoGrafico === 'line' ? 'rgba(37, 99, 235, 0.12)' : paleta.serie[0],
+                    hoverBackgroundColor: paleta.serie[1],
+                    borderColor: paleta.serie[0],
                     borderWidth: 2,
                     borderRadius: tipoGrafico === 'bar' ? 6 : 0,
                     fill: tipoGrafico === 'line',
@@ -465,7 +495,7 @@ function dibujarGraficos(Chart) {
                 }]
             },
             options: {
-                responsive: true,
+                responsive: true, animation,
                 maintainAspectRatio: false,
                 plugins: {
                     legend: { display: false },
@@ -486,29 +516,29 @@ function dibujarGraficos(Chart) {
                     y: {
                         beginAtZero: true,
                         border: { display: false },
-                        grid: { color: '#E2E8F0' },
+                        grid: { color: paleta.linea },
                         ticks: {
-                            color: '#64748B',
-                            font: { family: CHART_FONT_FAMILY, size: 11, weight: '500' },
+                            color: paleta.texto,
+                            font: { family: CHART_FONT_FAMILY, size: 12, weight: '500' },
                             callback: (val) => formatearEjeCompacto(val)
                         }
                     },
                     x: {
-                        border: { color: '#E2E8F0' },
+                        border: { color: paleta.linea },
                         grid: { display: false },
                         ticks: {
-                            color: '#64748B',
-                            font: { family: CHART_FONT_FAMILY, size: 11, weight: '500' }
+                            color: paleta.texto,
+                            font: { family: CHART_FONT_FAMILY, size: 12, weight: '500' }
                         }
                     }
                 }
             }
         });
     }
-    renderizarGraficoAnillos(Chart);
+    renderizarGraficoAnillos(Chart, paleta, animation);
 }
 
-function renderizarGraficoAnillos(Chart) {
+function renderizarGraficoAnillos(Chart, paleta, animation) {
     const selectAgrup = document.getElementById('select-agrupacion-grafico');
     const selectAnio = document.getElementById('filtro-anio');
     const selectMes = document.getElementById('filtro-mes-select');
@@ -521,7 +551,8 @@ function renderizarGraficoAnillos(Chart) {
 
     const labelPeriodo = document.getElementById('label-periodo-anillos');
     if (labelPeriodo) {
-        labelPeriodo.innerText = agrup === 'mensual' ? 'Mes seleccionado' : 'Año completo';
+        const periodo = agrup === 'mensual' ? selectMes.selectedOptions[0].text + ' de ' + y : 'Año ' + y;
+        labelPeriodo.innerText = 'Transacciones · ' + periodo;
     }
 
     const { globalDonaciones } = store;
@@ -541,6 +572,7 @@ function renderizarGraficoAnillos(Chart) {
 
     const labels = Object.keys(medios);
     const data = Object.values(medios);
+    describirSerie('#medios', labels, data, paleta.serie);
     const ctx = document.getElementById('chart-medios-pago');
     const emptyMediosEl = document.getElementById('dashboard-chart-medios-empty');
     if (emptyMediosEl) {
@@ -554,9 +586,9 @@ function renderizarGraficoAnillos(Chart) {
     if (data.length === 0) {
         store.chartMediosPagoInstance = new Chart(ctx.getContext('2d'), {
             type: 'doughnut',
-            data: { labels: ['Sin datos'], datasets: [{ data: [1], backgroundColor: ['#F1F5F9'], borderWidth: 0 }] },
+            data: { labels: ['Sin datos'], datasets: [{ data: [1], backgroundColor: [paleta.linea], borderWidth: 0 }] },
             options: {
-                responsive: true,
+                responsive: true, animation,
                 maintainAspectRatio: false,
                 cutout: '74%',
                 plugins: { legend: { display: false }, tooltip: { enabled: false } }
@@ -571,25 +603,16 @@ function renderizarGraficoAnillos(Chart) {
             labels,
             datasets: [{
                 data,
-                backgroundColor: ['#003B73', '#2563EB', '#FACC15', '#16A34A', '#64748B'],
+                backgroundColor: paleta.serie,
                 borderWidth: 2,
-                borderColor: '#FFFFFF'
+                borderColor: paleta.fondo
             }]
         },
         options: {
-            responsive: true,
+            responsive: true, animation,
             maintainAspectRatio: false,
             plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: {
-                        color: '#0F172A',
-                        font: { family: CHART_FONT_FAMILY, size: 11, weight: '500' },
-                        padding: 12,
-                        usePointStyle: true,
-                        pointStyle: 'circle'
-                    }
-                },
+                legend: { display: false },
                 tooltip: {
                     backgroundColor: '#0F172A',
                     titleColor: '#FFFFFF',

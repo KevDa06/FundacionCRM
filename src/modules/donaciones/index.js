@@ -2,11 +2,12 @@
  * Módulo Donaciones
  * Registro, actualización y auditoría de transacciones financieras de recaudación, recibos e impresión.
  */
+import { rotularFila } from '../../components/table.js';
 import { store } from '../../state/store.js';
 import * as donacionesService from '../../services/donacionesService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escapeHTML, escaparHTML, formatearMonedaEstatica, formatearMoneda, normalizarACOP, normalizarDocumento } from '../../utils/formatters.js';
-import { obtenerFechaActualLocal, esFechaValida, esFechaFutura } from '../../utils/dates.js';
+import { fechaCortaCO, obtenerFechaActualLocal, esFechaValida, esFechaFutura } from '../../utils/dates.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { cerrarModal, capturarEstadoInicialFormulario } from '../../components/modal.js';
@@ -41,14 +42,17 @@ function actualizarIndicadoresOrdenDonaciones(ordenActual = 'fecha_desc') {
         const col = btn.getAttribute('data-sort-col');
         const esActivo = col === campoActivo;
         btn.setAttribute('data-sort-active', esActivo ? 'true' : 'false');
+        const header = btn.closest?.('th');
+        if (esActivo) header?.setAttribute('aria-sort', dirActiva === 'asc' ? 'ascending' : 'descending');
+        else header?.removeAttribute('aria-sort');
         const icono = btn.querySelector?.('i');
         if (icono) {
             if (!esActivo) {
-                icono.className = 'fa-solid fa-sort text-[10px] text-slate-400';
+                icono.className = 'fa-solid fa-sort text-xs text-muted';
             } else if (dirActiva === 'asc') {
-                icono.className = 'fa-solid fa-sort-up text-[10px] text-[#003B73]';
+                icono.className = 'fa-solid fa-sort-up text-xs text-link';
             } else {
-                icono.className = 'fa-solid fa-sort-down text-[10px] text-[#003B73]';
+                icono.className = 'fa-solid fa-sort-down text-xs text-link';
             }
         }
     });
@@ -63,9 +67,9 @@ export function toggleFiltrosAvanzadosDonaciones(forzarEstado = null) {
     panel.classList.toggle('hidden', !mostrar);
     if (btn) {
         btn.setAttribute('aria-expanded', mostrar ? 'true' : 'false');
-        btn.classList.toggle('bg-blue-50', mostrar);
-        btn.classList.toggle('border-[#2563EB]', mostrar);
-        btn.classList.toggle('text-[#003B73]', mostrar);
+        btn.classList.toggle('bg-info', mostrar);
+        btn.classList.toggle('border-link', mostrar);
+        btn.classList.toggle('text-link', mostrar);
     }
 }
 
@@ -248,8 +252,8 @@ function actualizarResaltadoCombobox() {
     const items = listaEl.querySelectorAll('[role="option"]');
     items.forEach((item, idx) => {
         const esActivo = idx === comboboxIndiceActivo;
-        item.classList.toggle('bg-blue-50', esActivo);
-        item.classList.toggle('text-[#003B73]', esActivo);
+        item.classList.toggle('bg-info', esActivo);
+        item.classList.toggle('text-link', esActivo);
         if (esActivo) {
             item.scrollIntoView({ block: 'nearest' });
             if (buscarInput && item.id) {
@@ -272,11 +276,11 @@ function renderizarListaDonantesCombobox(terminoFiltro = '') {
         comboboxIndiceActivo = -1;
         const terminoSeguro = escaparHTML(String(terminoFiltro || '').trim());
         listaEl.innerHTML = `
-            <li class="px-4 py-4 text-center text-xs text-slate-500">
-                <div class="font-semibold text-slate-700 mb-0.5">
+            <li class="px-4 py-4 text-center text-xs text-muted">
+                <div class="font-semibold text-ink mb-0.5">
                     ${terminoSeguro ? `No se encontraron donantes para "${terminoSeguro}"` : 'No hay donantes activos registrados'}
                 </div>
-                <div class="text-[11px] text-slate-400">Verifica el nombre o documento, o registra primero al donante en el módulo Donantes.</div>
+                <div class="text-xs text-muted">Verifica el nombre o documento, o registra primero al donante en el módulo Donantes.</div>
             </li>
         `;
         return;
@@ -292,7 +296,7 @@ function renderizarListaDonantesCombobox(terminoFiltro = '') {
         const esSeleccionado = seleccionadoId !== '' && String(d.id) === seleccionadoId;
         const esActivo = idx === comboboxIndiceActivo;
         const badgeEstado = d.estado && d.estado !== 'Activo'
-            ? `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">${escaparHTML(d.estado)}</span>`
+            ? `<span class="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-caution text-warning">${escaparHTML(d.estado)}</span>`
             : '';
         const docTexto = d.documento ? `Doc: ${escaparHTML(d.documento)}` : 'Sin documento';
         const contactoExtra = d.telefono ? ` • ${escaparHTML(d.telefono)}` : '';
@@ -304,16 +308,16 @@ function renderizarListaDonantesCombobox(terminoFiltro = '') {
                 aria-selected="${esSeleccionado ? 'true' : 'false'}"
                 data-donante-id="${idSeguro}"
                 data-option-index="${idx}"
-                class="px-3.5 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-sm transition-colors hover:bg-blue-50 ${esActivo ? 'bg-blue-50 text-[#003B73]' : 'text-slate-700'}"
+                class="px-3.5 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-sm transition-colors hover:bg-info ${esActivo ? 'bg-info text-link' : 'text-ink'}"
             >
                 <div class="min-w-0 flex-1">
                     <div class="font-semibold truncate flex items-center">
                         <span class="truncate">${escaparHTML(d.nombre || 'Sin nombre registrado')}</span>
                         ${badgeEstado}
                     </div>
-                    <div class="text-[11px] text-slate-400 font-mono truncate">${docTexto}${contactoExtra}</div>
+                    <div class="text-xs text-muted font-mono truncate">${docTexto}${contactoExtra}</div>
                 </div>
-                ${esSeleccionado ? '<i class="fa-solid fa-check text-xs text-[#003B73] shrink-0" aria-hidden="true"></i>' : ''}
+                ${esSeleccionado ? '<i class="fa-solid fa-check text-xs text-link shrink-0" aria-hidden="true"></i>' : ''}
             </li>
         `;
     }).join('');
@@ -527,7 +531,7 @@ export function abrirModalDonacion(id = null, preselectedDonanteId = null) {
     };
 
     if (id) {
-        if (tituloEl) tituloEl.innerText = 'Editar Donación';
+        if (tituloEl) tituloEl.innerText = 'Editar donación';
         setBtnLabel('Guardar Cambios');
 
         const d = store.globalDonaciones.find(x => x.id === id);
@@ -566,8 +570,8 @@ export function abrirModalDonacion(id = null, preselectedDonanteId = null) {
             poblarSelectDonantes(null);
         }
     } else {
-        if (tituloEl) tituloEl.innerText = 'Registrar Donación';
-        setBtnLabel('Registrar Aporte');
+        if (tituloEl) tituloEl.innerText = 'Registrar donación';
+        setBtnLabel('Registrar donación');
         poblarSelectDonantes(preselectedDonanteId || null);
         if (fechaInput) fechaInput.value = hoyLocal;
         const monedaSelect = document.getElementById('donacion-moneda');
@@ -660,8 +664,9 @@ export async function guardarDonacion() {
 
     const btnGuardar = document.getElementById('btn-guardar-donacion');
     const labelSpan = btnGuardar?.querySelector?.('.btn-content');
-    const textoOriginal = labelSpan ? labelSpan.textContent : (btnGuardar ? btnGuardar.innerText : (store.editandoDonacionId ? 'Guardar Cambios' : 'Registrar Aporte'));
+    const textoOriginal = labelSpan ? labelSpan.textContent : (btnGuardar ? btnGuardar.innerText : (store.editandoDonacionId ? 'Guardar Cambios' : 'Registrar donación'));
     if (btnGuardar) {
+        btnGuardar.setAttribute?.('aria-busy', 'true');
         btnGuardar.disabled = true;
         if (labelSpan) {
             btnGuardar.classList?.add('is-loading');
@@ -710,6 +715,7 @@ export async function guardarDonacion() {
     } finally {
         store.guardandoDonacion = false;
         if (btnGuardar) {
+            btnGuardar.removeAttribute?.('aria-busy');
             btnGuardar.disabled = false;
             btnGuardar.classList?.remove('is-loading', 'opacity-70', 'cursor-not-allowed');
             if (labelSpan) labelSpan.textContent = textoOriginal;
@@ -993,7 +999,7 @@ export async function renderizarTablaDonaciones() {
     }
 
     if (totalFiltrados === 0 || itemsPagina.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-12 text-center"><div class="flex flex-col items-center justify-center max-w-sm mx-auto"><div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3"><i class="fa-solid fa-receipt text-xl" aria-hidden="true"></i></div><p class="font-bold text-slate-700 text-sm mb-1">No hay donaciones registradas</p><p class="text-xs text-slate-500">No se encontraron aportes que coincidan con los filtros aplicados.</p></div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-12 text-center"><div class="flex flex-col items-center justify-center max-w-sm mx-auto"><div class="w-12 h-12 rounded-xl bg-subtle text-muted flex items-center justify-center mb-3"><i class="fa-solid fa-receipt text-xl" aria-hidden="true"></i></div><p class="font-bold text-ink text-sm mb-1">No hay donaciones registradas</p><p class="text-xs text-muted">No se encontraron aportes que coincidan con los filtros aplicados.</p></div></td></tr>`;
         return;
     }
 
@@ -1020,15 +1026,15 @@ export async function renderizarTablaDonaciones() {
         const idSeguro = escapeHTML(donacionId);
         let botonesAcciones = `<button type="button" data-accion="imprimir" data-donacion-id="${idSeguro}" class="ui-icon-btn" title="Imprimir Recibo" aria-label="Imprimir recibo"><i class="fa-solid fa-print"></i></button>`;
         if (tienePermiso('editar_donaciones')) {
-            botonesAcciones += `<button type="button" data-accion="editar" data-donacion-id="${idSeguro}" class="ui-icon-btn" title="Editar Donación" aria-label="Editar donación"><i class="fa-solid fa-pen"></i></button>`;
+            botonesAcciones += `<button type="button" data-accion="editar" data-donacion-id="${idSeguro}" class="ui-icon-btn" title="Editar donación" aria-label="Editar donación"><i class="fa-solid fa-pen"></i></button>`;
         }
         if (tienePermiso('eliminar_donaciones')) {
             botonesAcciones += `<button type="button" data-accion="eliminar" data-donacion-id="${idSeguro}" class="ui-icon-btn danger" title="Eliminar" aria-label="Eliminar donación"><i class="fa-solid fa-trash"></i></button>`;
         }
 
         const fechaHtml = fechaVacia
-            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-calendar-xmark text-[10px]"></i> Sin fecha</span>`
-            : `<span class="font-medium text-slate-700 tabular-nums">${escaparHTML(d.fecha)}</span>`;
+            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-calendar-xmark text-xs"></i> Sin fecha</span>`
+            : `<span class="font-medium text-ink tabular-nums">${escaparHTML(fechaCortaCO(d.fecha))}</span>`;
 
         let donanteHtml;
         if (donanteIncompleto) {
@@ -1036,49 +1042,49 @@ export async function renderizarTablaDonaciones() {
                 const nombreMostrar = donante.nombre && !donante.nombre.toLowerCase().includes('sin vincular') && !donante.nombre.toLowerCase().includes('sin registrar')
                     ? donante.nombre
                     : 'Donante sin registrar';
-                const contenidoIncompleto = `<span class="inline-flex items-center gap-1 text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md text-xs font-semibold"><i class="fa-solid fa-user-pen text-[10px]"></i> ${escaparHTML(nombreMostrar)}</span>`;
+                const contenidoIncompleto = `<span class="inline-flex items-center gap-1 text-danger bg-critical border border-line px-2 py-0.5 rounded-md text-xs font-semibold"><i class="fa-solid fa-user-pen text-xs"></i> ${escaparHTML(nombreMostrar)}</span>`;
                 donanteHtml = `<div class="flex items-center gap-2.5">${crearAvatarInicialesHTML(nombreMostrar, donante.id, 'sm')}${crearBotonNombreDonanteHTML(donante.id, nombreMostrar, {
                     className: 'font-semibold text-xs',
                     title: 'Ver ficha completa del donante',
                     contenidoHtml: contenidoIncompleto
                 })}</div>`;
             } else {
-                donanteHtml = `<div class="ui-badge ui-badge-danger"><i class="fa-solid fa-user-xmark text-[10px]"></i> Donante sin vincular</div>`;
+                donanteHtml = `<div class="ui-badge ui-badge-danger"><i class="fa-solid fa-user-xmark text-xs"></i> Donante sin vincular</div>`;
             }
         } else {
             const docDetalle = !donante.documento
-                ? '<span class="text-[10px] text-rose-500 font-bold block">(Sin documento)</span>'
-                : `<div class="text-[11px] text-slate-500 font-mono-tabular">${escaparHTML(donante.documento)}</div>`;
-            donanteHtml = `<div class="flex items-center gap-2.5">${crearAvatarInicialesHTML(donante.nombre, donante.id, 'sm')}<div class="min-w-0">${crearBotonNombreDonanteHTML(donante.id, donante.nombre, { className: 'font-semibold text-slate-900 text-sm' })}${docDetalle}</div></div>`;
+                ? '<span class="text-xs text-danger font-bold block">(Sin documento)</span>'
+                : `<div class="text-xs text-muted font-mono-tabular">${escaparHTML(donante.documento)}</div>`;
+            donanteHtml = `<div class="flex items-center gap-2.5">${crearAvatarInicialesHTML(donante.nombre, donante.id, 'sm')}<div class="min-w-0">${crearBotonNombreDonanteHTML(donante.id, donante.nombre, { className: 'font-semibold text-ink text-sm' })}${docDetalle}</div></div>`;
         }
 
         const montoHtml = montoIncompleto
-            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-exclamation text-[10px]"></i> Sin monto ($0)</span>`
-            : `<div class="font-bold text-[#16A34A] tabular-nums">${escapeHTML(montoConvertidoFormateado)}</div>${moneda !== store.monedaActual ? `<div class="text-[10px] text-slate-500 tabular-nums">Original: ${escapeHTML(formatearMonedaEstatica(d.monto, moneda))}</div>` : ''}`;
+            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-exclamation text-xs"></i> Sin monto ($0)</span>`
+            : `<div class="font-bold text-success tabular-nums">${escapeHTML(montoConvertidoFormateado)}</div>${moneda !== store.monedaActual ? `<div class="text-xs text-muted tabular-nums">Original: ${escapeHTML(formatearMonedaEstatica(d.monto, moneda))}</div>` : ''}`;
 
         const medioHtml = medioIncompleto
-            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-credit-card text-[10px]"></i> Sin medio</span>`
-            : `<span class="text-sm text-slate-700 font-medium">${escaparHTML(d.medio)}</span>`;
+            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-credit-card text-xs"></i> Sin medio</span>`
+            : `<span class="text-sm text-ink font-medium">${escaparHTML(d.medio)}</span>`;
 
         const destHtml = destIncompleta
-            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-tag text-[10px]"></i> Sin destinación</span>`
+            ? `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-tag text-xs"></i> Sin destinación</span>`
             : `<span class="ui-badge ui-badge-neutral">${escaparHTML(d.destinacion)}</span>`;
 
         const compHtml = compIncompleto
-            ? `<span class="ui-badge ui-badge-danger font-mono-tabular"><i class="fa-solid fa-receipt text-[10px]"></i> Sin comprobante</span>`
-            : `<span class="font-mono-tabular text-xs text-slate-600">${escaparHTML(d.comprobante)}</span>`;
+            ? `<span class="ui-badge ui-badge-danger font-mono-tabular"><i class="fa-solid fa-receipt text-xs"></i> Sin comprobante</span>`
+            : `<span class="font-mono-tabular text-xs text-muted">${escaparHTML(d.comprobante)}</span>`;
 
         const tr = document.createElement('tr');
         if (esIncompleta) {
-            tr.className = 'border-b border-rose-100 bg-rose-50/30 hover:bg-rose-50/50 transition-colors';
+            tr.className = 'border-b border-line bg-critical/30 hover:bg-critical/50 transition-colors';
         } else {
-            tr.className = 'border-b border-[#E2E8F0] hover:bg-[#F8FAFC] transition-colors';
+            tr.className = 'border-b border-line hover:bg-canvas transition-colors';
         }
 
         tr.innerHTML = `
             <td class="px-5 py-3.5">${fechaHtml}</td>
             <td class="px-5 py-3.5">${donanteHtml}</td>
-            <td class="px-5 py-3.5">${montoHtml}</td>
+            <td class="px-5 py-3.5 text-right">${montoHtml}</td>
             <td class="px-5 py-3.5">${medioHtml}</td>
             <td class="px-5 py-3.5">${destHtml}</td>
             <td class="px-5 py-3.5">${compHtml}</td>
@@ -1086,6 +1092,7 @@ export async function renderizarTablaDonaciones() {
                 ${botonesAcciones}
             </td>
         `;
+        rotularFila(tr, tbody);
         tbody.appendChild(tr);
     });
 }

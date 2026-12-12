@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 550" fill="none">
+  <defs>
+    <g id="block">
+      <path fill="#5b8de0" d="M0 90V42h16V15h8V0h14v32h14v18h16V24h24v51h12V45h20v45z"/>
+      <path stroke="#bedaff" stroke-width="4" stroke-dasharray="5 6" d="M30 12v40m45-18v45m10-45v40m27-17v25M6 51v25"/>
+    </g>
+    <g id="car">
+      <path d="M0 0v24h-14v14" stroke="#112e64" stroke-width="5"/>
+      <rect x="-43" y="36" width="58" height="55" rx="15" fill="currentColor"/>
+      <rect x="-38" y="42" width="48" height="31" rx="9" fill="#123970"/>
+      <path d="M-14 41v34" stroke="currentColor" stroke-width="4"/>
+    </g>
+    <g id="homes">
+      <path fill="#e1edff" d="M0 48V27h21v-9h14V8h25v21h12v-8h18v27z"/>
+      <path fill="#ef625a" d="M-3 27 10 17l14 10zm35-19L48-3l15 11z"/>
+      <path fill="#2955a2" d="M8 34h5v14H8zm32-19h5v6h-5zm9 0h5v6h-5zm30 13h5v8h-5z"/>
+    </g>
+  </defs>
+  <circle cx="553" cy="195" r="138" fill="#fed462"/>
+  <g stroke="#c8e0ff" stroke-width="4" stroke-linecap="round">
+    <path d="M154 95q18 0 25 13 7-13 25-13m25-29q12 0 18 10 6-10 18-10M85 65h48m492 83h106m-30 18h45"/>
+  </g>
+  <path d="M0 160Q98 114 202 208T426 242Q535 169 640 226T800 152V550H0Z" fill="#709be5"/>
+  <path d="M0 285Q134 98 306 256T607 269Q713 181 800 192V550H0Z" fill="#4277ce"/>
+  <path d="M0 252q116-51 253 55t298 16q185-127 249-69v296H0Z" fill="#2959ac"/>
+  <use href="#block" x="252" y="302"/><use href="#block" x="424" y="291"/><use href="#block" x="368" y="326"/>
+  <path d="M0 259Q201 322 343 359T800 284V550H0Z" fill="#19448d"/>
+  <use href="#homes" x="120" y="301"/><use href="#homes" x="216" y="342"/><use href="#homes" x="616" y="335"/>
+  <path d="M0 337Q350 309 546 550H0Z" fill="#102e63"/>
+  <path d="M800 312Q652 318 375 550H800Z" fill="#143b79"/>
+  <path d="M0 61Q355 224 800 298" stroke="#112e64" stroke-width="4"/>
+  <use href="#car" x="225" y="150" color="#ffca42"/>
+  <use href="#car" transform="translate(474 229) scale(.68)" color="#f45b52"/>
+  <use href="#car" transform="translate(671 274) scale(.4)" color="#fff"/>
+  <path d="M800 406Q668 377 441 550h359Z" fill="#102e63"/>
+  <path stroke="#f9cc55" stroke-width="5" stroke-dasharray="6 18" d="M-10 382q160-16 373 119M800 438q-99-16-251 85"/>
+</svg>

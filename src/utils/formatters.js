@@ -222,13 +222,13 @@ export function descargarExcel(nombreArchivo, libro, xlsxLib = null) {
 
 // Formatea valores de auditoría para comparativas
 export function formatearValorAuditoria(campo, valor) {
-    if (valor === null || valor === undefined || valor === '') return '<em class="text-slate-400 font-normal">vacío</em>';
+    if (valor === null || valor === undefined || valor === '') return '<em class="text-muted font-normal">vacío</em>';
     if (campo === 'monto') {
         const num = Number(valor);
         return isNaN(num) ? escaparHTML(String(valor)) : escaparHTML(formatearMonedaEstatica(num, 'COP'));
     }
     if (campo === 'activo') {
-        return valor ? '<span class="text-emerald-600 font-semibold">Activo</span>' : '<span class="text-rose-600 font-semibold">Inactivo</span>';
+        return valor ? '<span class="text-success font-semibold">Activo</span>' : '<span class="text-danger font-semibold">Inactivo</span>';
     }
     return escaparHTML(String(valor));
 }

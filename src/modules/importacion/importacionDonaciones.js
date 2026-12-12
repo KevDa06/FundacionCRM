@@ -451,18 +451,18 @@ function renderPreview(valid, errors) {
 
     const crearSpanAlerta = (texto) => {
         const span = document.createElement('span');
-        span.className = 'text-rose-600 font-bold';
+        span.className = 'text-danger font-bold';
         span.textContent = texto;
         return span;
     };
 
     [...valid.slice(0, 50).map(v => ({ ...v, ok: true })), ...errors.slice(0, 50).map(e => ({ ...e, ok: false }))].forEach(item => {
         const tr = document.createElement('tr');
-        tr.className = 'border-b border-slate-100';
+        tr.className = 'border-b border-line';
 
         if (!item.ok) {
             tr.appendChild(crearCeldaTexto(String(item.row)));
-            const tdErr = crearCeldaTexto(item.messages.join(' '), 'px-4 py-3 text-rose-600');
+            const tdErr = crearCeldaTexto(item.messages.join(' '), 'px-4 py-3 text-danger');
             tdErr.colSpan = 4;
             tr.appendChild(tdErr);
 
@@ -490,10 +490,10 @@ function renderPreview(valid, errors) {
         else tdFecha.appendChild(crearSpanAlerta('Sin fecha'));
         tr.appendChild(tdFecha);
 
-        tr.appendChild(crearCeldaTexto(nombreMostrar, 'px-4 py-3 font-medium text-slate-800'));
+        tr.appendChild(crearCeldaTexto(nombreMostrar, 'px-4 py-3 font-medium text-ink'));
 
         const tdMonto = document.createElement('td');
-        tdMonto.className = 'px-4 py-3 font-bold text-[#16A34A] tabular-nums';
+        tdMonto.className = 'px-4 py-3 font-bold text-success tabular-nums';
         if (p && p.monto > 0) tdMonto.textContent = `${p.monto.toLocaleString('es-CO')} ${p.moneda_aporte}`;
         else tdMonto.appendChild(crearSpanAlerta('$0 (Sin monto)'));
         tr.appendChild(tdMonto);
@@ -510,7 +510,7 @@ function renderPreview(valid, errors) {
         if (item.warnings && item.warnings.length > 0) {
             spanEstado.className = 'ui-badge ui-badge-warn tabular-nums';
             spanEstado.title = `Campos vacíos: ${item.warnings.join(', ')}`;
-            spanEstado.textContent = `Campos vacíos (${item.warnings.length})`;
+            spanEstado.textContent = `Campos vacíos (${item.warnings.length}) · ${item.warnings.join(', ')}`;
         } else {
             spanEstado.className = 'ui-badge ui-badge-success';
             spanEstado.textContent = 'Válida';
@@ -549,6 +549,7 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
     const button = typeof document !== 'undefined' ? document.getElementById('btn-confirmar-importacion-donaciones') : null;
     if (button) {
         button.disabled = true;
+        button.setAttribute?.('aria-busy', 'true');
         button.textContent = 'Importando...';
     }
     const progress = typeof document !== 'undefined' ? document.getElementById('progreso-import-donaciones') : null;
@@ -645,6 +646,7 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
     } finally {
         importacionEnCurso = false;
         if (button) {
+            button.removeAttribute?.('aria-busy');
             button.disabled = false;
             button.textContent = 'Importar donaciones válidas';
         }

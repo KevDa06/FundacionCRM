@@ -5,12 +5,10 @@
 import { escapeHTML } from '../../utils/formatters.js';
 
 const COLORES_AVATAR = [
-    'bg-[#003B73] text-white',
-    'bg-blue-700 text-white',
-    'bg-emerald-700 text-white',
-    'bg-indigo-700 text-white',
-    'bg-slate-700 text-white',
-    'bg-teal-700 text-white'
+    'bg-info text-link',
+    'bg-subtle text-ink',
+    'bg-positive text-success',
+    'bg-caution text-warning'
 ];
 
 /**
@@ -45,12 +43,12 @@ export function crearAvatarInicialesHTML(nombre = '', id = '', tamano = 'md') {
     const iniciales = escapeHTML(obtenerIniciales(nombre));
     const colorClase = obtenerClaseAvatar(id || nombre);
     const sizeClass = tamano === 'sm'
-        ? 'w-8 h-8 text-[11px] rounded-lg'
+        ? 'w-8 h-8 text-xs rounded-lg'
         : tamano === 'lg'
             ? 'w-12 h-12 text-sm rounded-xl'
             : 'w-9 h-9 text-xs rounded-lg';
 
-    return `<span class="inline-flex items-center justify-center font-bold shrink-0 select-none ${sizeClass} ${colorClase}" aria-hidden="true">${iniciales}</span>`;
+    return `<span class="inline-flex items-center justify-center font-bold shrink-0 select-none avatar ${sizeClass} ${colorClase}" aria-hidden="true">${iniciales}</span>`;
 }
 
 /**
@@ -59,15 +57,15 @@ export function crearAvatarInicialesHTML(nombre = '', id = '', tamano = 'md') {
 export function crearBadgeEstadoHTML(estado = '') {
     const valor = String(estado || '').trim();
     if (!valor) {
-        return '<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-exclamation text-[10px]" aria-hidden="true"></i><span>Sin estado</span></span>';
+        return '<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-exclamation text-xs" aria-hidden="true"></i><span>Sin estado</span></span>';
     }
     if (valor === 'Activo') {
-        return '<span class="ui-badge ui-badge-success"><i class="fa-solid fa-circle-check text-[10px]" aria-hidden="true"></i><span>Activo</span></span>';
+        return '<span class="ui-badge ui-badge-success"><i class="fa-solid fa-circle-check text-xs" aria-hidden="true"></i><span>Activo</span></span>';
     }
     if (valor === 'Inactivo') {
-        return '<span class="ui-badge ui-badge-warn"><i class="fa-solid fa-circle-pause text-[10px]" aria-hidden="true"></i><span>Inactivo</span></span>';
+        return '<span class="ui-badge ui-badge-warn"><i class="fa-solid fa-circle-pause text-xs" aria-hidden="true"></i><span>Inactivo</span></span>';
     }
-    return `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-xmark text-[10px]" aria-hidden="true"></i><span>${escapeHTML(valor)}</span></span>`;
+    return `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-xmark text-xs" aria-hidden="true"></i><span>${escapeHTML(valor)}</span></span>`;
 }
 
 /**
@@ -86,7 +84,7 @@ export function renderizarSkeletonTabla(tbodyEl, columnas = 6, filas = 5) {
     const fragment = document.createDocumentFragment();
     for (let i = 0; i < filas; i++) {
         const tr = document.createElement('tr');
-        tr.className = 'border-b border-slate-100';
+        tr.className = 'border-b border-line';
         for (let c = 0; c < columnas; c++) {
             const td = document.createElement('td');
             td.className = 'px-5 py-4';
@@ -130,6 +128,7 @@ export function mostrarErrorCampo(inputEl, mensaje) {
     if (!parent) return;
 
     const existingId = `${inputEl.id || 'campo'}-error`;
+    inputEl.setAttribute?.('aria-errormessage', existingId);
     let errEl = document.getElementById(existingId);
     if (!errEl) {
         errEl = document.createElement('p');
@@ -140,7 +139,7 @@ export function mostrarErrorCampo(inputEl, mensaje) {
     }
     errEl.innerHTML = '';
     const icon = document.createElement('i');
-    icon.className = 'fa-solid fa-circle-exclamation text-[11px] shrink-0';
+    icon.className = 'fa-solid fa-circle-exclamation text-xs shrink-0';
     icon.setAttribute('aria-hidden', 'true');
     const span = document.createElement('span');
     span.textContent = mensaje;
@@ -157,6 +156,7 @@ export function limpiarErroresFormulario(formEl) {
     invalidos.forEach((el) => {
         el.classList?.remove('ui-field-invalid');
         el.removeAttribute?.('aria-invalid');
+        el.removeAttribute?.('aria-errormessage');
     });
     const mensajes = formEl.querySelectorAll?.('.ui-field-error') || [];
     mensajes.forEach((m) => m.remove());

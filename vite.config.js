@@ -1,8 +1,30 @@
+import { URL } from 'node:url';
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 
+import { esClavePrivilegiadaSupabase } from './src/utils/credenciales.js';
+
 export default defineConfig({
+  envPrefix: ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_ENABLE_MOCK'],
   plugins: [
+    {
+      name: 'crm-configuracion-publica',
+      configResolved({ env, envPrefix }) {
+        // Vite compara prefijos. Excluir también cualquier sufijo no previsto.
+        for (const key of Object.keys(env)) {
+          if (key.startsWith('VITE_') && !envPrefix.includes(key)) delete env[key];
+        }
+        if (esClavePrivilegiadaSupabase(env.VITE_SUPABASE_ANON_KEY)) {
+          throw new Error('Clave privilegiada en la configuración pública de Supabase.');
+        }
+        if (env.VITE_SUPABASE_URL) {
+          const url = URL.parse(env.VITE_SUPABASE_URL);
+          if (!url || url.username || url.password || url.search || url.hash) {
+            throw new Error('URL pública de Supabase inválida o con credenciales.');
+          }
+        }
+      }
+    },
     tailwindcss(),
     {
       // Solo se compilan los atributos estáticos de index.html. Vite extrae

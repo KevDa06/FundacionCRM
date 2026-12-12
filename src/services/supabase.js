@@ -6,55 +6,9 @@
 import { createClient } from '@supabase/supabase-js';
 import { createMockSupabaseClient } from './mockSupabaseClient.js';
 
-function decodificarPayloadJwt(token) {
-  if (!token || typeof token !== 'string') return null;
-  const parts = token.trim().split('.');
-  if (parts.length !== 3 || !parts[1]) return null;
+import { esClavePrivilegiadaSupabase } from '../utils/credenciales.js';
 
-  try {
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const pad = base64.length % 4;
-    const padded = pad ? base64 + '='.repeat(4 - pad) : base64;
-
-    let jsonStr = '';
-    if (typeof atob === 'function') {
-      jsonStr = atob(padded);
-    } else if (typeof globalThis !== 'undefined' && globalThis.Buffer) {
-      jsonStr = globalThis.Buffer.from(padded, 'base64').toString('utf8');
-    } else {
-      return null;
-    }
-
-    const parsed = JSON.parse(jsonStr);
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch (_e) {
-    return null;
-  }
-}
-
-/**
- * Detecta si una clave corresponde a una llave privilegiada de servidor (`service_role`, `supabase_admin` o `sb_secret_`).
- * Estas llaves jamás deben aceptarse ni almacenarse en el navegador.
- */
-export function esClavePrivilegiadaSupabase(key) {
-  if (!key || typeof key !== 'string') return false;
-  const clean = key.trim();
-  const lower = clean.toLowerCase();
-
-  if (lower.startsWith('sb_secret_') || lower.includes('service_role') || lower.includes('supabase_admin')) {
-    return true;
-  }
-
-  const payload = decodificarPayloadJwt(clean);
-  if (payload && typeof payload.role === 'string') {
-    const rolJwt = payload.role.trim().toLowerCase();
-    if (rolJwt === 'service_role' || rolJwt === 'supabase_admin') {
-      return true;
-    }
-  }
-
-  return false;
-}
+export { esClavePrivilegiadaSupabase };
 
 /**
  * Determina si una URL y una Anon Key corresponden a un proyecto real y público de Supabase.
@@ -105,6 +59,7 @@ export function esCredencialSupabaseReal(url, key) {
 
   try {
     const parsed = new URL(cleanUrl);
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) return false;
     if (!parsed.hostname || (!parsed.hostname.includes('.') && parsed.hostname !== 'localhost')) {
       return false;
     }
@@ -125,16 +80,6 @@ function normalizarUrlSupabase(rawUrl) {
 }
 
 function leerEnvRuntime() {
-  const getEnv = (key) => {
-    if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env[key] !== undefined) {
-      return import.meta.env[key];
-    }
-    if (typeof globalThis !== 'undefined' && globalThis.process?.env && globalThis.process.env[key] !== undefined) {
-      return globalThis.process.env[key];
-    }
-    return '';
-  };
-
   const isTest = typeof globalThis !== 'undefined' && Boolean(
     globalThis.process?.env?.VITEST ||
     globalThis.process?.env?.NODE_ENV === 'test' ||
@@ -163,9 +108,9 @@ function leerEnvRuntime() {
     isProd: Boolean(viteProd && !isTest),
     isDev: Boolean(viteDev),
     isTest,
-    envUrl: String(getEnv('VITE_SUPABASE_URL') || '').trim(),
-    envKey: String(getEnv('VITE_SUPABASE_ANON_KEY') || '').trim(),
-    envEnableMock: String(getEnv('VITE_ENABLE_MOCK') || '').trim().toLowerCase(),
+    envUrl: String((import.meta.env?.VITE_SUPABASE_URL ?? globalThis.process?.env?.VITE_SUPABASE_URL) || '').trim(),
+    envKey: String((import.meta.env?.VITE_SUPABASE_ANON_KEY ?? globalThis.process?.env?.VITE_SUPABASE_ANON_KEY) || '').trim(),
+    envEnableMock: String((import.meta.env?.VITE_ENABLE_MOCK ?? globalThis.process?.env?.VITE_ENABLE_MOCK) || '').trim().toLowerCase(),
     customUrl,
     customKey,
     forceMock

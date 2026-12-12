@@ -14,7 +14,7 @@ import {
 } from '../services/auth.js';
 import { mostrarErrorConexionDB } from '../components/dbErrorScreen.js';
 import { mostrarNotificacion, cerrarNotificacion, limpiarTodosLosToasts } from '../components/toast.js';
-import { actualizarUIPerfilUsuario, limpiarListaUsuarios } from '../modules/usuarios/index.js';
+import { actualizarUIPerfilUsuario, limpiarListaUsuarios, togglePasswordVisibility } from '../modules/usuarios/index.js';
 import { limpiarListaAuditoria } from '../modules/auditoria/index.js';
 import { limpiarEstadoTutorial } from '../modules/tutorial/index.js';
 import { resetearEstadoSeguimiento } from '../modules/seguimiento/index.js';
@@ -255,6 +255,9 @@ export function limpiarDatosSesion() {
     if (typeof document === 'undefined') {
         return;
     }
+
+    document.getElementById('account')?.hidePopover?.();
+    if (document.getElementById('input-password')?.type === 'text') togglePasswordVisibility();
 
     const tablas = [
         'tbody-donantes',

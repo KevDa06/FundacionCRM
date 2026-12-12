@@ -2,6 +2,7 @@
  * Módulo Donaciones
  * Registro, actualización y auditoría de transacciones financieras de recaudación, recibos e impresión.
  */
+import { rotularFila } from '../../components/table.js';
 import { store } from '../../state/store.js';
 import * as donacionesService from '../../services/donacionesService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
@@ -665,6 +666,7 @@ export async function guardarDonacion() {
     const labelSpan = btnGuardar?.querySelector?.('.btn-content');
     const textoOriginal = labelSpan ? labelSpan.textContent : (btnGuardar ? btnGuardar.innerText : (store.editandoDonacionId ? 'Guardar Cambios' : 'Registrar donación'));
     if (btnGuardar) {
+        btnGuardar.setAttribute?.('aria-busy', 'true');
         btnGuardar.disabled = true;
         if (labelSpan) {
             btnGuardar.classList?.add('is-loading');
@@ -713,6 +715,7 @@ export async function guardarDonacion() {
     } finally {
         store.guardandoDonacion = false;
         if (btnGuardar) {
+            btnGuardar.removeAttribute?.('aria-busy');
             btnGuardar.disabled = false;
             btnGuardar.classList?.remove('is-loading', 'opacity-70', 'cursor-not-allowed');
             if (labelSpan) labelSpan.textContent = textoOriginal;
@@ -1089,6 +1092,7 @@ export async function renderizarTablaDonaciones() {
                 ${botonesAcciones}
             </td>
         `;
+        rotularFila(tr, tbody);
         tbody.appendChild(tr);
     });
 }

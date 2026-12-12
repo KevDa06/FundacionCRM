@@ -2,6 +2,7 @@
  * Módulo Donantes
  * Gestión integral de perfiles de donantes (CRUD), validaciones de identidad, historial de aportes y métricas.
  */
+import { rotularFila } from '../../components/table.js';
 import { store } from '../../state/store.js';
 import * as donantesService from '../../services/donantesService.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
@@ -209,6 +210,18 @@ export function abrirModalDonante(id = null) {
 }
 
 export async function guardarDonante() {
+    // También bloquear Enter mientras se consulta el documento, antes de la escritura.
+    const form = document.getElementById('form-donante');
+    if (form?.getAttribute?.('aria-busy') === 'true') return;
+    form?.setAttribute?.('aria-busy', 'true');
+    try {
+        await validarYGuardarDonante();
+    } finally {
+        form?.removeAttribute?.('aria-busy');
+    }
+}
+
+async function validarYGuardarDonante() {
     if (store.editandoDonanteId ? !tienePermiso('editar_donantes') : !tienePermiso('crear_donantes')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'No cuentas con los permisos necesarios para guardar datos de donantes.');
         return;
@@ -330,6 +343,7 @@ export async function guardarDonante() {
     const labelSpan = btnGuardar?.querySelector?.('.btn-content');
     const textoOriginal = labelSpan ? labelSpan.textContent : (btnGuardar ? btnGuardar.innerText : (store.editandoDonanteId ? 'Guardar Cambios' : 'Guardar datos'));
     if (btnGuardar) {
+        btnGuardar.setAttribute?.('aria-busy', 'true');
         btnGuardar.disabled = true;
         if (labelSpan) {
             btnGuardar.classList?.add('is-loading');
@@ -415,6 +429,7 @@ export async function guardarDonante() {
     } finally {
         store.guardandoDonante = false;
         if (btnGuardar) {
+            btnGuardar.removeAttribute?.('aria-busy');
             btnGuardar.disabled = false;
             btnGuardar.classList?.remove('is-loading', 'opacity-70', 'cursor-not-allowed');
             if (labelSpan) labelSpan.textContent = textoOriginal;
@@ -791,6 +806,7 @@ export async function renderizarTablaDonantes() {
                 ${botonesAcciones}
             </td>
         `;
+        rotularFila(tr, tbody);
         tbody.appendChild(tr);
     });
 }

@@ -361,7 +361,7 @@ export async function renderizarGraficos() {
         if (aviso) aviso.textContent = '';
         dibujarGraficos(Chart);
     } catch {
-        if (aviso && solicitud === solicitudGraficos) aviso.textContent = 'No se pudieron mostrar los gráficos. Cambia un filtro para reintentar.';
+        if (aviso && solicitud === solicitudGraficos) aviso.textContent = 'No se pudieron mostrar los gráficos. Recarga la página para reintentar.';
     }
 }
 

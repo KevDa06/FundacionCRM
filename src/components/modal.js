@@ -170,7 +170,7 @@ export function cerrarModal(modalId, forzar = false) {
                 {
                     labelConfirmar: 'Descartar cambios',
                     labelCancelar: 'Continuar editando',
-                    btnClassConfirmar: 'bg-red-700 hover:bg-danger text-white'
+                    btnClassConfirmar: 'bg-red-700 hover:bg-red-800 text-white'
                 }
             );
             return;
@@ -187,7 +187,7 @@ export function cerrarModal(modalId, forzar = false) {
                 {
                     labelConfirmar: 'Descartar cambios',
                     labelCancelar: 'Continuar editando',
-                    btnClassConfirmar: 'bg-red-700 hover:bg-danger text-white'
+                    btnClassConfirmar: 'bg-red-700 hover:bg-red-800 text-white'
                 }
             );
             return;

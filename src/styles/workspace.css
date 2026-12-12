@@ -202,3 +202,43 @@
     #tutorial-system-root .tutorial-popover-footer i { display: none }
     #tutorial-system-root .tutorial-popover { min-height: min(17rem,90dvh) }
 }
+
+/* Una sola tabla y los mismos controles de orden, también en pantallas estrechas. */
+.cell-label { display: none }
+@media (max-width: 39.99rem) {
+    .ui-table-wrap:has(.responsive-ledger) { max-height: none; overflow: visible }
+    .responsive-ledger, .responsive-ledger :is(tbody,thead) { display: block }
+    .responsive-ledger thead tr { display: flex; background: var(--bg-subtle); gap: .5rem }
+    .responsive-ledger thead th:not(:has(button)) {
+        position: absolute; clip-path: inset(50%); width: 1px; height: 1px;
+        min-width: 0; padding: 0; overflow: hidden;
+    }
+    .responsive-ledger thead th:has(button) { min-width: 0; position: static; border: 0 }
+    .responsive-ledger tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-bottom: 1px solid var(--border-subtle);
+        padding: .75rem;
+        gap: .75rem;
+    }
+    .ui-table-wrap .responsive-ledger tbody td {
+        min-width: 0; padding: 0; border: none; overflow-wrap: anywhere; white-space: normal;
+    }
+    .responsive-ledger td:has([data-ficha-donante]), .responsive-ledger td:last-child, .responsive-ledger td[colspan] { grid-column: 1 / -1 }
+    .responsive-ledger td:has([data-ficha-donante]) { grid-row: 1 }
+    .responsive-ledger .ui-badge { white-space: normal; max-width: 100% }
+    .responsive-ledger .cell-label {
+        display: block;
+        color: var(--text-muted);
+        font-size: .8125rem;
+        font-weight: 600;
+        margin-bottom: .25rem;
+    }
+    .responsive-ledger td:has([data-ficha-donante]) > .cell-label, .responsive-ledger td:last-child .cell-label { display: none }
+    .responsive-ledger td:last-child:not([colspan]) { background: var(--bg-canvas); border-radius: var(--radius-control) }
+    .responsive-ledger td .ui-icon-btn { width: 44px; height: 44px; color: var(--text-secondary) }
+    .responsive-ledger td .ui-icon-btn.danger { color: var(--status-danger) }
+    .responsive-ledger td .contact summary { padding: .5rem 0 }
+    .responsive-ledger .contact .truncate { max-width: 100% }
+    .responsive-ledger [data-ficha-donante] { min-height: 32px }
+}

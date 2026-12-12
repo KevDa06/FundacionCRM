@@ -216,7 +216,7 @@ export const TUTORIAL_SECCIONES = [
                 queEs: 'Combina búsqueda general con limpieza rápida, una bandeja desplegable de Filtros (vinculación, tipo, periodicidad y estado) y ordenamiento por selector o encabezados de tabla.',
                 comoUsar: [
                     'Escribe cualquier dato en el buscador o pulsa el botón "Filtros" para desplegar criterios de Vinculación, Tipo, Periodicidad y Estado.',
-                    'Selecciona en los encabezados ordenables de la tabla o cambia el selector "Ordenar", y usa la × de cada chip activo para limpiar filtros.'
+                    'Usa los encabezados o el selector “Ordenar”. Quita cada filtro con su botón ×.'
                 ],
                 ejemplo: 'Abre "Filtros", selecciona Vinculación "Padrino y Beneficiario" y ordena por "Creación: más recientes" para auditar los registros multi-rol.'
             },

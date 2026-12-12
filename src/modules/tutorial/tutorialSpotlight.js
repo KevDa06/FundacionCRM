@@ -43,6 +43,12 @@ function calcularPosicionPopover(targetRect, popoverEl, preferredPlacement = 'bo
     const margin = 14;
     const gap = 14;
 
+    // En tablas anchas, reservar el espacio del elemento destacado y permitir
+    // que solo el cuerpo de la guía se desplace si la explicación es larga.
+    const libre = targetRect ? Math.max(targetRect.top, vh - targetRect.bottom) - margin - gap : 0;
+    const costado = targetRect ? Math.max(targetRect.left, vw - targetRect.right) - margin - gap : 0;
+    popoverEl.style.maxHeight = vw >= 640 && costado < popoverEl.offsetWidth && libre >= 255
+        ? Math.floor(libre) + 'px' : '';
     const popRect = popoverEl.getBoundingClientRect();
     const popW = popRect.width || Math.min(380, vw - margin * 2);
     const popH = popRect.height || 300;

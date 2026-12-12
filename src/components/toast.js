@@ -17,7 +17,7 @@ const ESTILOS_TIPO = {
         bgIcon: 'bg-positive border-line',
         borderCard: 'border-line',
         bgBar: 'bg-emerald-700',
-        btnClass: 'bg-emerald-700 hover:bg-success text-white',
+        btnClass: 'bg-emerald-700 hover:bg-emerald-800 text-white',
         labelBtn: 'Aceptar'
     },
     alerta: {
@@ -37,7 +37,7 @@ const ESTILOS_TIPO = {
         bgIcon: 'bg-critical border-line',
         borderCard: 'border-line',
         bgBar: 'bg-red-700',
-        btnClass: 'bg-red-700 hover:bg-danger text-white',
+        btnClass: 'bg-red-700 hover:bg-red-800 text-white',
         labelBtn: 'Cerrar'
     },
     informacion: {
@@ -212,8 +212,17 @@ function mostrarToastFlotante(tipo, titulo, mensaje, opciones = {}) {
 
     iniciarTemporizador();
 
-    toastEl.addEventListener('mouseenter', pausarTemporizador);
-    toastEl.addEventListener('mouseleave', reanudarTemporizador);
+    let enPausa = false;
+    const actualizarPausa = () => {
+        const pausa = toastEl.matches(':hover, :focus-within');
+        if (pausa === enPausa) return;
+        enPausa = pausa;
+        if (pausa) pausarTemporizador();
+        else reanudarTemporizador();
+    };
+    for (const evento of ['mouseenter', 'mouseleave', 'focusin', 'focusout']) {
+        toastEl.addEventListener(evento, actualizarPausa);
+    }
 
     const btnCerrar = toastEl.querySelector('.btn-cerrar-toast');
     if (btnCerrar) {

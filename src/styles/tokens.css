@@ -1,0 +1,120 @@
+@theme {
+    --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+    --font-serif: var(--font-sans);
+    --font-mono: ui-monospace, monospace;
+    --text-xs: .8125rem;
+    --text-sm: .875rem;
+    --text-base: 1rem;
+    --text-2xl: 1.625rem;
+    --breakpoint-sm: 40rem;
+    --breakpoint-md: 48rem;
+    --breakpoint-lg: 64rem;
+    --breakpoint-xl: 80rem;
+    --color-brand-yellow: #f7ca49;
+    --color-brand-red: #dd3949;
+    --color-brand-primary: #224da9;
+    --color-brand-primary-hover: #143779;
+    --color-brand-accent: #245ad2;
+}
+
+@theme inline {
+    --color-canvas: var(--bg-canvas);
+    --color-surface: var(--bg-surface);
+    --color-subtle: var(--bg-subtle);
+    --color-ink: var(--text-primary);
+    --color-muted: var(--text-muted);
+    --color-link: var(--link);
+    --color-line: var(--border-subtle);
+    --color-control: var(--border-strong);
+    --color-info: var(--brand-primary-soft);
+    --color-success: var(--status-success);
+    --color-danger: var(--status-danger);
+    --color-warning: var(--status-warning);
+    --color-positive: var(--status-success-bg);
+    --color-critical: var(--status-danger-bg);
+    --color-caution: var(--status-warning-bg);
+}
+
+:root {
+    color-scheme: light;
+    --space-unit: .25rem;
+    --gutter: clamp(1rem, 2.25vw, 2.25rem);
+    --radius-control: .5rem;
+    --radius-panel: .875rem;
+    --height-control: 2.625rem;
+    --height-compact: 2.25rem;
+    --ease: 150ms ease;
+    --layer-sticky: 10;
+    --layer-drawer: 50;
+    --layer-dialog: 100;
+    --bg-canvas: #f4f6fa;
+    --bg-surface: #fff;
+    --bg-subtle: #edf1f7;
+    --text-primary: #142744;
+    --text-secondary: #394e69;
+    --text-muted: #53647d;
+    --link: #1e50b4;
+    --brand-primary: var(--color-brand-primary);
+    --brand-primary-hover: var(--color-brand-primary-hover);
+    --brand-accent: var(--color-brand-accent);
+    --brand-primary-soft: #e7efff;
+    --brand-yellow: var(--color-brand-yellow);
+    --brand-yellow-ink: #382908;
+    --focus: #155bda;
+    --border-subtle: #dce3ee;
+    --border-strong: #8291a7;
+    --status-success: #12693f;
+    --status-success-bg: #e2f6ed;
+    --status-success-border: #b1ddc9;
+    --status-warning: #804500;
+    --status-warning-bg: #fff3cd;
+    --status-warning-border: #e8c876;
+    --status-danger: #b32037;
+    --status-danger-bg: #ffeaee;
+    --status-danger-border: #f4bfca;
+    --shadow-card: 0 2px 3px #16294505;
+    --shadow-floating: 0 8px 28px #11284520;
+    --shadow-dialog: 0 18px 64px #05163333;
+    --plot: #285dd2;
+    --plot-alt: #087e79;
+    --plot-gold: #bd7100;
+    --plot-red: #c44058;
+}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg-canvas: #0b1423;
+    --bg-surface: #142136;
+    --bg-subtle: #1d2e47;
+    --text-primary: #f0f5ff;
+    --text-secondary: #d0dbed;
+    --text-muted: #afc1d9;
+    --link: #a1c4ff;
+    --brand-primary: #295bd1;
+    --brand-primary-hover: #2049ac;
+    --brand-primary-soft: #21395f;
+    --focus: #8ebaff;
+    --border-subtle: #32445e;
+    --border-strong: #778eaf;
+    --status-success: #80e4b5;
+    --status-success-bg: #12392f;
+    --status-success-border: #2b6758;
+    --status-warning: #ffda86;
+    --status-warning-bg: #43321e;
+    --status-warning-border: #735632;
+    --status-danger: #ffa7b6;
+    --status-danger-bg: #492333;
+    --status-danger-border: #864557;
+    --shadow-card: none;
+    --shadow-floating: 0 10px 32px #03092266;
+    --plot: #82adff;
+    --plot-alt: #4accc0;
+    --plot-gold: #ffce66;
+    --plot-red: #ff8496;
+}
+
+@font-face {
+    font-family: "Plus Jakarta Sans Variable";
+    font-weight: 200 800;
+    font-display: swap;
+    src: url("@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+}

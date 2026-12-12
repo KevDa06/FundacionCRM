@@ -174,11 +174,11 @@ export function renderizarPanelPrioridadesDashboard(donacionesPorDonantePre = nu
     if (prioridades.length === 0) {
         listaEl.innerHTML = `
             <div class="py-8 px-4 text-center">
-                <div class="w-10 h-10 mx-auto rounded-xl bg-emerald-50 border border-emerald-200 text-[#16A34A] flex items-center justify-center mb-2.5">
+                <div class="w-10 h-10 mx-auto rounded-xl bg-positive border border-line text-success flex items-center justify-center mb-2.5">
                     <i class="fa-solid fa-check text-sm"></i>
                 </div>
-                <p class="text-sm font-semibold text-[#0F172A]">Todo al día</p>
-                <p class="text-xs text-[#64748B] mt-1">No hay recordatorios vencidos, alertas de retención ni cumpleaños próximos.</p>
+                <p class="text-sm font-semibold text-ink">Todo al día</p>
+                <p class="text-xs text-muted mt-1">No hay recordatorios vencidos, alertas de retención ni cumpleaños próximos.</p>
             </div>
         `;
         return;
@@ -186,17 +186,17 @@ export function renderizarPanelPrioridadesDashboard(donacionesPorDonantePre = nu
 
     const visibles = prioridades.slice(0, 6);
     listaEl.innerHTML = visibles.map((item) => `
-        <div class="flex items-center justify-between gap-3 py-2.5 px-3 rounded-lg hover:bg-slate-50 border border-transparent hover:border-slate-200/70 transition-colors">
+        <div class="flex items-center justify-between gap-3 py-2.5 px-3 rounded-lg hover:bg-canvas border border-transparent hover:border-line/70 transition-colors">
             <div class="flex items-center gap-3 min-w-0">
                 ${crearAvatarInicialesHTML(item.nombre, item.donanteId, 'sm')}
                 <div class="min-w-0">
-                    ${crearBotonNombreDonanteHTML(item.donanteId, item.nombre, { className: 'font-semibold text-[#0F172A] text-sm truncate' })}
-                    <p class="text-xs text-[#64748B] truncate">${escaparHTML(item.subtexto)}</p>
+                    ${crearBotonNombreDonanteHTML(item.donanteId, item.nombre, { className: 'font-semibold text-ink text-sm truncate' })}
+                    <p class="text-xs text-muted truncate">${escaparHTML(item.subtexto)}</p>
                 </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 <span class="ui-badge ${escapeHTML(item.badgeClass)}">${escaparHTML(item.badgeTexto)}</span>
-                <button type="button" data-ir-prioridad class="btn btn-ghost btn-sm text-xs text-[#003B73]">
+                <button type="button" data-ir-prioridad class="btn btn-ghost btn-sm text-xs text-link">
                     ${escaparHTML(item.accionLabel)}
                 </button>
             </div>

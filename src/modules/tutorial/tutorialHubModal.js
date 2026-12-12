@@ -59,14 +59,14 @@ export function renderizarHubTutoriales({
                             </div>
                             <div class="tutorial-hub-badges">
                                 <span class="ui-badge ui-badge-neutral">${sec.pasos.length} ${sec.pasos.length === 1 ? 'paso' : 'pasos'}</span>
-                                ${completado ? '<span class="ui-badge ui-badge-success"><i class="fa-solid fa-check text-[10px]"></i> Completado</span>' : ''}
+                                ${completado ? '<span class="ui-badge ui-badge-success"><i class="fa-solid fa-check text-xs"></i> Completado</span>' : ''}
                             </div>
                         </div>
                         <h4 class="tutorial-hub-card-title">${escaparHTML(sec.titulo)}</h4>
                         <p class="tutorial-hub-card-desc">${escaparHTML(sec.subtitulo)}</p>
                         <div class="tutorial-hub-card-actions">
                             <button type="button" data-tutorial-seccion="${escaparHTML(sec.id)}" class="btn ${esActual ? 'btn-accent' : 'btn-secondary'} btn-sm w-full min-h-[44px]">
-                                <i class="fa-solid fa-play text-[11px]"></i>
+                                <i class="fa-solid fa-play text-xs"></i>
                                 <span>${completado ? 'Repasar tutorial' : 'Iniciar tutorial'}</span>
                             </button>
                         </div>

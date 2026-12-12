@@ -30,7 +30,7 @@ export function renderizarDestinaciones() {
 
     store.globalDestinaciones.forEach((d, i) => {
         const item = document.createElement('div');
-        item.className = 'inline-flex items-center gap-2 bg-slate-100 border border-slate-200 text-slate-800 px-3 py-1.5 rounded-lg text-sm font-medium';
+        item.className = 'inline-flex items-center gap-2 bg-subtle border border-line text-ink px-3 py-1.5 rounded-lg text-sm font-medium';
 
         const span = document.createElement('span');
         span.textContent = d;
@@ -43,7 +43,7 @@ export function renderizarDestinaciones() {
             btn.title = 'Eliminar Destinación';
             btn.setAttribute('aria-label', `Eliminar destinación ${d}`);
             btn.onclick = () => eliminarDestinacion(i);
-            btn.innerHTML = '<i class="fa-solid fa-times text-[10px]" aria-hidden="true"></i>';
+            btn.innerHTML = '<i class="fa-solid fa-times text-xs" aria-hidden="true"></i>';
             item.appendChild(btn);
         }
 

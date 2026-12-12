@@ -48,7 +48,7 @@ export function debounce(func, wait = 250) {
  */
 export function crearBotonNombreDonanteHTML(donanteId, nombre, opciones = {}) {
     const {
-        className = 'font-bold text-slate-800 text-sm',
+        className = 'font-bold text-ink text-sm',
         title = 'Ver información completa del donante',
         onClickPrefix = '',
         contenidoHtml = null
@@ -64,7 +64,7 @@ export function crearBotonNombreDonanteHTML(donanteId, nombre, opciones = {}) {
     }
 
     const cerrarResumen = onClickPrefix === 'cerrarModalResumenInicio();';
-    return `<button type="button" data-ficha-donante="${escapeHTML(donanteId)}" data-cerrar-resumen="${cerrarResumen}" class="inline-flex items-center gap-1.5 max-w-full min-w-0 text-left ${classSegura} hover:text-[#003B73] hover:underline cursor-pointer transition-colors min-h-[28px] rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003B73]" title="${escapeHTML(title)}">${contenidoSeguro}</button>`;
+    return `<button type="button" data-ficha-donante="${escapeHTML(donanteId)}" data-cerrar-resumen="${cerrarResumen}" class="inline-flex items-center gap-1.5 max-w-full min-w-0 text-left ${classSegura} hover:text-link hover:underline cursor-pointer transition-colors min-h-[28px] rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003B73]" title="${escapeHTML(title)}">${contenidoSeguro}</button>`;
 }
 
 export function abrirFichaDesdeBoton(boton, cerrar, abrir) {

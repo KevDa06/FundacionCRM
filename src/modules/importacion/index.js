@@ -811,44 +811,44 @@ export function mostrarModalReporteErrores(mensajeResumen) {
 
     modal.className = 'fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[50] flex items-center justify-center p-4 transition-all';
     modal.innerHTML = `
-        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-100 flex flex-col overflow-hidden" style="max-height: 90vh;">
-            <div class="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
+        <div class="bg-surface rounded-2xl max-w-2xl w-full shadow-2xl border border-line flex flex-col overflow-hidden" style="max-height: 90vh;">
+            <div class="p-6 border-b border-line flex items-center justify-between bg-canvas shrink-0">
                 <div>
-                    <h3 class="font-bold text-lg text-slate-800">Reporte de Errores / Observaciones</h3>
-                    <p class="text-xs text-slate-500 mt-1">${escaparHTML(mensajeResumen)}</p>
+                    <h3 class="font-bold text-lg text-ink">Reporte de Errores / Observaciones</h3>
+                    <p class="text-xs text-muted mt-1">${escaparHTML(mensajeResumen)}</p>
                 </div>
                 <button type="button" data-reporte="cerrar" class="ui-icon-btn" aria-label="Cerrar reporte de errores">
                     <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
                 </button>
             </div>
 
-            <div class="p-6 flex flex-col bg-white gap-4">
+            <div class="p-6 flex flex-col bg-surface gap-4">
                 <div class="shrink-0 flex gap-2">
-                    <input type="text" id="buscar-error-reporte" placeholder="Buscar por fila, motivo o detalle..." class="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500 shadow-sm">
-                    <button data-reporte="abrir" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-slate-200 transition-colors" title="Abrir en pantalla completa">
+                    <input type="text" id="buscar-error-reporte" placeholder="Buscar por fila, motivo o detalle..." class="w-full px-4 py-2.5 border border-line rounded-xl text-sm focus:outline-none focus:border-line shadow-sm">
+                    <button data-reporte="abrir" class="px-3 py-2 bg-subtle hover:bg-subtle text-ink text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-line transition-colors" title="Abrir en pantalla completa">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i> Nueva ventana
                     </button>
-                    <button data-reporte="descargar" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-slate-200 transition-colors" title="Guardar como TXT">
+                    <button data-reporte="descargar" class="px-3 py-2 bg-subtle hover:bg-subtle text-ink text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-line transition-colors" title="Guardar como TXT">
                         <i class="fa-solid fa-download"></i> TXT
                     </button>
                 </div>
 
-                <div class="border border-slate-200 rounded-xl shadow-inner bg-white relative block" style="height: 350px; overflow-y: auto; display: block;">
+                <div class="border border-line rounded-xl shadow-inner bg-surface relative block" style="height: 350px; overflow-y: auto; display: block;">
                     <table class="w-full text-left border-collapse">
-                        <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-xs text-slate-600 uppercase font-bold z-10 shadow-sm">
+                        <thead class="sticky top-0 bg-canvas border-b border-line text-xs text-muted uppercase font-bold z-10 shadow-sm">
                             <tr>
                                 <th class="py-3 px-4 whitespace-nowrap w-28">FILA</th>
                                 <th class="py-3 px-4">MOTIVO</th>
                                 <th class="py-3 px-4">DETALLE</th>
                             </tr>
                         </thead>
-                        <tbody id="tbody-reporte-errores" class="text-xs divide-y divide-slate-100">
+                        <tbody id="tbody-reporte-errores" class="text-xs divide-y divide-line">
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            <div class="p-5 border-t border-slate-100 flex justify-end bg-slate-50 shrink-0">
+            <div class="p-5 border-t border-line flex justify-end bg-canvas shrink-0">
                 <button data-reporte="cerrar" class="px-6 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-sm rounded-xl transition-colors shadow-md">
                     Cerrar Reporte
                 </button>
@@ -874,7 +874,7 @@ export function renderizarFilasErrores(lista) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
         td.colSpan = 3;
-        td.className = 'py-6 text-center text-slate-400';
+        td.className = 'py-6 text-center text-muted';
         td.textContent = 'No se encontraron errores o la lista está vacía.';
         tr.appendChild(td);
         tbody.appendChild(tr);
@@ -884,18 +884,18 @@ export function renderizarFilasErrores(lista) {
     const fragment = document.createDocumentFragment();
     lista.forEach(err => {
         const tr = document.createElement('tr');
-        tr.className = 'hover:bg-slate-50';
+        tr.className = 'hover:bg-canvas';
 
         const tdFila = document.createElement('td');
-        tdFila.className = 'py-2.5 px-4 font-mono font-bold text-rose-600';
+        tdFila.className = 'py-2.5 px-4 font-mono font-bold text-danger';
         tdFila.textContent = `#${err.fila}`;
 
         const tdCausa = document.createElement('td');
-        tdCausa.className = 'py-2.5 px-4 font-semibold text-slate-700';
+        tdCausa.className = 'py-2.5 px-4 font-semibold text-ink';
         tdCausa.textContent = err.causa || '';
 
         const tdDetalle = document.createElement('td');
-        tdDetalle.className = 'py-2.5 px-4 text-slate-500';
+        tdDetalle.className = 'py-2.5 px-4 text-muted';
         tdDetalle.textContent = err.detalle || '';
 
         tr.appendChild(tdFila);

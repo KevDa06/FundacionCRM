@@ -134,13 +134,13 @@ export function renderizarTablaAlertas() {
     const donantesAlerta = Array.from(alertasMap.values());
 
     if (donantesAlerta.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-10 text-center text-slate-400 font-medium">No hay donantes en alerta ni con donaciones pendientes.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-10 text-center text-muted font-medium">No hay donantes en alerta ni con donaciones pendientes.</td></tr>`;
         return;
     }
 
     donantesAlerta.sort((a, b) => b.dias_ausencia - a.dias_ausencia).forEach(d => {
         const tr = document.createElement('tr');
-        tr.className = 'border-b border-rose-100 hover:bg-rose-50/50 transition-colors';
+        tr.className = 'border-b border-line hover:bg-critical/50 transition-colors';
 
         const esSinAportes = d.tipo_alerta === 'sin_aportes';
         const msg = esSinAportes
@@ -156,20 +156,20 @@ export function renderizarTablaAlertas() {
                 <div class="flex items-center gap-3">
                     ${crearAvatarInicialesHTML(d.nombre, d.id, 'sm')}
                     <div class="min-w-0">
-                        ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-semibold text-slate-900 text-sm' })}
-                        <div class="text-[11px] text-slate-500 font-mono-tabular">${escaparHTML(d.documento || '-')}</div>
+                        ${crearBotonNombreDonanteHTML(d.id, d.nombre, { className: 'font-semibold text-ink text-sm' })}
+                        <div class="text-xs text-muted font-mono-tabular">${escaparHTML(d.documento || '-')}</div>
                     </div>
                 </div>
             </td>
-            <td class="px-5 py-4 font-mono-tabular text-xs ${esSinAportes ? 'text-amber-700 font-semibold' : 'text-slate-600'}">${escaparHTML(d.ultima_donacion)}</td>
+            <td class="px-5 py-4 font-mono-tabular text-xs ${esSinAportes ? 'text-warning font-semibold' : 'text-muted'}">${escaparHTML(d.ultima_donacion)}</td>
             <td class="px-5 py-4">
                 <span class="ui-badge ui-badge-danger tabular-nums">${escaparHTML(d.dias_ausencia)} días</span>
             </td>
-            <td class="px-5 py-4 text-sm font-medium text-slate-600">${escaparHTML(d.periodicidad || 'Ocasional')}</td>
+            <td class="px-5 py-4 text-sm font-medium text-muted">${escaparHTML(d.periodicidad || 'Ocasional')}</td>
             <td class="px-5 py-4 text-right whitespace-nowrap">
                 <div class="inline-flex items-center justify-end gap-1.5">
                     ${linkWa !== '#' ? `
-                        <a href="${escaparHTML(linkWa)}" target="_blank" rel="noopener noreferrer" class="ui-icon-btn text-[#16A34A] hover:bg-emerald-50" title="Contactar por WhatsApp" aria-label="Contactar por WhatsApp a ${nombreSeguro}"><i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i></a>
+                        <a href="${escaparHTML(linkWa)}" target="_blank" rel="noopener noreferrer" class="ui-icon-btn text-success hover:bg-positive" title="Contactar por WhatsApp" aria-label="Contactar por WhatsApp a ${nombreSeguro}"><i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i></a>
                     ` : ''}
                     ${linkMail !== '#' ? `
                         <a href="${escaparHTML(linkMail)}" target="_blank" rel="noopener noreferrer" class="ui-icon-btn" title="Enviar correo" aria-label="Enviar correo a ${nombreSeguro}"><i class="fa-solid fa-envelope text-xs" aria-hidden="true"></i></a>
@@ -200,15 +200,15 @@ export function cambiarSubTabAlertas(subtab) {
     const baseSubtab = 'px-5 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer min-h-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]';
 
     if (subtab === 'alertas') {
-        if (btnAlertas) btnAlertas.className = `${baseSubtab} border-[#DC2626] text-[#DC2626]`;
-        if (btnRec) btnRec.className = `${baseSubtab} border-transparent text-slate-500 hover:text-slate-800`;
+        if (btnAlertas) btnAlertas.className = `${baseSubtab} border-danger text-danger`;
+        if (btnRec) btnRec.className = `${baseSubtab} border-transparent text-muted hover:text-ink`;
         if (secAlertas) secAlertas.classList.remove('hidden');
         if (secRec) secRec.classList.add('hidden');
         if (headerTitle) headerTitle.innerText = 'Centro de Retención';
         renderizarTablaAlertas();
     } else {
-        if (btnAlertas) btnAlertas.className = `${baseSubtab} border-transparent text-slate-500 hover:text-slate-800`;
-        if (btnRec) btnRec.className = `${baseSubtab} border-[#003B73] text-[#003B73]`;
+        if (btnAlertas) btnAlertas.className = `${baseSubtab} border-transparent text-muted hover:text-ink`;
+        if (btnRec) btnRec.className = `${baseSubtab} border-link text-link`;
         if (secAlertas) secAlertas.classList.add('hidden');
         if (secRec) secRec.classList.remove('hidden');
         if (headerTitle) headerTitle.innerText = 'Recordatorios de Donación';

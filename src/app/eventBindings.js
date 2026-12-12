@@ -214,9 +214,9 @@ function manejarOnlineGlobal() {
         const statusEl = document.getElementById('status-db');
         if (statusEl) {
             statusEl.innerText = 'Sistema en línea';
-            statusEl.className = 'text-xs font-semibold text-[#15803D]';
+            statusEl.className = 'text-xs font-semibold text-success';
             if (statusEl.previousElementSibling) {
-                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-[#16A34A] shrink-0';
+                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-emerald-700 shrink-0';
             }
         }
     }
@@ -228,9 +228,9 @@ function manejarOfflineGlobal() {
         const statusEl = document.getElementById('status-db');
         if (statusEl) {
             statusEl.innerText = 'Sin conexión';
-            statusEl.className = 'text-xs font-semibold text-[#DC2626]';
+            statusEl.className = 'text-xs font-semibold text-danger';
             if (statusEl.previousElementSibling) {
-                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-[#DC2626] shrink-0';
+                statusEl.previousElementSibling.className = 'w-2 h-2 rounded-full bg-red-700 shrink-0';
             }
         }
     }

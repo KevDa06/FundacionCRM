@@ -13,51 +13,51 @@ const ESTILOS_TIPO = {
     exito: {
         nombre: 'Éxito',
         icon: 'fa-circle-check',
-        colorIcon: 'text-[#16A34A]',
-        bgIcon: 'bg-[#F0FDF4] border-[#BBF7D0]',
-        borderCard: 'border-[#BBF7D0]',
-        bgBar: 'bg-[#16A34A]',
-        btnClass: 'bg-[#16A34A] hover:bg-[#15803D] text-white',
+        colorIcon: 'text-success',
+        bgIcon: 'bg-positive border-line',
+        borderCard: 'border-line',
+        bgBar: 'bg-emerald-700',
+        btnClass: 'bg-emerald-700 hover:bg-success text-white',
         labelBtn: 'Aceptar'
     },
     alerta: {
         nombre: 'Atención',
         icon: 'fa-triangle-exclamation',
         colorIcon: 'text-[#92400E]',
-        bgIcon: 'bg-[#FEFCE8] border-[#FDE047]',
-        borderCard: 'border-[#FDE047]',
+        bgIcon: 'bg-caution border-line',
+        borderCard: 'border-line',
         bgBar: 'bg-[#EAB308]',
-        btnClass: 'bg-[#FACC15] hover:bg-[#EAB308] text-[#0F172A]',
+        btnClass: 'bg-brand-yellow hover:bg-[#EAB308] text-ink',
         labelBtn: 'Entendido'
     },
     peligro: {
         nombre: 'Error / Crítico',
         icon: 'fa-circle-exclamation',
-        colorIcon: 'text-[#DC2626]',
-        bgIcon: 'bg-[#FEF2F2] border-[#FECACA]',
-        borderCard: 'border-[#FECACA]',
-        bgBar: 'bg-[#DC2626]',
-        btnClass: 'bg-[#DC2626] hover:bg-[#B91C1C] text-white',
+        colorIcon: 'text-danger',
+        bgIcon: 'bg-critical border-line',
+        borderCard: 'border-line',
+        bgBar: 'bg-red-700',
+        btnClass: 'bg-red-700 hover:bg-danger text-white',
         labelBtn: 'Cerrar'
     },
     informacion: {
         nombre: 'Información',
         icon: 'fa-circle-info',
-        colorIcon: 'text-[#2563EB]',
-        bgIcon: 'bg-[#EFF6FF] border-[#BFDBFE]',
-        borderCard: 'border-[#BFDBFE]',
-        bgBar: 'bg-[#2563EB]',
-        btnClass: 'bg-[#003B73] hover:bg-[#002D5A] text-white',
+        colorIcon: 'text-link',
+        bgIcon: 'bg-info border-line',
+        borderCard: 'border-line',
+        bgBar: 'bg-brand-accent',
+        btnClass: 'bg-brand-primary hover:bg-[#002D5A] text-white',
         labelBtn: 'Aceptar'
     },
     info: {
         nombre: 'Información',
         icon: 'fa-circle-info',
-        colorIcon: 'text-[#2563EB]',
-        bgIcon: 'bg-[#EFF6FF] border-[#BFDBFE]',
-        borderCard: 'border-[#BFDBFE]',
-        bgBar: 'bg-[#2563EB]',
-        btnClass: 'bg-[#003B73] hover:bg-[#002D5A] text-white',
+        colorIcon: 'text-link',
+        bgIcon: 'bg-info border-line',
+        borderCard: 'border-line',
+        bgBar: 'bg-brand-accent',
+        btnClass: 'bg-brand-primary hover:bg-[#002D5A] text-white',
         labelBtn: 'Aceptar'
     }
 };
@@ -131,7 +131,7 @@ function mostrarToastFlotante(tipo, titulo, mensaje, opciones = {}) {
 
     const toastEl = document.createElement('div');
     toastEl.id = toastId;
-    toastEl.className = `toast-item pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border ${config.borderCard} p-4 flex flex-col overflow-hidden animate-toast-in interactive-element transition-all`;
+    toastEl.className = `toast-item pointer-events-auto bg-surface/95 backdrop-blur-md rounded-2xl shadow-xl border ${config.borderCard} p-4 flex flex-col overflow-hidden animate-toast-in interactive-element transition-all`;
     toastEl.setAttribute('role', 'status');
 
     toastEl.innerHTML = `
@@ -141,16 +141,16 @@ function mostrarToastFlotante(tipo, titulo, mensaje, opciones = {}) {
             </div>
             <div class="flex-1 min-w-0 pr-1">
                 <div class="flex items-center justify-between gap-2 mb-0.5">
-                    <h4 class="text-sm font-bold text-slate-800 truncate">${escaparHTML(titulo)}</h4>
-                    <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border ${config.bgIcon} ${config.colorIcon}">${config.nombre}</span>
+                    <h4 class="text-sm font-bold text-ink truncate">${escaparHTML(titulo)}</h4>
+                    <span class="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border ${config.bgIcon} ${config.colorIcon}">${config.nombre}</span>
                 </div>
-                <p class="text-xs text-slate-600 leading-relaxed break-words line-clamp-3">${escaparHTML(mensaje)}</p>
+                <p class="text-xs text-muted leading-relaxed break-words line-clamp-3">${escaparHTML(mensaje)}</p>
             </div>
-            <button type="button" class="btn-cerrar-toast min-touch-target -mr-2 -mt-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100/80 rounded-xl transition-colors shrink-0" aria-label="Cerrar notificación">
+            <button type="button" class="btn-cerrar-toast min-touch-target -mr-2 -mt-2 text-muted hover:text-ink hover:bg-subtle/80 rounded-xl transition-colors shrink-0" aria-label="Cerrar notificación">
                 <i class="fa-solid fa-xmark text-sm"></i>
             </button>
         </div>
-        <div class="w-full bg-slate-100 h-1 rounded-full overflow-hidden mt-3">
+        <div class="w-full bg-subtle h-1 rounded-full overflow-hidden mt-3">
             <div class="toast-progress h-full ${config.bgBar} rounded-full" style="width: 100%;"></div>
         </div>
     `;
@@ -240,7 +240,7 @@ function mostrarModalConfirmacion(tipo, titulo, mensaje, callbackConfirmacion, o
     const labelConfirmar = opciones.labelConfirmar || 'Confirmar';
     const labelCancelar = opciones.labelCancelar || 'Cancelar';
     const btnClassConfirmar = opciones.btnClassConfirmar || config.btnClass;
-    const btnClassCancelar = opciones.btnClassCancelar || 'px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition-all border border-slate-200';
+    const btnClassCancelar = opciones.btnClassCancelar || 'px-5 py-2.5 bg-subtle hover:bg-subtle text-ink font-semibold text-sm rounded-xl transition-all border border-line';
 
     modal.className = 'fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[260] flex items-center justify-center p-4 transition-all animate-fade-in';
     modal.setAttribute('role', 'alertdialog');
@@ -249,13 +249,13 @@ function mostrarModalConfirmacion(tipo, titulo, mensaje, callbackConfirmacion, o
     modal.setAttribute('aria-describedby', 'notif-modal-desc');
 
     modal.innerHTML = `
-        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-fade-in @container" style="max-height: 90vh;">
+        <div class="bg-surface rounded-3xl max-w-md w-full shadow-2xl border border-line flex flex-col overflow-hidden animate-fade-in @container" style="max-height: 90vh;">
             <div class="p-6 sm:p-8 flex-1 min-h-0 flex flex-col">
                 <div class="flex justify-between items-center shrink-0 mb-4">
                     <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md border ${config.bgIcon} ${config.colorIcon}">
                         ${config.nombre}
                     </span>
-                    <button type="button" id="btn-cerrar-modal-notif-x" class="min-touch-target -mr-2 -mt-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-blue-600" aria-label="Cerrar cuadro de diálogo">
+                    <button type="button" id="btn-cerrar-modal-notif-x" class="min-touch-target -mr-2 -mt-2 text-muted hover:text-ink hover:bg-subtle rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-blue-600" aria-label="Cerrar cuadro de diálogo">
                         <i class="fa-solid fa-xmark text-lg"></i>
                     </button>
                 </div>
@@ -264,11 +264,11 @@ function mostrarModalConfirmacion(tipo, titulo, mensaje, callbackConfirmacion, o
                     <i class="fa-solid ${config.icon} text-3xl ${config.colorIcon}"></i>
                 </div>
 
-                <h3 id="notif-modal-title" class="font-bold text-xl text-slate-900 text-center mb-3 shrink-0 tracking-tight">
+                <h3 id="notif-modal-title" class="font-bold text-xl text-ink text-center mb-3 shrink-0 tracking-tight">
                     ${escaparHTML(titulo)}
                 </h3>
 
-                <div id="notif-modal-desc" class="overflow-y-auto flex-1 min-h-0 custom-scrollbar text-sm text-slate-600 leading-relaxed px-4 py-3 bg-slate-50/80 rounded-2xl border border-slate-200/80 whitespace-pre-line text-center">
+                <div id="notif-modal-desc" class="overflow-y-auto flex-1 min-h-0 custom-scrollbar text-sm text-muted leading-relaxed px-4 py-3 bg-canvas/80 rounded-2xl border border-line/80 whitespace-pre-line text-center">
                     ${escaparHTML(mensaje)}
                 </div>
 

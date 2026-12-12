@@ -249,7 +249,7 @@ export function mostrarPasoSpotlight({
             <footer class="tutorial-popover-footer">
                 <div class="tutorial-footer-secondary">
                     <button type="button" id="btn-tutorial-pausar" class="btn btn-ghost btn-sm min-h-[44px]" title="Pausar para practicar en la pantalla">
-                        <i class="fa-solid fa-pause text-[11px]"></i>
+                        <i class="fa-solid fa-pause text-xs"></i>
                         <span>Pausar</span>
                     </button>
                     <button type="button" id="btn-tutorial-salir" class="btn btn-ghost btn-sm min-h-[44px]">
@@ -258,12 +258,12 @@ export function mostrarPasoSpotlight({
                 </div>
                 <div class="tutorial-footer-primary">
                     <button type="button" id="btn-tutorial-anterior" class="btn btn-secondary btn-sm min-h-[44px]" ${esPrimero ? 'disabled' : ''}>
-                        <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
                         <span>Anterior</span>
                     </button>
                     <button type="button" id="btn-tutorial-siguiente" class="btn btn-accent btn-sm min-h-[44px]">
                         <span>${esUltimo ? 'Finalizar' : 'Siguiente'}</span>
-                        ${esUltimo ? '<i class="fa-solid fa-check text-[11px]"></i>' : '<i class="fa-solid fa-chevron-right text-[11px]"></i>'}
+                        ${esUltimo ? '<i class="fa-solid fa-check text-xs"></i>' : '<i class="fa-solid fa-chevron-right text-xs"></i>'}
                     </button>
                 </div>
             </footer>
@@ -351,7 +351,7 @@ export function mostrarBarraPausaTutorial({ tituloRecorrido, indice, total, onRe
             </div>
             <div class="tutorial-paused-actions">
                 <button type="button" id="btn-tutorial-reanudar" class="btn btn-accent btn-sm min-h-[44px]">
-                    <i class="fa-solid fa-play text-[11px]"></i>
+                    <i class="fa-solid fa-play text-xs"></i>
                     <span>Reanudar</span>
                 </button>
                 <button type="button" id="btn-tutorial-pausa-salir" class="btn btn-secondary btn-sm min-h-[44px]" title="Finalizar tutorial">

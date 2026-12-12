@@ -83,7 +83,7 @@ export function calcularInfoPlazoRecordatorio(fechaRecordatorioStr) {
             dias: 0,
             diasAbs: 0,
             texto: 'Hoy',
-            badgeClass: 'ui-badge bg-[#FEFCE8] text-[#854D0E] border border-[#FEF08A]'
+            badgeClass: 'ui-badge bg-caution text-warning border border-[#FEF08A]'
         };
     } else if (diffDias < 0) {
         const diasAbs = Math.abs(diffDias);
@@ -246,12 +246,12 @@ export function renderizarTablaRecordatorios() {
     if (recordatoriosFiltrados.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="7" class="px-6 py-12 text-center text-slate-400">
+                <td colspan="7" class="px-6 py-12 text-center text-muted">
                     <div class="flex flex-col items-center justify-center space-y-2">
-                        <i class="fa-solid fa-calendar-xmark text-3xl text-slate-300"></i>
+                        <i class="fa-solid fa-calendar-xmark text-3xl text-muted"></i>
                         <p class="font-medium text-sm">No se encontraron recordatorios con los filtros aplicados.</p>
                         ${puedeCrearRec ? `
-                            <button type="button" data-accion="nuevo-recordatorio" class="mt-2 text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200">
+                            <button type="button" data-accion="nuevo-recordatorio" class="mt-2 text-xs font-bold text-link hover:text-link bg-info px-3 py-1.5 rounded-lg border border-line">
                                 + Programar Nuevo Recordatorio
                             </button>
                         ` : ''}
@@ -264,7 +264,7 @@ export function renderizarTablaRecordatorios() {
 
     recordatoriosFiltrados.forEach(r => {
         const tr = document.createElement('tr');
-        tr.className = 'border-b border-slate-100 hover:bg-slate-50/70 transition-colors';
+        tr.className = 'border-b border-line hover:bg-canvas/70 transition-colors';
 
         const keyDonante = r.donante_id !== null && r.donante_id !== undefined ? String(r.donante_id).toLowerCase() : '';
         const donanteEnMemoria = keyDonante ? donantesPorId.get(keyDonante) : null;
@@ -287,9 +287,9 @@ export function renderizarTablaRecordatorios() {
 
         const donacionInfoHtml = `
             <div class="text-xs">
-                <span class="font-semibold text-slate-800">${escapeHTML(donante.periodicidad || 'Ocasional')}</span>
-                ${r.monto_recordatorio ? `<div class="text-[#16A34A] font-bold mt-0.5 tabular-nums">Esp: ${escapeHTML(formatearMonedaEstatica(r.monto_recordatorio, 'COP'))}</div>` : ''}
-                <div class="text-[11px] text-slate-500 mt-0.5 tabular-nums">Última: ${ultimaDonacion ? `${escapeHTML(ultimaDonacion.fecha)} (${escapeHTML(formatearMonedaEstatica(ultimaDonacion.monto, ultimaDonacion.moneda_aporte))})` : 'Sin registros previos'}</div>
+                <span class="font-semibold text-ink">${escapeHTML(donante.periodicidad || 'Ocasional')}</span>
+                ${r.monto_recordatorio ? `<div class="text-success font-bold mt-0.5 tabular-nums">Esp: ${escapeHTML(formatearMonedaEstatica(r.monto_recordatorio, 'COP'))}</div>` : ''}
+                <div class="text-xs text-muted mt-0.5 tabular-nums">Última: ${ultimaDonacion ? `${escapeHTML(ultimaDonacion.fecha)} (${escapeHTML(formatearMonedaEstatica(ultimaDonacion.monto, ultimaDonacion.moneda_aporte))})` : 'Sin registros previos'}</div>
             </div>
         `;
 
@@ -297,16 +297,16 @@ export function renderizarTablaRecordatorios() {
             estadoActual === 'Mensaje enviado' ? 'ui-badge-info' :
             'ui-badge-warn';
         const iconoEstadoHtml = estadoActual === 'Gestionado'
-            ? '<i class="fa-solid fa-circle-check text-[10px]" aria-hidden="true"></i><span>Gestionado</span>'
+            ? '<i class="fa-solid fa-circle-check text-xs" aria-hidden="true"></i><span>Gestionado</span>'
             : estadoActual === 'Mensaje enviado'
-                ? '<i class="fa-solid fa-envelope-circle-check text-[10px]" aria-hidden="true"></i><span>Mensaje enviado</span>'
-                : '<i class="fa-solid fa-clock text-[10px]" aria-hidden="true"></i><span>Pendiente</span>';
+                ? '<i class="fa-solid fa-envelope-circle-check text-xs" aria-hidden="true"></i><span>Mensaje enviado</span>'
+                : '<i class="fa-solid fa-clock text-xs" aria-hidden="true"></i><span>Pendiente</span>';
 
         const selectEstadoClass = estadoActual === 'Gestionado'
-            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+            ? 'border-line bg-positive text-success'
             : estadoActual === 'Mensaje enviado'
-                ? 'border-blue-200 bg-blue-50 text-[#003B73]'
-                : 'border-amber-200 bg-amber-50 text-amber-800';
+                ? 'border-line bg-info text-link'
+                : 'border-line bg-caution text-warning';
 
         const selectEstadoHtml = puedeEditarRec ? `
             <select data-accion="cambiar-estado-recordatorio" data-rec-id="${idRecSeguro}" aria-label="Estado del recordatorio de ${escapeHTML(donante.nombre || 'donante')}" class="ui-select h-9 text-xs font-semibold px-2.5 py-1.5 rounded-lg cursor-pointer ${selectEstadoClass}">
@@ -334,13 +334,13 @@ export function renderizarTablaRecordatorios() {
                 <div class="flex items-start gap-3">
                     ${crearAvatarInicialesHTML(donante.nombre, donanteIdDetalle || r.id, 'sm')}
                     <div class="min-w-0">
-                        ${crearBotonNombreDonanteHTML(donanteIdDetalle, donante.nombre, { className: 'font-semibold text-slate-900 text-sm' })}
-                        <div class="text-[11px] text-slate-500 font-mono-tabular mt-0.5">CC/NIT: ${escaparHTML(donante.documento || '-')}</div>
-                        ${r.nota_recordatorio ? `<div class="text-[11px] text-slate-600 mt-1 bg-slate-100/80 px-2 py-0.5 rounded-md max-w-xs truncate" title="${escaparHTML(r.nota_recordatorio)}"><i class="fa-regular fa-note-sticky mr-1" aria-hidden="true"></i>${escaparHTML(r.nota_recordatorio)}</div>` : ''}
+                        ${crearBotonNombreDonanteHTML(donanteIdDetalle, donante.nombre, { className: 'font-semibold text-ink text-sm' })}
+                        <div class="text-xs text-muted font-mono-tabular mt-0.5">CC/NIT: ${escaparHTML(donante.documento || '-')}</div>
+                        ${r.nota_recordatorio ? `<div class="text-xs text-muted mt-1 bg-subtle/80 px-2 py-0.5 rounded-md max-w-xs truncate" title="${escaparHTML(r.nota_recordatorio)}"><i class="fa-regular fa-note-sticky mr-1" aria-hidden="true"></i>${escaparHTML(r.nota_recordatorio)}</div>` : ''}
                     </div>
                 </div>
             </td>
-            <td class="px-5 py-4 font-mono-tabular text-xs font-semibold text-slate-700">
+            <td class="px-5 py-4 font-mono-tabular text-xs font-semibold text-ink">
                 ${escaparHTML(r.fecha_recordatorio)}
             </td>
             <td class="px-5 py-4">
@@ -350,8 +350,8 @@ export function renderizarTablaRecordatorios() {
                 ${donacionInfoHtml}
             </td>
             <td class="px-5 py-4">
-                <div class="text-xs text-slate-700 font-medium tabular-nums">${donante.telefono ? escaparHTML(donante.telefono) : '<span class="text-slate-400 italic">Sin teléfono</span>'}</div>
-                ${donante.correo ? `<div class="text-[11px] text-slate-500 truncate max-w-[150px]">${escaparHTML(donante.correo)}</div>` : ''}
+                <div class="text-xs text-ink font-medium tabular-nums">${donante.telefono ? escaparHTML(donante.telefono) : '<span class="text-muted italic">Sin teléfono</span>'}</div>
+                ${donante.correo ? `<div class="text-xs text-muted truncate max-w-[150px]">${escaparHTML(donante.correo)}</div>` : ''}
             </td>
             <td class="px-5 py-4">
                 ${selectEstadoHtml}
@@ -364,7 +364,7 @@ export function renderizarTablaRecordatorios() {
                             <span>WhatsApp</span>
                         </a>
                     ` : `
-                        <button type="button" data-accion="sin-telefono" class="btn btn-sm bg-slate-100 text-slate-400 cursor-not-allowed" aria-label="Sin teléfono registrado">
+                        <button type="button" data-accion="sin-telefono" class="btn btn-sm bg-subtle text-muted cursor-not-allowed" aria-label="Sin teléfono registrado">
                             <i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i>
                             <span>WhatsApp</span>
                         </button>

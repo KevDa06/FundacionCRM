@@ -13,6 +13,6 @@ const BADGE_VARIANTS = {
 
 export function renderBadge(texto, variante = 'default', icono = '') {
     const claseVariante = BADGE_VARIANTS[variante] || BADGE_VARIANTS.default;
-    const iconoHTML = icono ? `<i class="fa-solid ${icono} text-[10px]"></i>` : '';
+    const iconoHTML = icono ? `<i class="fa-solid ${icono} text-xs"></i>` : '';
     return `<span class="ui-badge ${claseVariante}">${iconoHTML}<span>${texto}</span></span>`;
 }

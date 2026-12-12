@@ -140,9 +140,9 @@ export function cambiarTab(tabId) {
 
     if (typeof document === 'undefined') return;
 
-    const baseSidebarBtnClasses = 'sidebar-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-1';
-    const inactiveSidebarBtnClasses = `${baseSidebarBtnClasses} font-medium text-slate-600 hover:bg-slate-100 hover:text-[#0F172A] border border-transparent`;
-    const activeSidebarBtnClasses = `${baseSidebarBtnClasses} bg-[#EFF6FF] text-[#003B73] font-semibold border border-[#BFDBFE]`;
+    const baseSidebarBtnClasses = 'sidebar-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-1';
+    const inactiveSidebarBtnClasses = `${baseSidebarBtnClasses} font-medium text-muted hover:bg-subtle hover:text-ink border border-transparent`;
+    const activeSidebarBtnClasses = `${baseSidebarBtnClasses} bg-info text-link font-semibold border border-line`;
 
     document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
     document.querySelectorAll('aside nav button').forEach(el => {

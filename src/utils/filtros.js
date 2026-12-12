@@ -472,13 +472,13 @@ export function renderizarChipsFiltros(containerEl, chips = [], onRemoveChip, on
     containerEl.classList.remove('hidden');
 
     const labelLead = document.createElement('span');
-    labelLead.className = 'text-[11px] font-semibold text-slate-500 uppercase tracking-wider mr-1';
+    labelLead.className = 'text-xs font-semibold text-muted uppercase tracking-wider mr-1';
     labelLead.textContent = 'Filtros activos:';
     containerEl.appendChild(labelLead);
 
     chips.forEach(chip => {
         const pill = document.createElement('span');
-        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-[#003B73] border border-blue-200 text-xs font-semibold';
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-info text-link border border-line text-xs font-semibold';
 
         const texto = document.createElement('span');
         texto.textContent = `${chip.etiqueta}: ${chip.valor}`;
@@ -488,7 +488,7 @@ export function renderizarChipsFiltros(containerEl, chips = [], onRemoveChip, on
         btn.type = 'button';
         btn.setAttribute('data-chip-key', chip.key);
         btn.setAttribute('aria-label', `Quitar filtro ${chip.etiqueta}`);
-        btn.className = 'text-[#003B73]/70 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded px-0.5 cursor-pointer leading-none';
+        btn.className = 'text-link/70 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded px-0.5 cursor-pointer leading-none';
         btn.textContent = '×';
         pill.appendChild(btn);
 
@@ -499,7 +499,7 @@ export function renderizarChipsFiltros(containerEl, chips = [], onRemoveChip, on
         const btnAll = document.createElement('button');
         btnAll.type = 'button';
         btnAll.setAttribute('data-chip-reset', '1');
-        btnAll.className = 'text-xs font-bold text-slate-600 hover:text-rose-600 underline underline-offset-2 ml-1 cursor-pointer';
+        btnAll.className = 'text-xs font-bold text-muted hover:text-danger underline underline-offset-2 ml-1 cursor-pointer';
         btnAll.textContent = 'Limpiar todo';
         containerEl.appendChild(btnAll);
     }

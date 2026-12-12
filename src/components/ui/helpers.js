@@ -5,7 +5,7 @@
 import { escapeHTML } from '../../utils/formatters.js';
 
 const COLORES_AVATAR = [
-    'bg-[#003B73] text-white',
+    'bg-brand-primary text-white',
     'bg-blue-700 text-white',
     'bg-emerald-700 text-white',
     'bg-indigo-700 text-white',
@@ -45,7 +45,7 @@ export function crearAvatarInicialesHTML(nombre = '', id = '', tamano = 'md') {
     const iniciales = escapeHTML(obtenerIniciales(nombre));
     const colorClase = obtenerClaseAvatar(id || nombre);
     const sizeClass = tamano === 'sm'
-        ? 'w-8 h-8 text-[11px] rounded-lg'
+        ? 'w-8 h-8 text-xs rounded-lg'
         : tamano === 'lg'
             ? 'w-12 h-12 text-sm rounded-xl'
             : 'w-9 h-9 text-xs rounded-lg';
@@ -59,15 +59,15 @@ export function crearAvatarInicialesHTML(nombre = '', id = '', tamano = 'md') {
 export function crearBadgeEstadoHTML(estado = '') {
     const valor = String(estado || '').trim();
     if (!valor) {
-        return '<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-exclamation text-[10px]" aria-hidden="true"></i><span>Sin estado</span></span>';
+        return '<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-exclamation text-xs" aria-hidden="true"></i><span>Sin estado</span></span>';
     }
     if (valor === 'Activo') {
-        return '<span class="ui-badge ui-badge-success"><i class="fa-solid fa-circle-check text-[10px]" aria-hidden="true"></i><span>Activo</span></span>';
+        return '<span class="ui-badge ui-badge-success"><i class="fa-solid fa-circle-check text-xs" aria-hidden="true"></i><span>Activo</span></span>';
     }
     if (valor === 'Inactivo') {
-        return '<span class="ui-badge ui-badge-warn"><i class="fa-solid fa-circle-pause text-[10px]" aria-hidden="true"></i><span>Inactivo</span></span>';
+        return '<span class="ui-badge ui-badge-warn"><i class="fa-solid fa-circle-pause text-xs" aria-hidden="true"></i><span>Inactivo</span></span>';
     }
-    return `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-xmark text-[10px]" aria-hidden="true"></i><span>${escapeHTML(valor)}</span></span>`;
+    return `<span class="ui-badge ui-badge-danger"><i class="fa-solid fa-circle-xmark text-xs" aria-hidden="true"></i><span>${escapeHTML(valor)}</span></span>`;
 }
 
 /**
@@ -86,7 +86,7 @@ export function renderizarSkeletonTabla(tbodyEl, columnas = 6, filas = 5) {
     const fragment = document.createDocumentFragment();
     for (let i = 0; i < filas; i++) {
         const tr = document.createElement('tr');
-        tr.className = 'border-b border-slate-100';
+        tr.className = 'border-b border-line';
         for (let c = 0; c < columnas; c++) {
             const td = document.createElement('td');
             td.className = 'px-5 py-4';
@@ -140,7 +140,7 @@ export function mostrarErrorCampo(inputEl, mensaje) {
     }
     errEl.innerHTML = '';
     const icon = document.createElement('i');
-    icon.className = 'fa-solid fa-circle-exclamation text-[11px] shrink-0';
+    icon.className = 'fa-solid fa-circle-exclamation text-xs shrink-0';
     icon.setAttribute('aria-hidden', 'true');
     const span = document.createElement('span');
     span.textContent = mensaje;

@@ -1,60 +1,8 @@
-@import "@fontsource-variable/plus-jakarta-sans";
-@import "@fontsource-variable/jetbrains-mono";
+@import "./icons/icons.css";
 @import "tailwindcss";
-
-@theme {
-    --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --font-serif: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-    --color-brand-primary: #003B73;
-    --color-brand-primary-hover: #002D5A;
-    --color-brand-accent: #2563EB;
-    --color-brand-yellow: #FACC15;
-    --color-brand-red: #DC2626;
-    --color-canvas: #F8FAFC;
-    --color-surface: #FFFFFF;
-    --color-ink: #0F172A;
-    --color-ink-muted: #64748B;
-    --color-border-hairline: #E2E8F0;
-    --color-success: #16A34A;
-}
+@import "./tokens.css";
 
 @layer base {
-    :root {
-        --bg-canvas: #F8FAFC;
-        --bg-surface: #FFFFFF;
-        --bg-subtle: #F1F5F9;
-
-        --text-primary: #0F172A;
-        --text-secondary: #475569;
-        --text-muted: #64748B;
-
-        --brand-primary: #003B73;
-        --brand-primary-hover: #002D5A;
-        --brand-primary-soft: #EFF6FF;
-        --brand-accent: #2563EB;
-        --brand-yellow: #FACC15;
-        --brand-yellow-ink: #422006;
-
-        --status-success: #16A34A;
-        --status-success-bg: #F0FDF4;
-        --status-success-border: #BBF7D0;
-        --status-warning: #B45309;
-        --status-warning-bg: #FEFCE8;
-        --status-warning-border: #FDE047;
-        --status-danger: #DC2626;
-        --status-danger-bg: #FEF2F2;
-        --status-danger-border: #FECACA;
-
-        --border-subtle: #E2E8F0;
-        --border-strong: #CBD5E1;
-
-        --shadow-card: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
-        --shadow-floating: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -4px rgba(15, 23, 42, 0.04);
-        --shadow-dialog: 0 20px 45px -12px rgba(15, 23, 42, 0.16), 0 8px 18px -6px rgba(15, 23, 42, 0.08);
-    }
-
     html {
         font-family: var(--font-sans);
         color: var(--text-primary);
@@ -99,7 +47,7 @@
 }
 
 .font-mono-tabular {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
 }
 
@@ -127,7 +75,7 @@
 .custom-scrollbar::-webkit-scrollbar-thumb,
 .sidebar-scrollbar::-webkit-scrollbar-thumb,
 .ui-table-wrap::-webkit-scrollbar-thumb {
-    background: #CBD5E1;
+    background: var(--border-strong);
     border-radius: 9999px;
 }
 
@@ -163,7 +111,7 @@
 }
 
 .ui-skeleton {
-    background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+    background: linear-gradient(90deg, var(--bg-subtle) 25%, var(--border-subtle) 50%, var(--bg-subtle) 75%);
     background-size: 200% 100%;
     animation: skeletonShimmer 1.4s ease-in-out infinite;
     border-radius: 6px;
@@ -202,15 +150,15 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    min-height: 38px;
+    min-height: var(--height-control);
     padding: 0 1rem;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     font-size: 0.875rem;
     font-weight: 600;
     line-height: 1;
     cursor: pointer;
     border: 1px solid transparent;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    transition: background-color var(--ease), color var(--ease), border-color var(--ease), transform 0.12s ease;
     white-space: nowrap;
 }
 
@@ -224,14 +172,14 @@
 }
 
 .btn-sm {
-    min-height: 34px;
+    min-height: var(--height-compact);
     padding: 0 0.75rem;
     font-size: 0.75rem;
 }
 
 .btn-primary {
     background-color: var(--brand-primary);
-    color: #FFFFFF;
+    color: #fff;
 }
 .btn-primary:hover:not(:disabled) {
     background-color: var(--brand-primary-hover);
@@ -239,28 +187,28 @@
 
 .btn-accent {
     background-color: var(--brand-accent);
-    color: #FFFFFF;
+    color: #fff;
 }
 .btn-accent:hover:not(:disabled) {
-    background-color: #1D4ED8;
+    background-color: var(--brand-primary);
 }
 
 .btn-secondary {
-    background-color: #FFFFFF;
+    background-color: var(--bg-surface);
     color: var(--text-primary);
     border-color: var(--border-subtle);
 }
 .btn-secondary:hover:not(:disabled) {
-    background-color: #F8FAFC;
+    background-color: var(--bg-canvas);
     border-color: var(--border-strong);
 }
 
 .btn-danger {
-    background-color: var(--status-danger);
-    color: #FFFFFF;
+    background-color: #b32037;
+    color: #fff;
 }
 .btn-danger:hover:not(:disabled) {
-    background-color: #B91C1C;
+    background-color: #90132c;
 }
 
 .btn-ghost {
@@ -268,7 +216,7 @@
     color: var(--text-secondary);
 }
 .btn-ghost:hover:not(:disabled) {
-    background-color: #F1F5F9;
+    background-color: var(--bg-subtle);
     color: var(--text-primary);
 }
 
@@ -294,17 +242,17 @@
 .ui-input,
 .ui-select,
 .ui-textarea {
-    background-color: #FFFFFF;
+    background-color: var(--bg-surface);
     border: 1px solid var(--border-strong);
     color: var(--text-primary);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     font-size: 0.875rem;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color var(--ease), box-shadow var(--ease);
 }
 
 .ui-input,
 .ui-select {
-    min-height: 38px;
+    min-height: var(--height-control);
     padding: 0.45rem 0.75rem;
 }
 
@@ -331,7 +279,7 @@
 .ui-select.ui-field-invalid,
 .ui-textarea.ui-field-invalid {
     border-color: var(--status-danger);
-    background-color: #FEF2F2;
+    background-color: var(--status-danger-bg);
 }
 
 .ui-input.ui-field-invalid:focus,
@@ -354,7 +302,7 @@
 .ui-card {
     background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    border-radius: 12px;
+    border-radius: var(--radius-panel);
     box-shadow: var(--shadow-card);
 }
 
@@ -380,10 +328,10 @@
 .ui-table-wrap thead th {
     position: sticky;
     top: 0;
-    z-index: 10;
-    background-color: #F8FAFC;
-    color: #475569;
-    font-size: 0.725rem;
+    z-index: var(--layer-sticky);
+    background-color: var(--bg-canvas);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -415,10 +363,10 @@
     border-radius: 4px;
 }
 .ui-th-sort:hover {
-    color: var(--brand-primary);
+    color: var(--link);
 }
 .ui-th-sort[data-sort-active="true"] {
-    color: var(--brand-primary);
+    color: var(--link);
 }
 
 /* ==================== ETIQUETAS Y BOTONES DE ACCIÓN ==================== */
@@ -428,7 +376,7 @@
     gap: 0.35rem;
     padding: 0.2rem 0.55rem;
     border-radius: 6px;
-    font-size: 0.725rem;
+    font-size: 0.78rem;
     font-weight: 600;
     line-height: 1.2;
     border: 1px solid transparent;
@@ -437,38 +385,39 @@
 
 .ui-badge-success {
     background-color: var(--status-success-bg);
-    color: #15803D;
+    color: var(--status-success);
     border-color: var(--status-success-border);
 }
 
+.ui-badge-warning,
 .ui-badge-warn {
-    background-color: #FEF9C3;
-    color: var(--brand-yellow-ink);
-    border-color: #FDE047;
+    background-color: var(--status-warning-bg);
+    color: var(--status-warning);
+    border-color: var(--status-warning-border);
 }
 
 .ui-badge-danger {
     background-color: var(--status-danger-bg);
-    color: #B91C1C;
+    color: var(--status-danger);
     border-color: var(--status-danger-border);
 }
 
 .ui-badge-neutral {
-    background-color: #F1F5F9;
-    color: #334155;
-    border-color: #E2E8F0;
+    background-color: var(--bg-subtle);
+    color: var(--text-secondary);
+    border-color: var(--border-subtle);
 }
 
 .ui-badge-brand {
-    background-color: #EFF6FF;
-    color: #003B73;
-    border-color: #BFDBFE;
+    background-color: var(--brand-primary-soft);
+    color: var(--link);
+    border-color: var(--border-subtle);
 }
 
 .ui-badge-info {
-    background-color: #EFF6FF;
-    color: #1D4ED8;
-    border-color: #BFDBFE;
+    background-color: var(--brand-primary-soft);
+    color: var(--link);
+    border-color: var(--border-subtle);
 }
 
 .ui-icon-btn {
@@ -477,30 +426,30 @@
     justify-content: center;
     width: 34px;
     height: 34px;
-    border-radius: 8px;
-    color: #64748B;
+    border-radius: var(--radius-control);
+    color: var(--text-muted);
     background-color: transparent;
     border: 1px solid transparent;
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background-color var(--ease), color var(--ease), border-color var(--ease);
 }
 
 .ui-icon-btn:hover {
-    background-color: #F1F5F9;
-    color: var(--brand-primary);
+    background-color: var(--bg-subtle);
+    color: var(--link);
     border-color: var(--border-subtle);
 }
 
 .ui-icon-btn.warn:hover {
-    background-color: #FEFCE8;
-    color: #A16207;
-    border-color: #FDE047;
+    background-color: var(--status-warning-bg);
+    color: var(--status-warning);
+    border-color: var(--status-warning-border);
 }
 
 .ui-icon-btn.danger:hover {
-    background-color: #FEF2F2;
+    background-color: var(--status-danger-bg);
     color: var(--status-danger);
-    border-color: #FECACA;
+    border-color: var(--status-danger-border);
 }
 
 .min-touch-target {
@@ -509,13 +458,7 @@
 }
 
 .touch-target-expand {
-    position: relative;
-}
-
-.touch-target-expand::after {
-    content: "";
-    position: absolute;
-    inset: -6px;
+    min-height: var(--height-compact);
 }
 
 @media (max-width: 640px) {
@@ -671,8 +614,8 @@
     height: 2.5rem;
     border-radius: 10px;
     background-color: var(--brand-primary-soft);
-    border: 1px solid #BFDBFE;
-    color: var(--brand-primary);
+    border: 1px solid var(--border-subtle);
+    color: var(--link);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -706,7 +649,7 @@
 .tutorial-hub-role-banner {
     background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    border-radius: 12px;
+    border-radius: var(--radius-panel);
     padding: 0.875rem 1rem;
 }
 
@@ -732,7 +675,7 @@
 .tutorial-hub-hero-card {
     background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    border-radius: 12px;
+    border-radius: var(--radius-panel);
     padding: 1.125rem;
     display: flex;
     flex-direction: column;
@@ -742,8 +685,8 @@
 }
 
 .tutorial-hub-hero-primary {
-    border-color: #BFDBFE;
-    background-color: #F8FAFF;
+    border-color: var(--border-subtle);
+    background-color: var(--brand-primary-soft);
 }
 
 .tutorial-hub-hero-title {
@@ -782,13 +725,13 @@
 .tutorial-hub-card {
     background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    border-radius: 12px;
+    border-radius: var(--radius-panel);
     padding: 1rem;
     display: flex;
     flex-direction: column;
     gap: 0.625rem;
     box-shadow: var(--shadow-card);
-    transition: border-color 0.15s ease;
+    transition: border-color var(--ease);
 }
 
 .tutorial-hub-card:hover {
@@ -810,9 +753,9 @@
 .tutorial-hub-icon {
     width: 2rem;
     height: 2rem;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background-color: var(--brand-primary-soft);
-    color: var(--brand-primary);
+    color: var(--link);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -921,9 +864,9 @@
 .tutorial-module-tag {
     font-size: 0.6875rem;
     font-weight: 700;
-    color: var(--brand-primary);
+    color: var(--link);
     background-color: var(--brand-primary-soft);
-    border: 1px solid #BFDBFE;
+    border: 1px solid var(--border-subtle);
     border-radius: 6px;
     padding: 0.15rem 0.5rem;
 }
@@ -938,7 +881,7 @@
 .tutorial-progress-track {
     height: 3px;
     width: 100%;
-    background-color: #E2E8F0;
+    background-color: var(--border-subtle);
 }
 
 .tutorial-progress-fill {
@@ -980,7 +923,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--brand-primary);
+    color: var(--link);
     display: block;
 }
 
@@ -996,8 +939,8 @@
 }
 
 .tutorial-example-box {
-    background-color: #F8FAFC;
-    border: 1px solid #E2E8F0;
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-subtle);
     border-radius: 10px;
     padding: 0.75rem 0.875rem;
 }
@@ -1012,7 +955,7 @@
 .tutorial-popover-footer {
     padding: 0.75rem 1rem;
     border-top: 1px solid var(--border-subtle);
-    background-color: #F8FAFC;
+    background-color: var(--bg-canvas);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1033,8 +976,8 @@
     right: 1.25rem;
     z-index: 235;
     background-color: var(--bg-surface);
-    border: 1px solid #BFDBFE;
-    border-radius: 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-panel);
     box-shadow: var(--shadow-floating);
     padding: 0.75rem 1rem;
     display: flex;
@@ -1111,4 +1054,58 @@
         margin: 0 !important;
         padding: 0 !important;
     }
+}
+
+/* Una utilidad de visibilidad debe prevalecer sobre la disposición del componente. */
+:where(.btn, .ui-icon-btn, .ui-badge, .btn-grid-stack).hidden { display: none }
+@media (min-width: 64rem) {
+    #btn-collapse-sidebar { display: inline-flex }
+    #sidebar [title="Cerrar menú"] { display: none }
+}
+:focus-visible { outline: 3px solid var(--focus) !important; outline-offset: 2px }
+:disabled { cursor: not-allowed }
+:is(input,textarea)::placeholder { color: var(--text-muted); opacity: 1 }
+option { background: var(--bg-surface); color: var(--text-primary) }
+input:is([type=checkbox],[type=radio]) {
+    width: 1.125rem;
+    height: 1.125rem;
+    accent-color: var(--brand-primary);
+}
+input[role=switch] {
+    appearance: none;
+    width: 2.625rem;
+    height: 1.5rem;
+    border-radius: 1rem;
+    padding: 3px;
+    background: var(--text-muted);
+    cursor: pointer;
+}
+input[role=switch]::before {
+    content: "";
+    display: block;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 50%;
+    background: white;
+    transition: transform var(--ease);
+}
+input[role=switch]:checked { background: var(--brand-primary) }
+input[role=switch]:checked::before { transform: translateX(1.125rem) }
+.bg-brand-yellow { color: var(--brand-yellow-ink) }
+.btn { line-height: 1.35; white-space: normal; padding-block: .5rem }
+.btn-sm { font-size: .8125rem }
+.btn-primary { background: var(--brand-accent) }
+.btn-secondary { border-color: color-mix(in srgb, var(--border-strong) 58%, var(--bg-surface)) }
+.btn-secondary:hover:not(:disabled) { color: var(--link); background: var(--brand-primary-soft) }
+.ui-badge { padding: .25rem .55rem; border: 0; font-size: .78rem; font-weight: 650 }
+.ui-input, .ui-select, .ui-textarea { max-width: 100%; min-width: 0 }
+.ui-input:focus, .ui-select:focus, .ui-textarea:focus { outline-offset: 1px }
+.font-mono-tabular, .tabular-nums, table { font-variant-numeric: tabular-nums }
+@media (max-width: 48rem), (pointer: coarse) {
+    :root { --height-control: 44px; --height-compact: 44px }
+    .ui-input, .ui-textarea, .ui-select { font-size: 1rem }
+    .ui-icon-btn { min-height: 44px; min-width: 44px }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important }
 }

@@ -37,6 +37,9 @@ export function abrirModalConfigDB() {
     if (!modal) {
         modal = document.createElement('div');
         modal.id = 'modal-config-db';
+        modal.setAttribute("role", "dialog");
+        modal.setAttribute("aria-modal", "true");
+        modal.setAttribute("aria-label", "Estado de la conexión");
         modal.className = 'fixed inset-0 z-[270] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in';
         document.body.appendChild(modal);
     }
@@ -64,7 +67,7 @@ export function abrirModalConfigDB() {
             </div>
 
             <!-- Tarjeta de Estado Actual -->
-            <div class="p-4 rounded-xl ${estado.isMock ? 'bg-caution border border-line text-warning' : 'bg-positive border border-line text-[#14532D]'} ${puedeEditarDB ? 'mb-5' : ''}">
+            <div class="p-4 rounded-xl ${estado.isMock ? 'bg-caution border border-line text-warning' : 'bg-positive border border-line text-success'} ${puedeEditarDB ? 'mb-5' : ''}">
                 <div class="flex items-center gap-2 font-semibold text-xs mb-1">
                     <span class="w-2 h-2 rounded-full ${estado.isMock ? 'bg-[#EAB308]' : 'bg-emerald-700'} shrink-0"></span>
                     <span>${estado.isMock ? 'Base de Datos Local (Modo Mock Activo)' : 'Conectado a Supabase en la Nube'}</span>

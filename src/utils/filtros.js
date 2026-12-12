@@ -488,7 +488,7 @@ export function renderizarChipsFiltros(containerEl, chips = [], onRemoveChip, on
         btn.type = 'button';
         btn.setAttribute('data-chip-key', chip.key);
         btn.setAttribute('aria-label', `Quitar filtro ${chip.etiqueta}`);
-        btn.className = 'text-link/70 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded px-0.5 cursor-pointer leading-none';
+        btn.className = 'text-link hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded px-0.5 cursor-pointer leading-none';
         btn.textContent = '×';
         pill.appendChild(btn);
 

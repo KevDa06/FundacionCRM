@@ -510,7 +510,7 @@ function renderPreview(valid, errors) {
         if (item.warnings && item.warnings.length > 0) {
             spanEstado.className = 'ui-badge ui-badge-warn tabular-nums';
             spanEstado.title = `Campos vacíos: ${item.warnings.join(', ')}`;
-            spanEstado.textContent = `Campos vacíos (${item.warnings.length})`;
+            spanEstado.textContent = `Campos vacíos (${item.warnings.length}) · ${item.warnings.join(', ')}`;
         } else {
             spanEstado.className = 'ui-badge ui-badge-success';
             spanEstado.textContent = 'Válida';
@@ -549,6 +549,7 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
     const button = typeof document !== 'undefined' ? document.getElementById('btn-confirmar-importacion-donaciones') : null;
     if (button) {
         button.disabled = true;
+        button.setAttribute?.('aria-busy', 'true');
         button.textContent = 'Importando...';
     }
     const progress = typeof document !== 'undefined' ? document.getElementById('progreso-import-donaciones') : null;
@@ -645,6 +646,7 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
     } finally {
         importacionEnCurso = false;
         if (button) {
+            button.removeAttribute?.('aria-busy');
             button.disabled = false;
             button.textContent = 'Importar donaciones válidas';
         }

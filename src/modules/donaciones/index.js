@@ -41,6 +41,9 @@ function actualizarIndicadoresOrdenDonaciones(ordenActual = 'fecha_desc') {
         const col = btn.getAttribute('data-sort-col');
         const esActivo = col === campoActivo;
         btn.setAttribute('data-sort-active', esActivo ? 'true' : 'false');
+        const header = btn.closest?.('th');
+        if (esActivo) header?.setAttribute('aria-sort', dirActiva === 'asc' ? 'ascending' : 'descending');
+        else header?.removeAttribute('aria-sort');
         const icono = btn.querySelector?.('i');
         if (icono) {
             if (!esActivo) {
@@ -1078,7 +1081,7 @@ export async function renderizarTablaDonaciones() {
         tr.innerHTML = `
             <td class="px-5 py-3.5">${fechaHtml}</td>
             <td class="px-5 py-3.5">${donanteHtml}</td>
-            <td class="px-5 py-3.5">${montoHtml}</td>
+            <td class="px-5 py-3.5 text-right">${montoHtml}</td>
             <td class="px-5 py-3.5">${medioHtml}</td>
             <td class="px-5 py-3.5">${destHtml}</td>
             <td class="px-5 py-3.5">${compHtml}</td>

@@ -64,6 +64,8 @@ export function renderizarControlesPaginacion(containerEl, meta, onPageChange) {
             const nuevaPagina = parseInt(btn.getAttribute('data-pagina'), 10);
             if (Number.isFinite(nuevaPagina) && typeof containerEl._onPageChange === 'function') {
                 containerEl._onPageChange(nuevaPagina);
+                containerEl.tabIndex = -1;
+                containerEl.focus?.({ preventScroll: true });
             }
         });
     }
@@ -84,7 +86,9 @@ export function renderizarControlesPaginacion(containerEl, meta, onPageChange) {
     containerEl.appendChild(info);
 
     const nav = document.createElement('div');
-    nav.className = 'flex items-center gap-1.5';
+    nav.setAttribute('role', 'navigation');
+    nav.setAttribute('aria-label', 'Páginas de resultados');
+    nav.className = 'flex flex-wrap items-center gap-1.5';
 
     const crearBoton = (texto, paginaDestino, deshabilitado, activo = false, ariaLabel = null) => {
         const btn = document.createElement('button');

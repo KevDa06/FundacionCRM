@@ -400,7 +400,7 @@
                 <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                     <div>
                         <h2 class="text-xl sm:text-2xl font-bold text-ink tracking-tight mb-0.5">Directorio de donantes</h2>
-                        <p class="text-xs sm:text-sm text-muted">Base de datos de personas naturales y jurídicas de la fundación.</p>
+                        <p class="text-xs sm:text-sm text-muted">Consulta una ficha o filtra por vinculación, frecuencia y estado.</p>
                     </div>
                     <button type="button" id="btn-nuevo-donante" onclick="abrirModalDonante()" class="btn btn-primary">
                         <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
@@ -484,14 +484,14 @@
                     <div id="donantes-filtros-activos" class="hidden px-4 py-2.5 bg-canvas border-b border-line flex flex-wrap items-center gap-2"></div>
 
                     <div class="px-4 py-2 bg-surface border-b border-line text-xs font-medium text-muted flex items-center justify-between gap-2">
-                        <span id="donantes-resumen-resultados" class="tabular-nums">Mostrando 0 registros</span>
-                        <span id="donantes-buscando-indicador" class="hidden inline-flex items-center gap-1.5 text-xs font-semibold text-link">
+                        <span id="donantes-resumen-resultados" role="status" aria-atomic="true" class="tabular-nums">Mostrando 0 registros</span>
+                        <span id="donantes-buscando-indicador" class="hidden flex items-center gap-1.5 text-xs font-semibold text-link" role="status">
                             <i class="fa-solid fa-circle-notch fa-spin text-xs" aria-hidden="true"></i>
                             <span>Actualizando...</span>
                         </span>
                     </div>
 
-                    <div id="tabla-donantes-wrap" class="overflow-x-auto ui-table-wrap">
+                    <div id="tabla-donantes-wrap" class="overflow-x-auto ui-table-wrap" role="region" tabindex="0" aria-label="Directorio de donantes">
                         <table class="w-full text-left text-xs text-ink whitespace-nowrap">
                             <thead>
                                 <tr>
@@ -614,14 +614,14 @@
                     <div id="donaciones-filtros-activos" class="hidden px-4 py-2.5 bg-canvas border-b border-line flex flex-wrap items-center gap-2"></div>
 
                     <div class="px-4 py-2 bg-surface border-b border-line text-xs font-medium text-muted flex items-center justify-between gap-2">
-                        <span id="donaciones-resumen-resultados" class="tabular-nums">Mostrando 0 registros</span>
-                        <span id="donaciones-buscando-indicador" class="hidden inline-flex items-center gap-1.5 text-xs font-semibold text-link">
+                        <span id="donaciones-resumen-resultados" role="status" aria-atomic="true" class="tabular-nums">Mostrando 0 registros</span>
+                        <span id="donaciones-buscando-indicador" class="hidden flex items-center gap-1.5 text-xs font-semibold text-link" role="status">
                             <i class="fa-solid fa-circle-notch fa-spin text-xs" aria-hidden="true"></i>
                             <span>Actualizando...</span>
                         </span>
                     </div>
 
-                    <div id="tabla-donaciones-wrap" class="overflow-x-auto ui-table-wrap">
+                    <div id="tabla-donaciones-wrap" class="overflow-x-auto ui-table-wrap" role="region" tabindex="0" aria-label="Registro de donaciones">
                         <table class="w-full text-left text-xs text-ink whitespace-nowrap">
                             <thead>
                                 <tr>
@@ -780,7 +780,7 @@
                                         <span class="text-xs font-bold text-success uppercase tracking-wider">Donaron</span>
                                         <span class="text-xs font-bold text-success tabular-nums"><span id="texto-conteo-donaron">0</span> donadores</span>
                                     </div>
-                                    <p class="text-xs text-success/80 mb-2 truncate">Aportes realizados en el período</p>
+                                    <p class="text-xs text-success mb-2 truncate">Aportes realizados en el período</p>
                                     <div class="w-full bg-[#DCFCE7] h-2 rounded-full overflow-hidden">
                                         <div id="barra-visual-donaron" class="bg-emerald-700 h-full rounded-full transition-all duration-300" style="width: 0%;"></div>
                                     </div>
@@ -797,7 +797,7 @@
                                         <span class="text-xs font-bold text-danger uppercase tracking-wider">No donaron</span>
                                         <span class="text-xs font-bold text-danger tabular-nums"><span id="texto-conteo-nodonaron">0</span> donadores</span>
                                     </div>
-                                    <p class="text-xs text-danger/80 mb-2 truncate">Aportes pendientes de registro</p>
+                                    <p class="text-xs text-danger mb-2 truncate">Aportes pendientes de registro</p>
                                     <div class="w-full bg-[#FEE2E2] h-2 rounded-full overflow-hidden">
                                         <div id="barra-visual-nodonaron" class="bg-red-700 h-full rounded-full transition-all duration-300" style="width: 0%;"></div>
                                     </div>
@@ -838,7 +838,7 @@
                                 <input type="text" id="buscar-donante-seguimiento" placeholder="Buscar por nombre, documento, vinculación o destinación..." oninput="renderizarTablaSeguimientoDonaronDebounced()" class="ui-input has-icon-left w-full text-xs">
                             </div>
                         </div>
-                        <div class="overflow-x-auto ui-table-wrap">
+                        <div class="overflow-x-auto ui-table-wrap" role="region" tabindex="0" aria-label="Seguimiento periódico">
                             <table class="w-full text-left text-xs text-ink whitespace-nowrap">
                                 <thead>
                                     <tr>
@@ -899,7 +899,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="overflow-x-auto ui-table-wrap">
+                        <div class="overflow-x-auto ui-table-wrap" role="region" tabindex="0" aria-label="Donantes ocasionales">
                             <table class="w-full text-left text-xs text-ink whitespace-nowrap">
                                 <thead>
                                     <tr>
@@ -981,7 +981,7 @@
                             <input type="text" id="buscar-cumpleanero" placeholder="Buscar por nombre o documento..." oninput="renderizarModuloCumpleanosDebounced()" class="ui-input has-icon-left w-full text-xs">
                         </div>
                     </div>
-                    <div id="tabla-cumpleanos-wrap" class="overflow-x-auto ui-table-wrap">
+                    <div id="tabla-cumpleanos-wrap" class="overflow-x-auto ui-table-wrap" role="region" tabindex="0" aria-label="Cumpleaños">
                         <table class="w-full text-left text-xs text-ink whitespace-nowrap">
                             <thead>
                                 <tr>
@@ -1032,7 +1032,7 @@
                     </div>
 
                     <div class="ui-card overflow-hidden">
-                        <div class="overflow-x-auto ui-table-wrap">
+                        <div class="overflow-x-auto ui-table-wrap" role="region" tabindex="0" aria-label="Alertas de retención">
                             <table class="w-full text-left text-xs text-ink whitespace-nowrap">
                                 <thead>
                                     <tr>
@@ -1113,7 +1113,7 @@
                     </div>
 
                     <div class="ui-card overflow-hidden">
-                        <div class="overflow-x-auto ui-table-wrap">
+                        <div class="overflow-x-auto ui-table-wrap" role="region" tabindex="0" aria-label="Recordatorios">
                             <table class="w-full text-left text-xs text-ink whitespace-nowrap">
                                 <thead>
                                     <tr>
@@ -1136,8 +1136,8 @@
             <!-- ==================== TAB 7: HERRAMIENTAS ==================== -->
             <div id="tab-herramientas" class="tab-content animate-fade-in hidden max-w-7xl mx-auto space-y-6">
                 <div>
-                    <h2 class="text-xl sm:text-2xl font-bold text-ink tracking-tight mb-0.5">Herramientas del sistema</h2>
-                    <p class="text-xs sm:text-sm text-muted">Exportación de reportes, carga masiva y configuración de catálogos.</p>
+                    <h2 class="text-xl sm:text-2xl font-bold text-ink tracking-tight mb-0.5">Importaciones y exportaciones</h2>
+                    <p class="text-xs sm:text-sm text-muted">Descarga una plantilla, completa los datos y revisa las filas antes de confirmar. También puedes administrar las destinaciones.</p>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1147,7 +1147,7 @@
                                 <i class="fa-solid fa-file-export text-lg" aria-hidden="true"></i>
                             </div>
                             <h3 class="font-bold text-ink text-base mb-1.5">Exportar información (Excel)</h3>
-                            <p class="text-xs sm:text-sm text-muted mb-6 leading-relaxed">Descarga los registros filtrados en formato .xlsx con las columnas correctamente separadas.</p>
+                            <p class="text-xs sm:text-sm text-muted mb-6 leading-relaxed">Elige un listado para descargarlo en Excel. Guarda el archivo en un lugar de acceso restringido.</p>
                         </div>
                         <div class="flex gap-2.5">
                             <button type="button" onclick="exportarExcel('donantes')" class="btn btn-secondary flex-1">
@@ -1167,7 +1167,7 @@
                                 <i class="fa-solid fa-receipt text-lg" aria-hidden="true"></i>
                             </div>
                             <h3 class="font-bold text-ink text-base mb-1.5">Importar donaciones (Excel / CSV)</h3>
-                            <p class="text-xs sm:text-sm text-muted mb-6 leading-relaxed">Carga masiva de donaciones vinculadas a tus donantes desde un archivo .xlsx, .xls o .csv.</p>
+                            <p class="text-xs sm:text-sm text-muted mb-6 leading-relaxed">Usa un archivo .xlsx, .xls o .csv de hasta 10 MiB sin fórmulas. Si reintentas, conserva el archivo y la referencia del lote.</p>
                         </div>
                         <div class="flex gap-2.5">
                             <button type="button" id="btn-seleccionar-importacion-donaciones" class="btn btn-primary flex-1">
@@ -1176,7 +1176,7 @@
                             </button>
                             <button type="button" id="btn-descargar-plantilla-donaciones" onclick="descargarPlantillaDonaciones()" class="btn btn-secondary" title="Descargar plantilla de Donaciones (.xlsx)" aria-label="Descargar plantilla de Donaciones">
                                 <i class="fa-solid fa-file-excel text-success" aria-hidden="true"></i>
-                                <span class="hidden sm:inline">Plantilla</span>
+                                <span>Plantilla</span>
                             </button>
                         </div>
                     </div>
@@ -1187,9 +1187,10 @@
                                 <i class="fa-solid fa-file-import text-lg" aria-hidden="true"></i>
                             </div>
                             <h3 class="font-bold text-ink text-base mb-1.5">Importar donantes (Excel / CSV)</h3>
-                            <p class="text-xs sm:text-sm text-muted mb-6 leading-relaxed">Carga masiva de donantes desde un archivo .xlsx, .xls o .csv usando la plantilla oficial.</p>
+                            <p class="text-xs sm:text-sm text-muted mb-6 leading-relaxed">Conserva los encabezados de la plantilla y usa una fila por persona o entidad. Se admiten archivos .xlsx, .xls y .csv.</p>
                             <input type="file" id="input-importar-archivo" accept=".xlsx,.xls,.csv" class="hidden" onchange="procesarImportacionArchivo(event)">
                         </div>
+                        <p id="estado-importar-donantes" role="status" class="text-sm text-link"></p>
                         <div class="flex gap-2.5">
                             <button type="button" onclick="document.getElementById('input-importar-archivo').click()" class="btn btn-primary flex-1">
                                 <i class="fa-solid fa-upload text-xs" aria-hidden="true"></i>
@@ -1197,7 +1198,7 @@
                             </button>
                             <button type="button" id="btn-descargar-plantilla-donantes" onclick="descargarPlantillaImportacion()" class="btn btn-secondary" title="Descargar plantilla de Donantes (.xlsx)" aria-label="Descargar plantilla de Donantes">
                                 <i class="fa-solid fa-file-excel text-success" aria-hidden="true"></i>
-                                <span class="hidden sm:inline">Plantilla</span>
+                                <span>Plantilla</span>
                             </button>
                         </div>
                     </div>
@@ -1213,7 +1214,7 @@
                             </div>
                         </div>
                         <div class="flex flex-col sm:flex-row gap-2.5 mb-5 max-w-xl">
-                            <input type="text" id="nueva-destinacion" placeholder="Ej: Construcción Sede, Útiles Escolares..." class="ui-input flex-1 text-sm">
+                            <input type="text" id="nueva-destinacion" aria-label="Nueva destinación" placeholder="Ej: Construcción Sede, Útiles Escolares..." class="ui-input flex-1 text-sm">
                             <button type="button" onclick="agregarDestinacion()" class="btn btn-primary">
                                 <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
                                 <span>Agregar</span>
@@ -1268,7 +1269,7 @@
                 </div>
 
                 <div class="ui-card overflow-hidden flex flex-col min-w-0">
-                    <div id="tabla-usuarios-wrap" class="overflow-x-auto ui-table-wrap">
+                    <div id="tabla-usuarios-wrap" class="overflow-x-auto ui-table-wrap" role="region" tabindex="0" aria-label="Usuarios">
                         <table class="w-full text-left text-xs text-ink whitespace-nowrap">
                             <thead>
                                 <tr>
@@ -1334,7 +1335,7 @@
                 </div>
 
                 <div class="ui-card overflow-hidden flex flex-col min-w-0">
-                    <div id="tabla-auditoria-wrap" class="overflow-x-auto ui-table-wrap">
+                    <div id="tabla-auditoria-wrap" class="overflow-x-auto ui-table-wrap" role="region" tabindex="0" aria-label="Auditoría">
                         <table class="w-full text-left text-xs text-ink whitespace-nowrap">
                             <thead>
                                 <tr>
@@ -1364,12 +1365,31 @@
     </div>
 
     <!-- ==================== MODAL IMPORTACIÓN DONACIONES ==================== -->
+    <dialog id="preview-donantes" aria-labelledby="titulo-preview">
+        <form method="dialog">
+            <h2 id="titulo-preview">Revisar donantes</h2>
+            <p id="resumen-preview"></p>
+            <p class="text-muted text-sm">Solo se procesarán las filas válidas. Los documentos existentes pueden omitirse al guardar. Revisa la lista o cancela para corregir el archivo.</p>
+            <div class="ui-table-wrap" tabindex="0" role="region" aria-label="Primeras 100 filas">
+                <table class="text-left text-sm">
+                    <caption>Vista previa de hasta 100 filas</caption>
+                    <thead><tr><th>Fila</th><th>Resultado</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="flex flex-wrap justify-end gap-2">
+                <button value="cancel" autofocus class="btn btn-secondary">Cancelar</button>
+                <button value="save" class="btn btn-primary">Importar donantes válidos</button>
+            </div>
+        </form>
+    </dialog>
+
     <div id="modal-importar-donaciones" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs hidden z-[100] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-import-donaciones">
         <div class="bg-surface rounded-2xl border border-line shadow-2xl w-full max-w-4xl flex flex-col overflow-hidden max-h-[90vh]">
             <div class="px-6 py-4 border-b border-line flex justify-between items-center bg-canvas shrink-0">
                 <div>
                     <h3 id="titulo-modal-import-donaciones" tabindex="-1" class="font-bold text-ink text-lg">Importar donaciones</h3>
-                    <p class="text-xs text-muted mt-0.5">Carga masiva desde CSV o Excel con validación previa.</p>
+                    <p class="text-xs text-muted mt-0.5">Revisa los errores y los campos vacíos. Solo se importarán las filas válidas.</p>
                 </div>
                 <button type="button" id="btn-cancelar-importacion-donaciones-x" class="ui-icon-btn touch-target-expand" aria-label="Cerrar">
                     <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
@@ -1381,7 +1401,7 @@
                 <div class="grid gap-3 sm:grid-cols-2">
                     <label class="text-sm">Referencia del lote (opcional)
                         <input id="referencia-lote-donaciones" class="ui-input w-full" maxlength="80" aria-describedby="ayuda-lote-donaciones">
-                        <span id="ayuda-lote-donaciones" class="text-xs text-muted">Usa la misma referencia al reintentar. Para un lote distinto con contenido idéntico, usa otra referencia.</span>
+                        <span id="ayuda-lote-donaciones" class="text-xs text-muted">Al reintentar usa la misma referencia. Si el contenido es idéntico pero corresponde a otro lote, usa una diferente.</span>
                     </label>
                     <label class="text-sm">Coincidencias con importaciones anteriores
                         <select id="modo-donaciones-anteriores" class="ui-select w-full">
@@ -1389,6 +1409,7 @@
                             <option value="reanudar">Contar una coincidencia por aporte como ya importada</option>
                             <option value="nuevo">Registrar este lote como nuevo</option>
                         </select>
+                        <span class="text-xs text-muted">Elige “Registrar este lote como nuevo” solo si verificaste que se trata de otros aportes.</span>
                     </label>
                 </div>
 
@@ -1409,7 +1430,7 @@
 
                 <p id="import-donaciones-limitada" class="text-xs text-muted hidden shrink-0"></p>
 
-                <div class="flex-1 min-h-0 border border-line rounded-xl overflow-auto ui-table-wrap bg-surface tabla-scroll-container">
+                <div class="flex-1 min-h-0 border border-line rounded-xl overflow-auto ui-table-wrap bg-surface tabla-scroll-container" role="region" tabindex="0" aria-label="Vista previa de aportes">
                     <table class="w-full text-left text-xs whitespace-nowrap">
                         <thead>
                             <tr>
@@ -1455,9 +1476,11 @@
 
             <div class="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 bg-surface modal-scroll-body">
                 <form id="form-donante" class="space-y-5" onsubmit="event.preventDefault(); guardarDonante();" novalidate>
+                    <p class="text-muted text-xs">Los campos con asterisco (*) son obligatorios.</p>
+                    <h4 class="form-section">Identificación y contacto</h4>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="field-group md:col-span-2">
-                            <label for="donante-nombre" class="block text-xs font-semibold text-ink mb-1.5">Nombre / Razón social <span class="text-danger">*</span></label>
+                            <label for="donante-nombre" class="block text-xs font-semibold text-ink mb-1.5">Nombre o razón social <span class="text-danger">*</span></label>
                             <input type="text" id="donante-nombre" required placeholder="Ej: Juan Pérez / Empresa S.A.S" class="ui-input w-full">
                         </div>
 
@@ -1467,7 +1490,7 @@
                         </div>
 
                         <div class="field-group">
-                            <label for="donante-fecha-nac" class="block text-xs font-semibold text-ink mb-1.5">Fecha nac. / Creación <span class="text-danger">*</span></label>
+                            <label for="donante-fecha-nac" class="block text-xs font-semibold text-ink mb-1.5">Fecha de nacimiento o creación <span class="text-danger">*</span></label>
                             <input type="date" id="donante-fecha-nac" required class="ui-input w-full tabular-nums">
                         </div>
 
@@ -1481,6 +1504,7 @@
                             <input type="email" id="donante-correo" placeholder="Ej: contacto@ejemplo.com" class="ui-input w-full">
                         </div>
 
+                        <h4 class="form-section md:col-span-2">Relación con la fundación</h4>
                         <div class="p-4 bg-canvas rounded-xl border border-line md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-3.5">
                             <div class="field-group">
                                 <label for="donante-tipo" class="block text-xs font-semibold text-ink mb-1.5">Tipo</label>
@@ -1589,6 +1613,8 @@
 
             <div class="p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0 bg-surface modal-scroll-body">
                 <form id="form-donacion" class="space-y-4" onsubmit="event.preventDefault(); guardarDonacion();" novalidate>
+                    <p class="text-muted text-xs">Los campos con asterisco (*) son obligatorios.</p>
+                    <h4 class="form-section">Donante y valor del aporte</h4>
                     <div class="field-group">
                         <label for="donacion-donante-buscar" class="block text-xs font-semibold text-ink mb-1.5">Donante <span class="text-danger">*</span></label>
                         <input type="hidden" id="donacion-donante" value="">
@@ -1598,7 +1624,7 @@
                             </span>
                             <input
                                 type="text"
-                                id="donacion-donante-buscar"
+                                id="donacion-donante-buscar" aria-required="true"
                                 autocomplete="off"
                                 spellcheck="false"
                                 role="combobox"
@@ -1642,6 +1668,7 @@
                         <input type="date" id="donacion-fecha" required class="ui-input w-full tabular-nums">
                     </div>
 
+                    <h4 class="form-section">Pago y destinación</h4>
                     <div class="p-4 bg-canvas rounded-xl border border-line grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div class="field-group">
                             <label for="donacion-medio" class="block text-xs font-semibold text-ink mb-1.5">Medio</label>

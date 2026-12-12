@@ -23,7 +23,7 @@ const ESTILOS_TIPO = {
     alerta: {
         nombre: 'Atención',
         icon: 'fa-triangle-exclamation',
-        colorIcon: 'text-[#92400E]',
+        colorIcon: 'text-warning',
         bgIcon: 'bg-caution border-line',
         borderCard: 'border-line',
         bgBar: 'bg-[#EAB308]',

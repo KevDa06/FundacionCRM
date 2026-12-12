@@ -193,6 +193,8 @@ export function cambiarSubTabAlertas(subtab) {
     } catch (_e) { /* noop */ }
     const btnAlertas = document.getElementById('btn-subtab-alertas-retencion');
     const btnRec = document.getElementById('btn-subtab-alertas-recordatorios');
+    btnAlertas?.setAttribute?.("aria-pressed", String(subtab === "alertas"));
+    btnRec?.setAttribute?.("aria-pressed", String(subtab === "recordatorios"));
     const secAlertas = document.getElementById('subseccion-alertas-retencion');
     const secRec = document.getElementById('subseccion-alertas-recordatorios');
     const headerTitle = document.getElementById('header-titulo-vista');

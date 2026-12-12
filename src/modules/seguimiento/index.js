@@ -580,6 +580,8 @@ function actualizarEstiloFiltroVistaSeguimiento(infoPeriodo) {
     if (typeof document === 'undefined') return;
     const btnDonaron = document.getElementById('btn-vista-donaron');
     const btnNoDonaron = document.getElementById('btn-vista-nodonaron');
+    btnDonaron?.setAttribute?.("aria-pressed", String(estadoVistaSeguimiento === "donaron"));
+    btnNoDonaron?.setAttribute?.("aria-pressed", String(estadoVistaSeguimiento !== "donaron"));
     const tituloTabla = document.getElementById('titulo-tabla-seguimiento');
 
     const baseBtn = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-h-[36px] inline-flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]';
@@ -828,6 +830,8 @@ export function cambiarSubTabSeguimiento(subtab) {
     const btnOca = document.getElementById('btn-subtab-ocasionales');
     const secPer = document.getElementById('subseccion-periodicos');
     const secOca = document.getElementById('subseccion-ocasionales');
+    btnPer?.setAttribute?.("aria-pressed", String(subTabSeguimientoActiva === "periodicos"));
+    btnOca?.setAttribute?.("aria-pressed", String(subTabSeguimientoActiva === "ocasionales"));
 
     const baseSubtab = 'px-5 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer min-h-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]';
 

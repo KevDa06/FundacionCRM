@@ -5,12 +5,10 @@
 import { escapeHTML } from '../../utils/formatters.js';
 
 const COLORES_AVATAR = [
-    'bg-brand-primary text-white',
-    'bg-blue-700 text-white',
-    'bg-emerald-700 text-white',
-    'bg-indigo-700 text-white',
-    'bg-slate-700 text-white',
-    'bg-teal-700 text-white'
+    'bg-info text-link',
+    'bg-subtle text-ink',
+    'bg-positive text-success',
+    'bg-caution text-warning'
 ];
 
 /**
@@ -50,7 +48,7 @@ export function crearAvatarInicialesHTML(nombre = '', id = '', tamano = 'md') {
             ? 'w-12 h-12 text-sm rounded-xl'
             : 'w-9 h-9 text-xs rounded-lg';
 
-    return `<span class="inline-flex items-center justify-center font-bold shrink-0 select-none ${sizeClass} ${colorClase}" aria-hidden="true">${iniciales}</span>`;
+    return `<span class="inline-flex items-center justify-center font-bold shrink-0 select-none avatar ${sizeClass} ${colorClase}" aria-hidden="true">${iniciales}</span>`;
 }
 
 /**
@@ -130,6 +128,7 @@ export function mostrarErrorCampo(inputEl, mensaje) {
     if (!parent) return;
 
     const existingId = `${inputEl.id || 'campo'}-error`;
+    inputEl.setAttribute?.('aria-errormessage', existingId);
     let errEl = document.getElementById(existingId);
     if (!errEl) {
         errEl = document.createElement('p');
@@ -157,6 +156,7 @@ export function limpiarErroresFormulario(formEl) {
     invalidos.forEach((el) => {
         el.classList?.remove('ui-field-invalid');
         el.removeAttribute?.('aria-invalid');
+        el.removeAttribute?.('aria-errormessage');
     });
     const mensajes = formEl.querySelectorAll?.('.ui-field-error') || [];
     mensajes.forEach((m) => m.remove());

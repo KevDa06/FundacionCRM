@@ -21,6 +21,9 @@ export function mostrarErrorConexionDB({
     if (!overlay) {
         overlay = document.createElement('div');
         overlay.id = 'pantalla-error-conexion';
+        overlay.setAttribute("role", "alertdialog");
+        overlay.setAttribute("aria-modal", "true");
+        overlay.setAttribute("aria-label", "Error de conexión");
         overlay.className = 'fixed inset-0 z-[99999] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in';
         document.body.appendChild(overlay);
     }
@@ -45,9 +48,9 @@ export function mostrarErrorConexionDB({
             <div class="bg-caution border border-line/80 rounded-2xl p-4 mb-5 text-left flex items-start space-x-3">
                 <i class="fa-solid fa-shield-halved text-warning mt-0.5 shrink-0 text-sm"></i>
                 <div class="text-xs text-warning leading-relaxed">
-                    <strong class="font-bold block mb-0.5">Protección de Datos Activa (Fail-Closed)</strong>
+                    <strong class="font-bold block mb-0.5">Acceso bloqueado por seguridad</strong>
                     ${enProd
-                        ? 'En producción no se permite el respaldo local (Mock) ni la modificación de credenciales desde el navegador. Verifica las variables de entorno del despliegue.'
+                        ? 'Intenta conectarte de nuevo. Si el problema persiste, contacta al equipo de soporte.'
                         : 'El acceso al CRM permanece bloqueado hasta restablecer una conexión válida.'}
                 </div>
             </div>

@@ -61,6 +61,7 @@ let erroresImportacionActuales = [];
 
 export function limpiarReporteImportacion() {
     erroresImportacionActuales = [];
+    globalThis.document?.getElementById('preview-donantes')?.close?.('cancel');
     if (typeof document !== 'undefined') document.getElementById('modal-reporte-errores')?.replaceChildren?.();
 }
 
@@ -348,6 +349,29 @@ export async function descargarPlantillaDonaciones() {
     }
 }
 
+function revisarFilasDonantes({ numerosFila, errores, recordatoriosAProcesar }) {
+    const dialog = document.getElementById('preview-donantes');
+    if (dialog.open) return Promise.resolve(false);
+    const body = dialog.querySelector('tbody');
+    const filas = numerosFila.map(fila => ({ fila, causa: 'Válida' })).concat(errores);
+    dialog.querySelector('#resumen-preview').textContent =
+        `${numerosFila.length} filas válidas · ${errores.length} con observaciones · ${recordatoriosAProcesar.length} recordatorios`;
+    filas.sort((a, b) => a.fila - b.fila).slice(0, 100).forEach(({ fila, causa }) => {
+        const row = body.insertRow();
+        row.insertCell().textContent = fila;
+        row.insertCell().textContent = causa;
+    });
+    dialog.returnValue = 'cancel';
+    return new Promise(resolve => {
+        dialog.addEventListener('close', () => {
+            body.replaceChildren();
+            dialog.querySelector('#resumen-preview').textContent = '';
+            resolve(dialog.returnValue === 'save');
+        }, { once: true });
+        dialog.showModal();
+    });
+}
+
 export async function procesarImportacionArchivo(event, onCompletado) {
     if (!tienePermiso('importar_donaciones')) {
         if (event?.target) event.target.value = '';
@@ -372,8 +396,8 @@ export async function procesarImportacionArchivo(event, onCompletado) {
         return;
     }
 
-    const statusEl = document.getElementById('status-db');
-    if (statusEl) statusEl.innerText = 'Importando...';
+    const statusEl = document.getElementById('estado-importar-donantes');
+    if (statusEl) statusEl.innerText = 'Leyendo el archivo…';
 
     if (esCSV) {
         try {
@@ -381,7 +405,7 @@ export async function procesarImportacionArchivo(event, onCompletado) {
             if (!vigente()) return;
             if (!parser || !parser.parse) {
                 mostrarNotificacion('peligro', 'Error', 'La librería CSV (PapaParse) no está disponible.');
-                if (statusEl) statusEl.innerText = 'Sistema en línea';
+                if (statusEl) statusEl.innerText = '';
                 event.target.value = '';
                 return;
             }
@@ -392,7 +416,7 @@ export async function procesarImportacionArchivo(event, onCompletado) {
                 complete: (resultados) => {
                     if (!vigente()) return;
                     if (csvConErrores(resultados)) manejarErrorLecturaArchivo(event);
-                    else finalizarImportacionDonantes(resultados.data, event, onCompletado);
+                    else finalizarImportacionDonantes(resultados.data, event, onCompletado, revisarFilasDonantes);
                 },
                 error: () => { if (vigente()) manejarErrorLecturaArchivo(event); }
             });
@@ -405,7 +429,7 @@ export async function procesarImportacionArchivo(event, onCompletado) {
             const x = await cargarXLSX();
             if (!x || !x.read) {
                 mostrarNotificacion('peligro', 'Error', 'La librería Excel no está disponible.');
-                if (statusEl) statusEl.innerText = 'Sistema en línea';
+                if (statusEl) statusEl.innerText = '';
                 event.target.value = '';
                 return;
             }
@@ -418,7 +442,7 @@ export async function procesarImportacionArchivo(event, onCompletado) {
                     const hoja = libro.Sheets[libro.SheetNames[0]];
                     validarHojaImportada(hoja, x);
                     const filas = x.utils.sheet_to_json(hoja, { defval: '', raw: false });
-                    finalizarImportacionDonantes(filas, event, onCompletado);
+                    finalizarImportacionDonantes(filas, event, onCompletado, revisarFilasDonantes);
                 } catch (_err) {
                     if (vigente()) manejarErrorLecturaArchivo(event);
                 }
@@ -434,8 +458,8 @@ export async function procesarImportacionArchivo(event, onCompletado) {
 
 export function manejarErrorLecturaArchivo(event) {
     mostrarNotificacion('peligro', 'Archivo Inválido', 'No se pudo leer el archivo. Verifica que el formato y las columnas sean correctos.');
-    const statusEl = document.getElementById('status-db');
-    if (statusEl) statusEl.innerText = 'Sistema en línea';
+    const statusEl = document.getElementById('estado-importar-donantes');
+    if (statusEl) statusEl.innerText = '';
     if (event?.target) event.target.value = '';
 }
 
@@ -670,7 +694,7 @@ export function validarYPrepararImportacionDonantes(filas, documentosExistentes 
 
 let importacionDonantesEnCurso = false;
 
-export async function finalizarImportacionDonantes(filas, event, onCompletado) {
+export async function finalizarImportacionDonantes(filas, event, onCompletado, revisar) {
     if (!tienePermiso('importar_donaciones')) {
         if (event?.target) event.target.value = '';
         return mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para importar donantes.');
@@ -706,6 +730,13 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
         }
 
         verificarSesion();
+        if (revisar) {
+            const estado = document.getElementById('estado-importar-donantes');
+            if (estado) estado.innerText = 'Esperando confirmación…';
+            if (!await revisar({ numerosFila, errores, recordatoriosAProcesar })) return;
+            verificarSesion();
+            if (estado) estado.innerText = 'Guardando y verificando los registros…';
+        }
         const ids = candidatos.map(donante => donante.id);
         const previos = await consultarIds(supabaseClient, 'donantes', ids);
         const pendientes = candidatos.filter(donante => !previos.has(donante.id));
@@ -794,8 +825,8 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
         mostrarNotificacion('peligro', infoError.titulo || 'Error de Importación', infoError.mensaje || 'No se pudo completar la importación.');
     } finally {
         importacionDonantesEnCurso = false;
-        const statusEl = document.getElementById('status-db');
-        if (statusEl) statusEl.innerText = 'Sistema en línea';
+        const statusEl = document.getElementById('estado-importar-donantes');
+        if (statusEl) statusEl.innerText = '';
         if (event && event.target) event.target.value = '';
     }
 }
@@ -809,6 +840,9 @@ export function mostrarModalReporteErrores(mensajeResumen) {
         document.body.appendChild(modal);
     }
 
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Revisar errores de importación');
     modal.className = 'fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[50] flex items-center justify-center p-4 transition-all';
     modal.innerHTML = `
         <div class="bg-surface rounded-2xl max-w-2xl w-full shadow-2xl border border-line flex flex-col overflow-hidden" style="max-height: 90vh;">
@@ -824,7 +858,7 @@ export function mostrarModalReporteErrores(mensajeResumen) {
 
             <div class="p-6 flex flex-col bg-surface gap-4">
                 <div class="shrink-0 flex gap-2">
-                    <input type="text" id="buscar-error-reporte" placeholder="Buscar por fila, motivo o detalle..." class="w-full px-4 py-2.5 border border-line rounded-xl text-sm focus:outline-none focus:border-line shadow-sm">
+                    <input type="text" id="buscar-error-reporte" aria-label="Buscar en el reporte" placeholder="Buscar por fila, motivo o detalle..." class="w-full px-4 py-2.5 border border-line rounded-xl text-sm focus:outline-none focus:border-line shadow-sm">
                     <button data-reporte="abrir" class="px-3 py-2 bg-subtle hover:bg-subtle text-ink text-xs font-semibold rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-sm border border-line transition-colors" title="Abrir en pantalla completa">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i> Nueva ventana
                     </button>
@@ -949,13 +983,17 @@ export function abrirReporteEnNuevaVentana() {
     const metaCharset = doc.createElement('meta');
     metaCharset.setAttribute('charset', 'UTF-8');
     const style = doc.createElement('style');
+    doc.documentElement.lang = 'es-CO';
+    const tema = getComputedStyle(document.documentElement);
+    for (const token of ['bg-canvas', 'bg-surface', 'text-primary', 'text-muted', 'border-subtle', 'status-danger']) {
+        doc.documentElement.style.setProperty('--' + token, tema.getPropertyValue('--' + token));
+    }
     style.textContent = `
-        body { font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 24px; color: #0F172A; background: #F8FAFC; }
-        h2 { color: #003B73; font-weight: 700; margin-bottom: 8px; }
-        table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; border: 1px solid #E2E8F0; }
-        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #E2E8F0; font-size: 14px; }
-        th { background: #F8FAFC; text-transform: uppercase; font-size: 12px; color: #64748B; }
-        .fila { font-weight: 600; color: #DC2626; font-family: 'JetBrains Mono Variable', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+        body { font: 1rem system-ui, sans-serif; padding: 1rem; color: var(--text-primary); background: var(--bg-canvas) }
+        table { width: 100%; border-collapse: collapse; background: var(--bg-surface); overflow-wrap: anywhere }
+        th, td { padding: .875rem; text-align: left; border-bottom: 1px solid var(--border-subtle) }
+        th { color: var(--text-muted) }
+        .fila { color: var(--status-danger); font-variant-numeric: tabular-nums }
     `;
     doc.head.appendChild(metaCharset);
     doc.head.appendChild(style);

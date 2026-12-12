@@ -104,6 +104,7 @@ export function limpiarNotificacionesHistorial() {
 }
 
 export function limpiarEstadoSesion() {
+    store.subTabAlertasActiva = 'alertas';
     store.totalDonantesBD = 0;
     store.totalDonacionesBD = 0;
     store.globalDonantes = [];

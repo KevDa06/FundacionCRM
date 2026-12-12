@@ -1,6 +1,9 @@
 /**
  * Registro centralizado de eventos globales y puente de comandos en window (FundaciónCRM)
  */
+import { getUsuarioActual, getSesionEpoch } from '../services/auth.js';
+import { obtenerSignalSesion } from '../services/supabase.js';
+import { verificarAcceso } from '../services/vigilanciaSesion.js';
 import { store } from '../state/store.js';
 
 import {
@@ -184,9 +187,15 @@ let resizeListenerRegistrado = false;
 
 function debounce(fn, espera = 200) {
     let temporizador;
+    const cancelar = () => clearTimeout(temporizador);
     return (...args) => {
-        clearTimeout(temporizador);
-        temporizador = setTimeout(() => fn(...args), espera);
+        cancelar();
+        const signal = obtenerSignalSesion();
+        signal.addEventListener('abort', cancelar, { once: true });
+        temporizador = setTimeout(() => {
+            signal.removeEventListener('abort', cancelar);
+            if (!signal.aborted && getUsuarioActual()) fn(...args);
+        }, espera);
     };
 }
 
@@ -219,7 +228,9 @@ function manejarKeydownGlobal(e) {
     }
 }
 
-function manejarOnlineGlobal() {
+async function manejarOnlineGlobal() {
+    const epoch = getSesionEpoch();
+    if (!getUsuarioActual() || await verificarAcceso(true) === false || epoch !== getSesionEpoch()) return;
     if (typeof document !== 'undefined') {
         const statusEl = document.getElementById('status-db');
         if (statusEl) {
@@ -234,6 +245,7 @@ function manejarOnlineGlobal() {
 }
 
 function manejarOfflineGlobal() {
+    if (!getUsuarioActual()) return;
     if (typeof document !== 'undefined') {
         const statusEl = document.getElementById('status-db');
         if (statusEl) {

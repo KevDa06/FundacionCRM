@@ -113,7 +113,9 @@ export async function cargarDatosSupabase() {
             const tabAlertas = document.getElementById('tab-alertas');
 
             if (tabDonantes && !tabDonantes.classList.contains('hidden')) await renderizarTablaDonantes();
+            if (sesion !== getSesionEpoch()) return;
             if (tabDonaciones && !tabDonaciones.classList.contains('hidden')) await renderizarTablaDonaciones();
+            if (sesion !== getSesionEpoch()) return;
             if (tabSeguimiento && !tabSeguimiento.classList.contains('hidden')) renderizarModuloSeguimiento();
             if (tabCumpleanos && !tabCumpleanos.classList.contains('hidden')) renderizarModuloCumpleanos();
             if (tabAlertas && !tabAlertas.classList.contains('hidden')) {
@@ -143,6 +145,7 @@ export async function cargarDatosSupabase() {
  * Cambia la moneda activa del sistema y regenera cálculos monetarios
  */
 export async function cambiarMonedaGlobal() {
+    const epoch = getSesionEpoch();
     const sel = document.getElementById('selector-moneda');
     if (sel) {
         store.monedaActual = sel.value;
@@ -150,6 +153,7 @@ export async function cambiarMonedaGlobal() {
     actualizarKPIs();
     renderizarGraficos();
     await renderizarTablaDonaciones();
+    if (epoch !== getSesionEpoch()) return;
     renderizarModuloSeguimiento();
     renderizarTablaOcasionales();
 }

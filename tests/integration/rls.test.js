@@ -7,7 +7,7 @@
  * - El orquestador local ejecuta `npm run test:integration`.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
-import { clients, connect, denied, existing, ids, insert, ok, roles } from './fixtures.js';
+import { clients, connect, denied, existing, ids, insert, login, ok, roles } from './fixtures.js';
 
 const VARS_REQUERIDAS = [
     'TEST_SUPABASE_URL',
@@ -116,6 +116,40 @@ describe('Integración RLS y Seguridad Supabase (Entorno Aislado)', () => {
             await denied(clients.anon.from(table).select('id').eq('id', id), true);
             await blockedWrites(clients.anon, table);
         }
+    });
+
+    it('retira todas las lecturas y RPC de un administrador conectado, incluso al reactivar', async () => {
+        const actor = clients.admin;
+        const estado = activo => ok(clients.desarrollador.rpc('admin_cambiar_estado', {
+            p_user_id: ids.admin, p_activo: activo
+        }));
+        for (const [table, { id }] of Object.entries(records)) await existing(table, id, actor);
+        const comprobarCorte = async () => {
+            expect(await ok(actor.rpc('current_user_role'))).toBeNull();
+            expect(await ok(actor.rpc('sesion_crm_vigente'))).toBe(false);
+            for (const table of Object.keys(records)) await denied(actor.from(table).select('*'), true);
+            for (const [name, args] of [
+                ['buscar_donantes_paginados', { p_hasta: 0 }],
+                ['buscar_donaciones_paginadas', { p_hasta: 0 }],
+                ['obtener_resumen_dashboard_crm', { p_anio: 2025, p_mes: 1 }],
+                ['importar_donaciones_batch', { donaciones_json: [] }],
+                ['admin_cambiar_rol', { p_user_id: ids.lector, p_nuevo_rol: 'operador' }]
+            ]) {
+                const { error } = await actor.rpc(name, args);
+                expect(error?.message, name).toMatch(/Acceso denegado/);
+            }
+            expect(await ok(actor.rpc('obtener_login_info', { p_documento: 'crmlector' })))
+                .toEqual({ encontrado: false });
+        };
+        await estado(false);
+        try {
+            await comprobarCorte();
+        } finally {
+            await estado(true);
+            clients.admin = (await login('admin')).session;
+        }
+        await comprobarCorte();
+        for (const [table, { id }] of Object.entries(records)) await existing(table, id);
     });
 
     it('lector puede consultar datos operativos pero es rechazado en INSERT, UPDATE, DELETE y auditoría', async () => {

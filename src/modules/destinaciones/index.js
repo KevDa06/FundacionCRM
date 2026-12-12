@@ -80,6 +80,7 @@ export function renderizarDestinaciones() {
 }
 
 export async function agregarDestinacion() {
+    const epoch = getSesionEpoch();
     if (!tienePermiso('administrar_destinaciones')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para agregar destinaciones.');
         return;
@@ -94,16 +95,19 @@ export async function agregarDestinacion() {
     }
 
     const { error } = await destinacionesService.crear(val);
+    if (epoch !== getSesionEpoch()) return;
     if (error) {
         return mostrarNotificacion('peligro', error.titulo || 'No se pudo guardar', error.mensaje || 'No fue posible guardar la destinación.');
     }
 
     input.value = '';
     await cargarDestinaciones();
+    if (epoch !== getSesionEpoch()) return;
     renderizarDestinaciones();
 }
 
 export async function eliminarDestinacion(i) {
+    const epoch = getSesionEpoch();
     if (!tienePermiso('administrar_destinaciones')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para eliminar destinaciones.');
         return;
@@ -118,10 +122,12 @@ export async function eliminarDestinacion(i) {
     }
 
     const { error } = await destinacionesService.eliminar(registro.id);
+    if (epoch !== getSesionEpoch()) return;
     if (error) {
         return mostrarNotificacion('peligro', error.titulo || 'No se pudo eliminar', error.mensaje || 'No fue posible eliminar la destinación.');
     }
 
     await cargarDestinaciones();
+    if (epoch !== getSesionEpoch()) return;
     renderizarDestinaciones();
 }

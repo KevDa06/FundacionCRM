@@ -2,7 +2,7 @@
 
 Base `379405a7e0219aa87b3a584a039544e1b8b14492`. Se conservaron las siete migraciones originales. El bloque B añade una octava migración y sustituye el resultado pendiente de la fase 3.1.
 
-La evidencia de esta fase es histórica. Para el inventario y resultados actuales consultar la [matriz](calidad.md). El runner actual exige nueve migraciones y al menos 15 casos RLS, 6 de integridad y 23 de administración.
+La evidencia de esta fase es histórica. Para el inventario y resultados actuales consultar la [matriz](calidad.md). El runner actual exige nueve migraciones y al menos 16 casos RLS, 6 de integridad y 23 de administración.
 
 ## Repetir el ensayo
 
@@ -108,6 +108,18 @@ La migración 20261212 actualiza current_user_role e is_admin. Las políticas op
 La [documentación de Supabase](https://supabase.com/docs/guides/auth/sessions) relaciona session_id con auth.sessions. Se comprueba en lectura el identificador y el UID. Cada transición de estado registra un corte en la misma transacción en un esquema privado. La sesión debe haberse creado después del último corte. Un cambio de rol aislado conserva la sesión y se aplica en la siguiente consulta.
 
 En GoTrue 2.177.0 un dispositivo puede renovar tokens después de reactivar al usuario. El identificador de sesión se conserva y el CRM sigue rechazándolo hasta que haya un login nuevo. La renovación durante el bloqueo completo se rechazó. Los controles incluyen dos dispositivos, sesiones obtenidas durante un fallo parcial, el cierre global del propio usuario y un administrador reactivado. No se modifica auth.sessions. Los cortes se registran desde la instalación de la migración. No reconstruyen desactivaciones históricas.
+
+### Revocación en el navegador
+
+El corte de PostgreSQL entra en vigor al confirmar la transacción de desactivación. En la reproducción sobre `faf09d0`, las consultas con el JWT anterior devolvieron cero filas de donantes, recordatorios y perfiles. La RPC `current_user_role()` devolvió `null`. Seguimiento, Cumpleaños, Alertas y Agenda aún mostraban los registros precargados por `cargarDatosSupabase()` sin emitir consultas. La notificación local de Auth no se producía al cambiar el perfil desde otro dispositivo.
+
+La pestaña visible consulta esa RPC cada 10 s, con un plazo de 4 s por intento. El máximo esperado es **14 s** desde el corte con red disponible, servidor dentro del plazo y temporizadores activos. Hay comprobaciones adicionales al recuperar el foco, volver a la pestaña, reconectar y cambiar de módulo. La navegación agrupa cambios rápidos durante 1,5 s. Las solicitudes simultáneas comparten la comprobación en curso. Realtime no garantiza recibir la actualización que oculta la propia fila por RLS. No requiere habilitar publicaciones ni abrir nuevas suscripciones.
+
+Un fallo temporal cubre el contenido hasta poder validar el acceso de nuevo. Una pestaña oculta se cubre y pausa el sondeo hasta volver. Sin conexión o con el navegador suspendido no se puede garantizar un plazo de confirmación. Un rol distinto descarta los datos y vuelve al tablero. Una sesión sin acceso se bloquea y se cierra localmente. Auth solo precisa el motivo del aviso cuando confirma la desactivación. Los archivos ya descargados quedan fuera del control de la aplicación.
+
+Para repetir la integración con Chromium, instalar Playwright para Python y disponer de `/usr/bin/chromium`. Ejecutar `CRM_NAVEGADOR=1 node tests/integration/local/run.js` con los requisitos anteriores. El escenario usa una sesión administrativa separada, otro usuario en el navegador, un fallo HTTP 503 y una respuesta retenida. Solo acepta servicios efímeros en loopback.
+
+La Edge Function admite por defecto `https://fundacioncrm.vercel.app`. Para actualizarla, ejecutar `supabase functions deploy gestion-usuarios --project-ref "$PROJECT_REF"` desde la raíz con la referencia verificada del proyecto. Conservar `ALLOWED_ORIGINS` para orígenes adicionales explícitos separados por comas. No se requieren migraciones adicionales a las nueve existentes. Publicar en Vercel el commit que incluye el control de sesión. Las pestañas abiertas antes del despliegue deben cargar esa versión una vez.
 
 La interfaz solo ofrece repetir el objetivo si se devuelve PARCIAL con versión. Conservar la incidencia aleatoria. No repetir un alta o un cambio de contraseña a ciegas. Los errores de usuario y proveedor se traducen a un catálogo público.
 

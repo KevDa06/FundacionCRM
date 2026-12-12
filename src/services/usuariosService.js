@@ -5,7 +5,7 @@
 import { validarNuevaPassword } from '../utils/credenciales.js';
 import { supabaseClient } from './supabase.js';
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
-import { normalizarDocumento, getUsuarioActual, esUsuarioOcultoCRM } from './auth.js';
+import { getSesionEpoch, normalizarDocumento, getUsuarioActual, esUsuarioOcultoCRM } from './auth.js';
 
 const mensajes = {
     INVALIDA: 'Revisa los datos enviados.',
@@ -209,6 +209,7 @@ export async function cambiarRolUsuario(userId, nuevoRol, version) {
 
     const usuarioSesion = getUsuarioActual();
 
+    const epoch = getSesionEpoch();
     try {
         const { data: targetUser } = await supabaseClient
             .from('profiles')
@@ -216,6 +217,7 @@ export async function cambiarRolUsuario(userId, nuevoRol, version) {
             .eq('id', userId)
             .maybeSingle();
 
+        if (epoch !== getSesionEpoch()) return { data: null, error: { mensaje: mensajes.SESION } };
         if (targetUser) {
             const check = puedeModificarUsuario(usuarioSesion, targetUser);
             if (!check.permitido) {
@@ -240,6 +242,7 @@ export async function cambiarEstadoUsuario(userId, activo, version) {
         return { data: null, error: { titulo: 'Acción No Permitida', mensaje: 'No puedes desactivar tu propia cuenta de administrador.' } };
     }
 
+    const epoch = getSesionEpoch();
     try {
         const { data: targetUser } = await supabaseClient
             .from('profiles')
@@ -247,6 +250,7 @@ export async function cambiarEstadoUsuario(userId, activo, version) {
             .eq('id', userId)
             .maybeSingle();
 
+        if (epoch !== getSesionEpoch()) return { data: null, error: { mensaje: mensajes.SESION } };
         if (targetUser) {
             const check = puedeModificarUsuario(currentUser, targetUser);
             if (!check.permitido) {
@@ -275,6 +279,7 @@ export async function cambiarPasswordUsuario(userId, nuevaPassword, version) {
 
     const currentUser = getUsuarioActual();
 
+    const epoch = getSesionEpoch();
     try {
         const { data: targetUser } = await supabaseClient
             .from('profiles')
@@ -282,6 +287,7 @@ export async function cambiarPasswordUsuario(userId, nuevaPassword, version) {
             .eq('id', userId)
             .maybeSingle();
 
+        if (epoch !== getSesionEpoch()) return { data: null, error: { mensaje: mensajes.SESION } };
         if (targetUser) {
             const check = puedeModificarUsuario(currentUser, targetUser);
             if (!check.permitido) {

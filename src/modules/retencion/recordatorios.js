@@ -2,6 +2,7 @@
  * Submódulo: Gestión de Recordatorios de Donación
  * Programación, cambio de estados, notificaciones por WhatsApp y semáforos de plazos.
  */
+import { getSesionEpoch } from '../../services/auth.js';
 import { store } from '../../state/store.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
@@ -511,6 +512,7 @@ export function abrirModalProgramarRecordatorio(donanteId = null, recordatorioId
 }
 
 export async function guardarRecordatorio() {
+    const epoch = getSesionEpoch();
     const permisoRequerido = store.editandoRecordatorioId ? 'editar_recordatorios' : 'crear_recordatorios';
     if (!tienePermiso(permisoRequerido)) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para guardar recordatorios.');
@@ -576,6 +578,7 @@ export async function guardarRecordatorio() {
     try {
         if (store.editandoRecordatorioId) {
             const { error } = await recordatoriosService.actualizarRecordatorio(store.editandoRecordatorioId, payload);
+            if (epoch !== getSesionEpoch()) return;
             if (error) {
                 const infoError = clasificarErrorSupabase(error);
                 return mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
@@ -593,6 +596,7 @@ export async function guardarRecordatorio() {
                 ...payload
             };
             const { data, error } = await recordatoriosService.crearRecordatorio(nuevoRegistro);
+            if (epoch !== getSesionEpoch()) return;
             if (error) {
                 const infoError = clasificarErrorSupabase(error);
                 return mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
@@ -613,6 +617,7 @@ export async function guardarRecordatorio() {
                 store.globalRecordatorios.unshift(elementoCreado);
             } else {
                 const { data: recsActualizados } = await recordatoriosService.obtenerRecordatorios();
+                if (epoch !== getSesionEpoch()) return;
                 if (recsActualizados && recsActualizados.length > 0) {
                     store.globalRecordatorios = recsActualizados;
                 }
@@ -625,6 +630,7 @@ export async function guardarRecordatorio() {
         renderizarTablaRecordatorios();
         if (typeof window.actualizarKPIs === 'function') window.actualizarKPIs();
     } catch (err) {
+        if (epoch !== getSesionEpoch()) return;
         const infoError = clasificarErrorSupabase(err);
         mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
     } finally {
@@ -642,6 +648,7 @@ export async function guardarRecordatorio() {
 }
 
 export async function cambiarEstadoRecordatorio(recordatorioId, nuevoEstado) {
+    const epoch = getSesionEpoch();
     if (!tienePermiso('editar_recordatorios')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para cambiar el estado de recordatorios.');
         return;
@@ -654,6 +661,7 @@ export async function cambiarEstadoRecordatorio(recordatorioId, nuevoEstado) {
 
     try {
         const { error } = await recordatoriosService.actualizarEstadoRecordatorio(idParaBD, nuevoEstado);
+        if (epoch !== getSesionEpoch()) return;
         if (error) throw error;
 
         rec.estado_recordatorio = nuevoEstado;
@@ -661,6 +669,7 @@ export async function cambiarEstadoRecordatorio(recordatorioId, nuevoEstado) {
         if (typeof window.actualizarKPIs === 'function') window.actualizarKPIs();
         mostrarNotificacion('exito', 'Estado Actualizado', `Recordatorio de ${donanteNombre} marcado como "${nuevoEstado}".`);
     } catch (e) {
+        if (epoch !== getSesionEpoch()) return;
         console.error('Error detallado al actualizar estado del recordatorio:', e);
         const infoError = clasificarErrorSupabase(e);
         const mensajeFinal = infoError.mensaje;
@@ -669,6 +678,7 @@ export async function cambiarEstadoRecordatorio(recordatorioId, nuevoEstado) {
 }
 
 export function confirmarEliminarRecordatorio(recordatorioId) {
+    const epoch = getSesionEpoch();
     if (!tienePermiso('eliminar_recordatorios')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para eliminar recordatorios.');
         return;
@@ -682,6 +692,7 @@ export function confirmarEliminarRecordatorio(recordatorioId) {
             if (!rec || !recordatorioId) return;
             const idParaBD = recordatorioId;
             const { error } = await recordatoriosService.eliminarRecordatorio(idParaBD);
+            if (epoch !== getSesionEpoch()) return;
             if (error) {
                 const infoError = clasificarErrorSupabase(error);
                 return mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
@@ -692,6 +703,7 @@ export function confirmarEliminarRecordatorio(recordatorioId) {
             if (typeof window.actualizarKPIs === 'function') window.actualizarKPIs();
             mostrarNotificacion('exito', 'Recordatorio Eliminado', 'El recordatorio ha sido eliminado correctamente.');
         } catch (err) {
+            if (epoch !== getSesionEpoch()) return;
             const infoError = clasificarErrorSupabase(err);
             mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
         }

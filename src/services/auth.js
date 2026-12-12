@@ -1,4 +1,5 @@
-import { supabaseClient, isMockActive } from './supabase.js';
+import { detenerVigilancia, verificarSalida } from './vigilanciaSesion.js';
+import { supabaseClient, isMockActive, cancelarPeticionesSesion } from './supabase.js';
 import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { ROL_OCULTO_SISTEMA } from '../config/constants.js';
 
@@ -15,6 +16,8 @@ export function getSesionEpoch() {
 
 export function avanzarSesionEpoch() {
     sesionEpoch += 1;
+    detenerVigilancia();
+    cancelarPeticionesSesion();
     ultimoIntentoAuth = ++authAttemptSeq;
     perfilReqSeq += 1;
     return sesionEpoch;
@@ -161,6 +164,7 @@ export async function cargarPerfilUsuario(authUserId, opciones = {}) {
         }
 
         if (error) {
+            if (opciones.propagarError) throw error;
             console.error('Error al cargar perfil de usuario:', error.message || error.code || 'error');
             return null;
         }
@@ -179,6 +183,7 @@ export async function cargarPerfilUsuario(authUserId, opciones = {}) {
         }
         return data;
     } catch (_e) {
+        if (opciones.propagarError) throw _e;
         console.error('Error inesperado al obtener perfil de usuario.');
         return null;
     }
@@ -246,7 +251,7 @@ export async function iniciarSesionConDocumento(documento, password, opciones = 
             })
         ).then((res) => {
             if (authTimedOut && res?.data?.session && esIntentoVigente()) {
-                supabaseClient.auth.signOut().catch(() => {});
+                supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});
             }
             return res;
         });
@@ -276,6 +281,10 @@ export async function iniciarSesionConDocumento(documento, password, opciones = 
 
         if (authError) {
             console.warn('Fallo de autenticación:', authError.code || authError.status || 'credenciales');
+            if (authError.code === 'user_banned') {
+                return { exito: false, tipo: 'desactivado', titulo: 'Cuenta inactiva',
+                    mensaje: 'Tu cuenta ha sido desactivada. Contacta al administrador.' };
+            }
             const errInfo = clasificarErrorSupabase(authError);
             if (errInfo.esRed) {
                 return {
@@ -310,11 +319,11 @@ export async function iniciarSesionConDocumento(documento, password, opciones = 
         try {
             const perfilPromise = cargarPerfilUsuario(authData.user.id, {
                 epoch: epochInicio,
-                actualizarEstado: false
+                actualizarEstado: false, propagarError: true
             }).then((res) => {
                 if (perfilTimedOut && res && esIntentoVigente()) {
                     limpiarUsuarioActual();
-                    supabaseClient.auth.signOut().catch(() => {});
+                    supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});
                 }
                 return res;
             });
@@ -337,7 +346,7 @@ export async function iniciarSesionConDocumento(documento, password, opciones = 
             if (!esIntentoVigente()) {
                 return crearRespuestaObsoleta();
             }
-            await supabaseClient.auth.signOut().catch(() => {});
+            await supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});
             limpiarUsuarioActual();
             return {
                 exito: false,
@@ -352,7 +361,7 @@ export async function iniciarSesionConDocumento(documento, password, opciones = 
         }
 
         if (!perfil) {
-            await supabaseClient.auth.signOut().catch(() => {});
+            await supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});
             limpiarUsuarioActual();
             return {
                 exito: false,
@@ -367,7 +376,7 @@ export async function iniciarSesionConDocumento(documento, password, opciones = 
             const docPerfil = normalizarDocumento(perfil.documento);
             if (docPerfil && docPerfil !== docNormalizado) {
                 if (!esIntentoVigente()) return crearRespuestaObsoleta();
-                await supabaseClient.auth.signOut().catch(() => {});
+                await supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});
                 limpiarUsuarioActual();
                 return {
                     exito: false,
@@ -381,7 +390,7 @@ export async function iniciarSesionConDocumento(documento, password, opciones = 
         // 6. Verificar si el usuario está activo
         if (perfil.activo !== true) {
             if (!esIntentoVigente()) return crearRespuestaObsoleta();
-            await supabaseClient.auth.signOut().catch(() => {});
+            await supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});
             limpiarUsuarioActual();
             return {
                 exito: false,
@@ -437,15 +446,17 @@ export async function cerrarSesion(opciones) {
 
 
 // Revalidar en el servidor antes de descargar, también para informes en memoria.
-export async function permiteDescargarInforme(epoch = getSesionEpoch()) {
+export async function permiteDescargarInforme(epoch = getSesionEpoch(), permiso = 'exportar_excel') {
     const actual = getUsuarioActual();
-    if (epoch !== getSesionEpoch() || !tienePermiso('exportar_excel')) return false;
+    if (epoch !== getSesionEpoch() || !tienePermiso(permiso)) return false;
     if (isMockActive) return true;
+    const resultado = verificarSalida();
+    if (resultado !== undefined) return await resultado && epoch === getSesionEpoch() && tienePermiso(permiso);
     try {
         const { data, error } = await supabaseClient.auth.getSession();
         if (error || !actual?.id || data.session?.user?.id !== actual.id) return false;
         const rol = await supabaseClient.rpc('current_user_role');
-        return !rol.error && PERMISOS.exportar_excel.includes(rol.data) &&
+        return !rol.error && rol.data === actual.rol && PERMISOS[permiso]?.includes(rol.data) &&
             epoch === getSesionEpoch() && getUsuarioActual()?.id === actual.id;
     } catch {
         return false;

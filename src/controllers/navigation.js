@@ -4,6 +4,7 @@
  */
 import { store } from '../state/store.js';
 import { STORAGE_KEYS, TITULOS_VISTAS, VISTAS } from '../config/constants.js';
+import { verificarAcceso } from '../services/vigilanciaSesion.js';
 import { tienePermiso } from '../services/auth.js';
 import { mostrarNotificacion } from '../components/toast.js';
 
@@ -133,6 +134,7 @@ export function renderView(view = VISTAS.DASHBOARD) {
  */
 export function cambiarTab(tabId) {
     const vistaSolicitada = tabId || VISTAS.DASHBOARD;
+    if (vistaSolicitada !== currentView) void verificarAcceso();
 
     if (vistaSolicitada === VISTAS.HERRAMIENTAS) {
         if (!tienePermiso('exportar_excel') && !tienePermiso('importar_donaciones') && !tienePermiso('administrar_destinaciones')) {
@@ -155,7 +157,7 @@ export function cambiarTab(tabId) {
 
     currentView = vistaSolicitada;
     try {
-        sessionStorage.setItem(STORAGE_KEYS.ACTIVE_VIEW, currentView);
+        if (tienePermiso('ver_donantes')) sessionStorage.setItem(STORAGE_KEYS.ACTIVE_VIEW, currentView);
     } catch (_e) {
         // Ignorar excepciones de almacenamiento en iframe restrictivo
     }

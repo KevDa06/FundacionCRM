@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes, createHmac } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -147,12 +147,34 @@ async function run() {
     console.log('Integración', counts);
     assert.equal(counts.omitidas + counts.pendientes, 0, 'Hay pruebas de integración sin ejecutar');
     assert.equal(counts.aprobadas + counts.fallidas, counts.total);
-    for (const [file, minimum] of Object.entries({ rls: 15, integridad: 6, administracion: 23 })) {
+    for (const [file, minimum] of Object.entries({ rls: 16, integridad: 6, administracion: 23 })) {
         const suite = summary.testResults.find(test => test.name.endsWith('/' + file + '.test.js'));
         assert.ok(suite?.assertionResults.length >= minimum, 'Inventario incompleto en ' + file);
     }
     if (counts.fallidas) process.exitCode = 1;
-    else if (process.env.CRM_ENSAYAR_RESTAURACION === '1') ensayarRestauracion();
+    else {
+        if (process.env.CRM_ENSAYAR_RESTAURACION === '1') ensayarRestauracion();
+        if (process.env.CRM_NAVEGADOR === '1') await probarNavegador(vars);
+    }
+}
+
+async function probarNavegador(vars) {
+    const { createServer } = await import('vite');
+    const server = await createServer({ envFile: false, server: { host: '127.0.0.1', port: 0 } });
+    try {
+        await server.listen();
+        const app = 'http://127.0.0.1:' + server.httpServer.address().port;
+        const result = await new Promise((resolve, reject) => {
+            const child = spawn('python3', ['tests/browser/revocacion.py'], {
+                env: { ...vars, CRM_APP: app }, stdio: 'inherit'
+            });
+            child.on('error', reject);
+            child.on('close', resolve);
+        });
+        assert.equal(result, 0, 'Falló la prueba de revocación en Chromium');
+    } finally {
+        await server.close();
+    }
 }
 
 function ensayarRestauracion() {

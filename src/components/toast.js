@@ -9,6 +9,7 @@ import { escaparHTML } from '../utils/formatters.js';
 import { agregarNotificacionHistorial } from '../state/store.js';
 
 // Configuración de paleta semántica y estilos OKLCH
+const cancelarToasts = new Set();
 const ESTILOS_TIPO = {
     exito: {
         nombre: 'Éxito',
@@ -162,6 +163,8 @@ function mostrarToastFlotante(tipo, titulo, mensaje, opciones = {}) {
     let tiempoRestante = duracion;
     let tiempoInicio = Date.now();
     let temporizador = null;
+    const cancelar = () => clearTimeout(temporizador);
+    cancelarToasts.add(cancelar);
     const progressBar = toastEl.querySelector('.toast-progress');
 
     if (progressBar) {
@@ -175,7 +178,9 @@ function mostrarToastFlotante(tipo, titulo, mensaje, opciones = {}) {
         if (!toastEl || !toastEl.parentElement) return;
         toastEl.classList.remove('animate-toast-in');
         toastEl.classList.add('animate-toast-out');
-        setTimeout(() => {
+        clearTimeout(temporizador);
+        temporizador = setTimeout(() => {
+            cancelarToasts.delete(cancelar);
             if (toastEl.parentElement) {
                 toastEl.parentElement.removeChild(toastEl);
             }
@@ -376,6 +381,8 @@ export function cerrarNotificacion() {
  * Limpia todos los toasts actualmente visibles
  */
 export function limpiarTodosLosToasts() {
+    for (const cancelar of cancelarToasts) cancelar();
+    cancelarToasts.clear();
     if (typeof document === 'undefined') return;
     const container = document.getElementById('toast-container');
     if (container) {

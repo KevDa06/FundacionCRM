@@ -1131,3 +1131,7 @@ input[role=switch]:checked::before { transform: translateX(1.125rem) }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important }
 }
+
+/* No mostrar datos anteriores mientras el servidor no pueda confirmar el acceso. */
+body.verificando-acceso > :not(#verificacion-acceso) { display: none !important; }
+body:not(.verificando-acceso) > #verificacion-acceso { display: none; }

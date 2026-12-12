@@ -2,6 +2,7 @@
  * Módulo Donantes
  * Gestión integral de perfiles de donantes (CRUD), validaciones de identidad, historial de aportes y métricas.
  */
+import { getSesionEpoch } from '../../services/auth.js';
 import { rotularFila } from '../../components/table.js';
 import { store } from '../../state/store.js';
 import * as donantesService from '../../services/donantesService.js';
@@ -223,6 +224,7 @@ export async function guardarDonante() {
 }
 
 async function validarYGuardarDonante() {
+    const epoch = getSesionEpoch();
     if (store.editandoDonanteId ? !tienePermiso('editar_donantes') : !tienePermiso('crear_donantes')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'No cuentas con los permisos necesarios para guardar datos de donantes.');
         return;
@@ -314,6 +316,7 @@ async function validarYGuardarDonante() {
 
         try {
             const { data: coincidenciasBD, error: errVerif } = await donantesService.buscarPorDocumento(documentoTrimmed);
+            if (epoch !== getSesionEpoch()) return;
             if (!errVerif && Array.isArray(coincidenciasBD) && coincidenciasBD.length > 0) {
                 const duplicadoBD = coincidenciasBD.find(d => {
                     if (store.editandoDonanteId && String(d.id) === String(store.editandoDonanteId)) {
@@ -333,6 +336,7 @@ async function validarYGuardarDonante() {
                 }
             }
         } catch (errRemoto) {
+            if (epoch !== getSesionEpoch()) return;
             console.warn('Advertencia en verificación remota de documento:', errRemoto);
         }
     }
@@ -379,6 +383,7 @@ async function validarYGuardarDonante() {
         let targetId = store.editandoDonanteId;
         if (store.editandoDonanteId) {
             const { error } = await donantesService.actualizar(store.editandoDonanteId, payload);
+            if (epoch !== getSesionEpoch()) return;
             if (error) {
                 const infoError = clasificarErrorSupabase(error);
                 return mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
@@ -388,6 +393,7 @@ async function validarYGuardarDonante() {
         } else {
             payload.fecha_registro = obtenerFechaActualLocal();
             const { data: resInsert, error } = await donantesService.insertar([payload]);
+            if (epoch !== getSesionEpoch()) return;
             if (error) {
                 const infoError = clasificarErrorSupabase(error);
                 return mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
@@ -414,6 +420,7 @@ async function validarYGuardarDonante() {
             const resultado = recExistente
                 ? await recordatoriosService.actualizarRecordatorio(recExistente.id, campos)
                 : targetId && await recordatoriosService.crearRecordatorio({ donante_id: targetId, ...campos });
+            if (epoch !== getSesionEpoch()) return;
             if (!resultado || resultado.error) {
                 mostrarNotificacion('alerta', 'Donante guardado',
                     'No se pudo confirmar el recordatorio. Revisa los recordatorios antes de volver a guardarlo.');
@@ -425,6 +432,7 @@ async function validarYGuardarDonante() {
             await window.cargarDatosSupabase();
         }
     } catch (err) {
+        if (epoch !== getSesionEpoch()) return;
         const infoError = clasificarErrorSupabase(err);
         mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
     } finally {
@@ -440,6 +448,7 @@ async function validarYGuardarDonante() {
 }
 
 export function confirmarEliminarDonante(id) {
+    const epoch = getSesionEpoch();
     if (!tienePermiso('eliminar_donantes')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para eliminar donantes.');
         return;
@@ -450,6 +459,7 @@ export function confirmarEliminarDonante(id) {
         try {
             // Las claves foráneas existentes hacen la cascada en una sola transacción.
             const { error: errDonante } = await donantesService.eliminar(id);
+            if (epoch !== getSesionEpoch()) return;
             if (errDonante) {
                 const info = clasificarErrorSupabase(errDonante);
                 return mostrarNotificacion('peligro', info.titulo, info.mensaje);
@@ -460,6 +470,7 @@ export function confirmarEliminarDonante(id) {
                 await window.cargarDatosSupabase();
             }
         } catch (err) {
+            if (epoch !== getSesionEpoch()) return;
             const info = clasificarErrorSupabase(err);
             mostrarNotificacion('peligro', info.titulo, info.mensaje);
         } finally {

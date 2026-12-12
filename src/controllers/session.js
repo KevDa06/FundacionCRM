@@ -5,7 +5,8 @@
 import { limpiarEstadoModales } from '../components/modal.js';
 import { limpiarEstadoSesion } from '../state/store.js';
 import { TIEMPO_INACTIVIDAD_MS, EVENTOS_ACTIVIDAD, STORAGE_KEYS, VISTAS } from '../config/constants.js';
-import { supabaseInitError } from '../services/supabase.js';
+import { detenerVigilancia } from '../services/vigilanciaSesion.js';
+import { supabaseClient, supabaseInitError } from '../services/supabase.js';
 import {
     iniciarSesionConDocumento,
     cerrarSesion as cerrarSesionAuth,
@@ -218,8 +219,8 @@ export async function verificarPassword() {
         }
 
         try { localStorage.removeItem(STORAGE_KEYS.BLOQUEO_LOCAL); } catch { /* Sin persistencia. */ }
-        const lockScreen = document.getElementById('lock-screen');
-        if (lockScreen) lockScreen.classList.add('hidden');
+        ultimaHoraActividad = Date.now();
+        mostrarAccesoAutorizado();
         if (inputPwd) inputPwd.value = '';
         if (errorMsgEl) errorMsgEl.classList.add('hidden');
 
@@ -254,7 +255,14 @@ export async function verificarPassword() {
     }
 }
 
+export function mostrarAccesoAutorizado() {
+    document.getElementById('lock-screen')?.classList.add('hidden');
+    for (const el of document.querySelectorAll('#sidebar, #application')) el.inert = false;
+}
+
 export function limpiarDatosSesion() {
+    detenerVigilancia();
+    for (const el of globalThis.document?.querySelectorAll?.('#sidebar, #application') ?? []) el.inert = true;
     globalThis.document?.getElementById('lock-screen')?.classList.remove('hidden');
     cancelarTemporizadorResumen();
     detenerControlInactividad();
@@ -288,6 +296,13 @@ export function limpiarDatosSesion() {
 
     // Datos renderizados en diálogos ocultos, vistas previas y selectores.
     const contenidoSesion = [
+        'detalle-avatar-icono', 'detalle-badge-tipo', 'detalle-badge-estado', 'detalle-tipo-persona',
+        'detalle-lista-faltantes', 'det-audit-tabla', 'det-audit-operacion', 'det-audit-fecha', 'det-audit-diff-conteo',
+        'titulo-modal-recordatorio', 'donaciones-resumen-resultados', 'donantes-resumen-resultados', 'filtro-medio-donacion',
+        'donacion-destinacion', 'filtro-destinacion-donacion', 'tbody-preview-import-donaciones',
+        'resumen-no-donaron-metrica', 'resumen-no-donaron-desglose', 'resumen-prox-don-total',
+        'resumen-prox-don-hoy', 'resumen-prox-don-1a3d', 'resumen-rec-7d-hoy', 'resumen-rec-7d-proximos',
+        'resumen-cumple-7d-hoy', 'resumen-cumple-7d-proximos',
         'dashboard-prioridades-lista', 'dashboard-prioridades-conteo', 'medios',
         'detalle-nombre', 'detalle-doc', 'detalle-telefono-contenedor', 'detalle-correo-contenedor',
         'detalle-fecha-nac-contenedor', 'detalle-notas', 'detalle-actividad-reciente',
@@ -335,7 +350,7 @@ export function limpiarDatosSesion() {
     });
 
     const camposFiltro = [
-        'input-documento', 'input-password', 'input-importar-archivo', 'detalle-id-oculto',
+        'nueva-destinacion', 'input-documento', 'input-password', 'input-importar-archivo', 'detalle-id-oculto',
         'cambiar-pwd-user-id', 'cambiar-rol-user-id', 'recordatorio-donante-id', 'recordatorio-id',
         'cambiar-pwd-nueva',
         'usuario-password',
@@ -386,6 +401,7 @@ export function limpiarDatosSesion() {
         if (el) el.innerText = '$0';
     });
     const kpisConteo = [
+        'texto-conteo-donaron', 'texto-conteo-nodonaron', 'count-filtro-donaron', 'count-filtro-nodonaron',
         'kpi-activos',
         'kpi-alertas',
         'kpi-seguimiento-esperados',
@@ -410,6 +426,9 @@ export function limpiarDatosSesion() {
         const el = document.getElementById(id);
         if (el) el.innerText = '0';
     });
+
+    for (const el of document.querySelectorAll?.('#tab-seguimiento [id*="-pct-"]') ?? []) el.textContent = '0%';
+    for (const el of document.querySelectorAll?.('#tab-seguimiento [id^="barra-"]') ?? []) el.style.width = '0%';
 
     const badgesOcultables = [
         'badge-cumpleanos-sidebar',
@@ -470,25 +489,29 @@ export function limpiarDatosSesion() {
     });
 
     try {
-        localStorage.removeItem('activeView');
-        localStorage.removeItem('currentView');
+        localStorage.removeItem(STORAGE_KEYS.SUBTAB_RETENCION);
         localStorage.removeItem(STORAGE_KEYS.ACTIVE_VIEW);
         localStorage.removeItem(STORAGE_KEYS.CURRENT_VIEW);
-        sessionStorage.removeItem('activeView');
-        sessionStorage.removeItem('currentView');
         sessionStorage.removeItem(STORAGE_KEYS.ACTIVE_VIEW);
         sessionStorage.removeItem(STORAGE_KEYS.CURRENT_VIEW);
         sessionStorage.removeItem(STORAGE_KEYS.RESUMEN_MOSTRADO);
     } catch (_e) { /* ignore */ }
 
-    setCurrentView(VISTAS.DASHBOARD);
-    setSubTabAlertasActiva('alertas');
     renderView(VISTAS.DASHBOARD);
     toggleSidebar(false);
     document.getElementById('input-documento')?.focus?.();
 }
 
-export async function cerrarSesion(porInactividad = false) {
+function informarRevocacion(desactivada) {
+    const mensaje = document.getElementById('login-error-msg');
+    if (!mensaje) return;
+    mensaje.textContent = desactivada
+        ? 'Tu cuenta ha sido desactivada. Contacta al administrador.'
+        : 'Tu sesión ya no tiene acceso al CRM. Inicia sesión de nuevo o contacta al administrador.';
+    mensaje.classList.remove('hidden');
+}
+
+export async function cerrarSesion(porInactividad = false, revocacion = null) {
     if (cerrandoSesion) return;
     cerrandoSesion = true;
     const boton = document.getElementById('btn-desbloquear-crm');
@@ -496,8 +519,18 @@ export async function cerrarSesion(porInactividad = false) {
     try {
         try { localStorage.setItem(STORAGE_KEYS.BLOQUEO_LOCAL, '1'); } catch { /* Sin persistencia. */ }
         // El servicio invalida la época y el perfil antes de su primer await.
-        const cierre = cerrarSesionAuth();
+        // RLS oculta el perfil tras el corte. Auth solo precisa el motivo del aviso.
+        const motivo = revocacion?.jwt && supabaseClient.auth.getUser(revocacion.jwt).catch(() => null);
+        const cierre = cerrarSesionAuth(revocacion ? { scope: 'local' } : undefined);
         limpiarDatosSesion();
+        if (revocacion) {
+            informarRevocacion(revocacion.desactivada);
+            const [respuesta] = await Promise.all([motivo, cierre]);
+            if (respuesta?.data?.user?.app_metadata?.banned === true || respuesta?.error?.code === 'user_banned') {
+                informarRevocacion(true);
+            }
+            return;
+        }
         if (!await cierre) {
             mostrarNotificacion('alerta', 'CRM bloqueado', 'No se pudo confirmar el cierre remoto. Revisa la conexión y avisa a soporte.');
         } else if (porInactividad) {

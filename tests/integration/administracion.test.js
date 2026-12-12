@@ -41,6 +41,21 @@ function account(documento, rol = 'lector') {
 it('aplica CORS y exige autenticación, perfil activo y permiso administrativo', async () => {
     const options = value => fetch(endpoint, { method: 'OPTIONS', headers: { Origin: value } });
     expect((await options('http://localhost:3000')).status).toBe(200);
+    const extra = await options('https://adicional.invalid');
+    expect(extra.headers.get('access-control-allow-origin')).toBe('https://adicional.invalid');
+    const production = 'https://fundacioncrm.vercel.app';
+    const preflight = await options(production);
+    expect(preflight.status).toBe(200);
+    expect(preflight.headers.get('access-control-allow-origin')).toBe(production);
+    const post = value => fetch(endpoint, { method: 'POST', headers: { Origin: value } });
+    const unauthorized = await post(production);
+    expect(unauthorized.status).toBe(401);
+    expect(unauthorized.headers.get('access-control-allow-origin')).toBe(production);
+    for (const origin of [production + '.invalid', 'null', '*']) {
+        const response = await post(origin);
+        expect(response.status).toBe(403);
+        expect(response.headers.has('access-control-allow-origin')).toBe(false);
+    }
     const blocked = await options('https://fixture.invalid');
     expect(blocked.status).toBe(403);
     expect(blocked.headers.has('access-control-allow-origin')).toBe(false);

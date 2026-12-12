@@ -39,6 +39,7 @@ services:
       - ${BUNDLE_DIR:?}:/test:ro
     command: ["start", "--main-service", "/test", "--port", "9000"]
     environment:
+      ALLOWED_ORIGINS: 'https://adicional.invalid/, *'
       SUPABASE_URL: http://gateway:8080
       SUPABASE_SERVICE_ROLE_KEY: ${LOCAL_SERVICE:?}
       SUPABASE_ANON_KEY: ${LOCAL_ANON:?}

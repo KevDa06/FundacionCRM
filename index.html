@@ -14,6 +14,11 @@
 </head>
 <body class="bg-canvas text-ink antialiased h-screen flex overflow-hidden">
 
+    <div id="verificacion-acceso" class="m-auto text-center" role="status">
+        <p>Verificando el acceso. Si la conexión se interrumpe, se reintentará automáticamente.</p>
+        <button type="button" class="underline mt-3" onclick="cerrarSesion()">Cerrar sesión</button>
+    </div>
+
     <!-- ==================== PANTALLA DE ACCESO (SPLIT-SCREEN) ==================== -->
     <div id="lock-screen" class="fixed inset-0 z-[200] min-h-screen w-full overflow-y-auto bg-surface">
         <div class="access">
@@ -99,7 +104,7 @@
 
     <!-- ==================== NAVEGACIÓN LATERAL PERSISTENTE / DRAWER ==================== -->
     <a href="#workspace" class="skip">Saltar al contenido</a>
-    <aside id="sidebar" aria-label="Menú principal" class="w-64 bg-surface border-r border-line flex flex-col shrink-0 shadow-xl lg:shadow-none fixed inset-y-0 left-0 z-50 -translate-x-full lg:static lg:translate-x-0 transition-[transform,width] duration-200 ease-out h-full max-h-screen safe-area-inset-top safe-area-inset-bottom">
+    <aside id="sidebar" inert aria-label="Menú principal" class="w-64 bg-surface border-r border-line flex flex-col shrink-0 shadow-xl lg:shadow-none fixed inset-y-0 left-0 z-50 -translate-x-full lg:static lg:translate-x-0 transition-[transform,width] duration-200 ease-out h-full max-h-screen safe-area-inset-top safe-area-inset-bottom">
         <!-- Cabecera de marca y colapso -->
         <div class="h-16 px-4 flex items-center justify-between border-b border-line shrink-0 bg-surface">
             <div class="sidebar-brand-full flex items-center min-w-0">
@@ -200,7 +205,7 @@
     </aside>
 
     <!-- ==================== CONTENEDOR PRINCIPAL ==================== -->
-    <div id="application" class="flex-1 flex flex-col h-screen overflow-hidden w-full min-w-0">
+    <div id="application" inert class="flex-1 flex flex-col h-screen overflow-hidden w-full min-w-0">
 
         <!-- BARRA SUPERIOR ÚNICA (64px) -->
         <header class="bg-surface border-b border-line h-16 flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 relative z-30">

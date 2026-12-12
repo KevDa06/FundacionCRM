@@ -2,6 +2,7 @@
  * Módulo Dashboard
  * Métricas clave (KPIs), visualización de impacto y gráficos de recaudación/medios de pago con Chart.js.
  */
+import { getSesionEpoch } from '../../services/auth.js';
 import { store } from '../../state/store.js';
 import {
     escaparHTML,
@@ -349,6 +350,7 @@ let cargaGraficos;
 let solicitudGraficos = 0;
 
 export async function renderizarGraficos() {
+    const epoch = getSesionEpoch();
     const solicitud = ++solicitudGraficos;
     const aviso = document.getElementById('estado-graficos-dashboard');
     try {
@@ -357,11 +359,11 @@ export async function renderizarGraficos() {
             throw error;
         });
         const { default: Chart } = await cargaGraficos;
-        if (solicitud !== solicitudGraficos) return;
+        if (epoch !== getSesionEpoch() || solicitud !== solicitudGraficos) return;
         if (aviso) aviso.textContent = '';
         dibujarGraficos(Chart);
     } catch {
-        if (aviso && solicitud === solicitudGraficos) aviso.textContent = 'No se pudieron mostrar los gráficos. Recarga la página para reintentar.';
+        if (aviso && epoch === getSesionEpoch() && solicitud === solicitudGraficos) aviso.textContent = 'No se pudieron mostrar los gráficos. Recarga la página para reintentar.';
     }
 }
 

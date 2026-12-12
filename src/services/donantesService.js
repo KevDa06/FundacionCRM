@@ -1,3 +1,4 @@
+import { getSesionEpoch } from './auth.js';
 import { supabaseClient } from './supabase.js';
 import { normalizarVinculaciones } from '../utils/vinculaciones.js';
 import { filtrarDonantes, ordenarDonantes } from '../utils/filtros.js';
@@ -262,6 +263,7 @@ export async function listarFiltradosCompletos(criterios = {}, orden = 'nombre_a
 }
 
 export const insertar = async (payload) => {
+    const epoch = getSesionEpoch();
     const esArray = Array.isArray(payload);
     const datosSaneados = esArray ? payload.map(sanearDatosDonante) : sanearDatosDonante(payload);
 
@@ -289,6 +291,7 @@ export const insertar = async (payload) => {
         const fallidos = [];
 
         for (const item of datosSaneados) {
+            if (epoch !== getSesionEpoch()) return resBatch;
             try {
                 const resIndividual = await supabaseClient.from('donantes').insert(item).select(COLUMNAS_SELECT_DONANTES);
                 if (!resIndividual.error && resIndividual.data) {

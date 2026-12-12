@@ -10,7 +10,7 @@ import { createClient, type SupabaseClient as Cliente } from "https://esm.sh/@su
 
 // Lista blanca explícita de orígenes permitidos (producción en Vercel + desarrollo local + variable ALLOWED_ORIGINS)
 const DEFAULT_ALLOWED_ORIGINS = [
-  "https://fundacion-crm.vercel.app",
+  "https://fundacioncrm.vercel.app",
   "http://localhost:5173",
   "http://localhost:3000"
 ];
@@ -25,7 +25,7 @@ function getAllowedOrigins(): Set<string> {
   const extra = (Deno.env.get("ALLOWED_ORIGINS") || "")
     .split(",")
     .map((origin) => origin.trim().replace(/\/+$/, ""))
-    .filter(Boolean);
+    .filter((origin) => origin && origin !== "*");
   return new Set([...DEFAULT_ALLOWED_ORIGINS, ...extra]);
 }
 

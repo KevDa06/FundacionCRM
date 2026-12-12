@@ -643,7 +643,8 @@ export const TUTORIAL_SECCIONES = [
                 queEs: 'Centraliza las acciones administrativas sobre cada cuenta respetando las reglas de jerarquía.',
                 comoUsar: [
                     'Usa el botón de escudo para cambiar el rol, el de llave para restablecer la contraseña y el de usuario para activar o desactivar.',
-                    'Cuando desactivas una cuenta, esa persona no podrá volver a iniciar sesión hasta reactivarla.'
+                    'Al desactivar una cuenta se corta el acceso a los datos. Con conexión, la pantalla abierta vuelve al inicio de sesión en hasta 14 segundos. Tras reactivarla se debe iniciar sesión de nuevo.',
+                    'Al cambiar el rol se vuelve al tablero con los permisos nuevos. Los borradores sin guardar se descartan.'
                 ],
                 ejemplo: 'Si alguien olvidó su contraseña o termina su vinculación con la fundación, actualízala o desactiva la cuenta desde aquí.'
             }

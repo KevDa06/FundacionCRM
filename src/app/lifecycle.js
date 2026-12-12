@@ -15,13 +15,14 @@ import {
 
 import {
     cargarPerfilUsuario,
-    cerrarSesion as cerrarSesionAuth,
+    setUsuarioActual,
     getSesionEpoch,
     avanzarSesionEpoch,
     getUsuarioActual,
     limpiarUsuarioActual
 } from '../services/auth.js';
 
+import { iniciarVigilancia } from '../services/vigilanciaSesion.js';
 import { store } from '../state/store.js';
 import { STORAGE_KEYS, VISTAS } from '../config/constants.js';
 import { mostrarNotificacion } from '../components/toast.js';
@@ -34,6 +35,8 @@ import {
 
 import {
     limpiarDatosSesion,
+    mostrarAccesoAutorizado,
+    cerrarSesion,
     iniciarControlInactividad,
     registrarCallbackIniciarApp,
     programarTemporizadorResumen,
@@ -50,6 +53,32 @@ import { initImportacionDonaciones } from '../modules/importacion/index.js';
 
 let authListenerSuscrito = false;
 
+function descartarSesion() {
+    avanzarSesionEpoch();
+    limpiarUsuarioActual();
+    limpiarDatosSesion();
+}
+
+function vigilarPerfil(epoch, onDespuesDeSincronizar) {
+    const perfil = getUsuarioActual();
+    if (isMockActive || !perfil) return;
+    iniciarVigilancia(perfil, cambio => {
+        if (epoch !== getSesionEpoch()) return;
+        if (cambio.revocada) {
+            void cerrarSesion(false, cambio);
+            return;
+        }
+        descartarSesion();
+        if (cambio.reemplazada) return;
+        // Un rol distinto invalida también los formularios y consultas del rol anterior.
+        const nuevo = { ...perfil, rol: cambio.rol };
+        setUsuarioActual(nuevo);
+        actualizarUIPerfilUsuario(nuevo);
+        mostrarAccesoAutorizado();
+        void iniciarApp({ onDespuesDeSincronizar });
+    });
+}
+
 /**
  * Inicializa los módulos operativos, datos y temporizadores tras autenticar al usuario.
  */
@@ -65,6 +94,8 @@ export async function iniciarApp(opciones = {}) {
     if (filtroTrimestre) filtroTrimestre.value = Math.floor(hoy.getMonth() / 3) + 1;
 
     iniciarControlInactividad();
+    if (epoch !== getSesionEpoch()) return;
+    vigilarPerfil(epoch, onDespuesDeSincronizar);
     actualizarControlesFiltro();
 
     await Promise.all([
@@ -146,33 +177,30 @@ export async function ejecutarArranqueAplicacion(hooks = {}) {
 
     if (!authListenerSuscrito) {
         authListenerSuscrito = true;
-        supabaseClient.auth.onAuthStateChange((event) => {
-            if (event === 'SIGNED_OUT') {
-                avanzarSesionEpoch();
-                limpiarUsuarioActual();
-                limpiarDatosSesion();
+        supabaseClient.auth.onAuthStateChange((event, session) => {
+            const actual = getUsuarioActual();
+            if (event === 'SIGNED_OUT' || (actual && session?.user && session.user.id !== actual.id)) {
+                descartarSesion();
             }
         });
     }
 
     const epochArranque = getSesionEpoch();
     try {
-        const { data: { session } } = await supabaseClient.auth.getSession();
+        const { data: { session }, error } = await supabaseClient.auth.getSession();
+        if (error) throw error;
         if (epochArranque !== getSesionEpoch()) return;
 
         if (session && session.user && !hayBloqueoLocal()) {
-            const perfil = await cargarPerfilUsuario(session.user.id, { epoch: epochArranque });
+            const perfil = await cargarPerfilUsuario(session.user.id, { epoch: epochArranque, propagarError: true });
             if (epochArranque !== getSesionEpoch()) return;
 
             if (!perfil || perfil.activo === false) {
-                await cerrarSesionAuth({ scope: 'local' });
-                limpiarDatosSesion();
-                mostrarNotificacion('peligro', 'Cuenta Inactiva', 'Tu cuenta de usuario ha sido desactivada. Contacta al administrador.');
+                await cerrarSesion(false, { jwt: session.access_token, desactivada: perfil?.activo === false });
                 return;
             }
             actualizarUIPerfilUsuario(perfil);
-            const lockScreen = document.getElementById('lock-screen');
-            if (lockScreen) lockScreen.classList.add('hidden');
+            mostrarAccesoAutorizado();
             setCurrentView(VISTAS.DASHBOARD);
             renderView(VISTAS.DASHBOARD);
             await iniciarApp({ epoch: epochArranque, onDespuesDeSincronizar });
@@ -182,6 +210,12 @@ export async function ejecutarArranqueAplicacion(hooks = {}) {
             if (inputPwd) document.getElementById('input-documento')?.focus?.();
         }
     } catch (e) {
+        if (epochArranque !== getSesionEpoch()) return;
+        const aviso = document.getElementById('login-error-msg');
+        if (aviso) {
+            aviso.textContent = 'No se pudo verificar el acceso. Comprueba la conexión y vuelve a intentarlo.';
+            aviso.classList.remove('hidden');
+        }
         console.error('Error al verificar sesión inicial:', e);
         const lockScreen = document.getElementById('lock-screen');
         if (lockScreen) lockScreen.classList.remove('hidden');

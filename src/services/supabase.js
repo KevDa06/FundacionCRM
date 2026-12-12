@@ -249,6 +249,28 @@ export const SUPABASE_URL = configActiva.url;
 export const SUPABASE_ANON_KEY = configActiva.key;
 export const isSupabaseConfigured = configActiva.isReal;
 
+// Las solicitudes REST y Edge pertenecen a la época en que comenzaron.
+// Auth tiene su propio ciclo y debe poder completar el cierre local.
+let peticiones = new AbortController();
+
+export function obtenerSignalSesion() {
+  return peticiones.signal;
+}
+
+export function cancelarPeticionesSesion() {
+  peticiones.abort();
+  peticiones = new AbortController();
+}
+
+function fetchCRM(input, init = {}) {
+  const ruta = new URL(input.url ?? input).pathname;
+  const datos = /\/(rest|functions)\/v1\//.test(ruta);
+  if (!datos && !/\/auth\/v1\/(logout|user)$/.test(ruta)) return fetch(input, init);
+  const limite = datos ? peticiones.signal : AbortSignal.timeout(5000);
+  const signal = init.signal ? AbortSignal.any([limite, init.signal]) : limite;
+  return fetch(input, { ...init, cache: 'no-store', signal });
+}
+
 let activeClient = null;
 let activeMockState = false;
 let initErrorState = configActiva.initError;
@@ -256,6 +278,7 @@ let initErrorState = configActiva.initError;
 if (configActiva.isReal) {
   try {
     activeClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { fetch: fetchCRM },
       auth: {
         persistSession: true,
         autoRefreshToken: true

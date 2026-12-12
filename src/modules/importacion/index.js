@@ -58,8 +58,11 @@ async function cargarPapaParse() {
 }
 
 let erroresImportacionActuales = [];
+const ventanasReporte = new Set();
 
 export function limpiarReporteImportacion() {
+    for (const ventana of ventanasReporte) ventana.close();
+    ventanasReporte.clear();
     erroresImportacionActuales = [];
     const preview = globalThis.document?.getElementById('preview-donantes');
     preview?.close?.('cancel');
@@ -118,6 +121,7 @@ export async function exportarExcel(tipo) {
             datos = ordenarDonantes(filtrarDonantes(store.globalDonantes || [], criterios), orden);
         } else {
             const res = await donantesService.listarFiltradosCompletos(criterios, orden);
+            if (epoch !== getSesionEpoch()) return;
             if (res?.error) {
                 const info = clasificarErrorSupabase(res.error);
                 return mostrarNotificacion('peligro', info.titulo, info.mensaje);
@@ -131,6 +135,7 @@ export async function exportarExcel(tipo) {
             store.tasasCambio,
             store.globalDonantes
         );
+        if (epoch !== getSesionEpoch()) return;
         if (res?.error) {
             const info = clasificarErrorSupabase(res.error);
             return mostrarNotificacion('peligro', info.titulo, info.mensaje);
@@ -182,12 +187,14 @@ export async function exportarExcel(tipo) {
 
     try {
         const x = await cargarXLSX();
+        if (epoch !== getSesionEpoch()) return;
         const libro = construirLibroExcel(nombreHoja, filas, anchos, x);
         if (!libro) {
             mostrarNotificacion('peligro', 'Error de Exportación', 'No se pudo generar el libro de Excel.');
             return;
         }
         if (!await permiteDescargarInforme(epoch)) {
+            if (epoch !== getSesionEpoch()) return false;
             mostrarNotificacion('peligro', 'Acceso denegado', 'Verifica tu sesión y los permisos de exportación.');
             return false;
         }
@@ -196,6 +203,7 @@ export async function exportarExcel(tipo) {
             mostrarNotificacion('exito', 'Exportación Completa', `Se exportaron ${filas.length} registros de ${tipo} correctamente.`);
         }
     } catch (err) {
+        if (epoch !== getSesionEpoch()) return;
         console.error('Error al cargar librería Excel para exportar:', err);
         mostrarNotificacion('peligro', 'Error de Exportación', 'No se pudo cargar la librería de exportación a Excel.');
     }
@@ -727,6 +735,7 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado, r
             return { ...donante, id };
         }));
 
+        verificarSesion();
         erroresImportacionActuales = errores;
 
         if (payload.length === 0) {
@@ -749,6 +758,7 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado, r
         const resInsert = pendientes.length ? await donantesService.insertar(pendientes) : null;
         verificarSesion();
         const confirmados = await consultarIds(supabaseClient, 'donantes', ids);
+        verificarSesion();
         const donantesInsertados = Array.isArray(resInsert?.data) ? resInsert.data : (resInsert?.data ? [resInsert.data] : []);
 
         if (resInsert?.duplicadosOmitidos?.length) {
@@ -960,7 +970,8 @@ export function cerrarModalReporteErrores() {
     if (modal) modal.classList.add('hidden');
 }
 
-export function descargarReporteErroresTXT() {
+export async function descargarReporteErroresTXT() {
+    if (!await permiteDescargarInforme()) return;
     if (!tienePermiso('exportar_excel') || !erroresImportacionActuales.length) return;
     const contenido = erroresImportacionActuales.map(e => `[Fila ${e.fila}] ${e.causa}: ${e.detalle}`).join('\n');
     const blob = new Blob([contenido], { type: 'text/plain;charset=utf-8' });
@@ -971,7 +982,7 @@ export function descargarReporteErroresTXT() {
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export function abrirReporteEnNuevaVentana() {
+export async function abrirReporteEnNuevaVentana() {
     if (!tienePermiso('exportar_excel') || !erroresImportacionActuales.length) return;
     const win = window.open('', '_blank', 'width=800,height=600');
     if (!win) {
@@ -980,6 +991,12 @@ export function abrirReporteEnNuevaVentana() {
     }
 
     win.opener = null;
+    ventanasReporte.add(win);
+    win.addEventListener('pagehide', () => ventanasReporte.delete(win), { once: true });
+    if (!await permiteDescargarInforme() || win.closed) {
+        win.close();
+        return;
+    }
     const doc = win.document;
     doc.title = 'Reporte de Errores de Importación';
     doc.head.innerHTML = '';

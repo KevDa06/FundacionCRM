@@ -228,7 +228,7 @@ describe('Seguridad Web (AppSec): CORS y gestión segura en Edge Function gestio
         assert.equal(codigo.includes("'Access-Control-Allow-Origin': '*'"), false);
         assert.ok(codigo.includes('"Vary": "Origin"'));
         assert.ok(codigo.includes('http://localhost:5173'));
-        assert.ok(codigo.includes('https://fundacion-crm.vercel.app'));
+        assert.ok(codigo.includes('https://fundacioncrm.vercel.app'));
         assert.ok(codigo.includes('status: 403'));
         assert.ok(codigo.includes('Ya existe una cuenta de autenticación registrada'));
         assert.ok(codigo.includes('ban_duration'));

@@ -205,6 +205,7 @@ export async function generarInformeSeguimientoExcel(obtenerInfoPeriodoSeguimien
 
     try {
         const x = await cargarXLSX();
+        if (epoch !== getSesionEpoch()) return false;
         if (!x || !x.utils) {
             mostrarNotificacion('alerta', 'Exportación no disponible', 'La librería Excel (SheetJS) no está disponible en este momento.');
             return false;
@@ -231,6 +232,7 @@ export async function generarInformeSeguimientoExcel(obtenerInfoPeriodoSeguimien
 
         const nombreArchivo = generarNombreArchivoSeguimiento(infoPeriodo);
         if (!await permiteDescargarInforme(epoch)) {
+            if (epoch !== getSesionEpoch()) return false;
             mostrarNotificacion('peligro', 'Acceso denegado', 'Verifica tu sesión y los permisos de exportación.');
             return false;
         }
@@ -248,6 +250,7 @@ export async function generarInformeSeguimientoExcel(obtenerInfoPeriodoSeguimien
         mostrarNotificacion('exito', 'Informe Generado', `Se descargó el informe de ${infoPeriodo.descripcion} correctamente.`);
         return true;
     } catch (err) {
+        if (epoch !== getSesionEpoch()) return false;
         console.error('Error al generar informe de seguimiento:', err);
         mostrarNotificacion(
             'peligro',

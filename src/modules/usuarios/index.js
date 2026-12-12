@@ -1,6 +1,7 @@
 /**
  * Módulo de Gestión de Usuarios y Roles (Panel de Administrador)
  */
+import { getSesionEpoch } from '../../services/auth.js';
 import { validarNuevaPassword } from '../../utils/credenciales.js';
 import * as usuariosService from '../../services/usuariosService.js';
 import { getUsuarioActual, tienePermiso, puedeModificarUsuario, esUsuarioOcultoCRM } from '../../utils/permissions.js';
@@ -18,6 +19,7 @@ import {
 
 let listaUsuariosGlobal = [];
 let consultaUsuariosSeq = 0;
+let avisoPendiente;
 
 export function setListaUsuarios(lista) {
     listaUsuariosGlobal = Array.isArray(lista) ? lista.filter(u => !esUsuarioOcultoCRM(u)) : [];
@@ -28,6 +30,7 @@ export function getListaUsuarios() {
 }
 
 export function limpiarListaUsuarios() {
+    clearTimeout(avisoPendiente);
     consultaUsuariosSeq++;
     listaUsuariosGlobal = [];
 }
@@ -324,6 +327,7 @@ export function abrirModalNuevoUsuario() {
 }
 
 export async function guardarUsuario() {
+    const epoch = getSesionEpoch();
     if (!tienePermiso('administrar_usuarios')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'No tienes autorización para registrar usuarios.');
         return;
@@ -379,6 +383,7 @@ export async function guardarUsuario() {
 
     try {
         const { error } = await usuariosService.crearUsuario({ nombre, documento, password, rol });
+        if (epoch !== getSesionEpoch()) return;
         if (error) {
             mostrarNotificacion('peligro', error.titulo || 'Error al crear', error.mensaje);
             if (error.codigo === 'PARCIAL') await cargarYRenderizarUsuarios();
@@ -389,6 +394,7 @@ export async function guardarUsuario() {
         mostrarNotificacion('exito', 'Usuario Creado', 'Se habilitó la nueva cuenta.');
         await cargarYRenderizarUsuarios();
     } catch (err) {
+        if (epoch !== getSesionEpoch()) return;
         console.error('Error inesperado al crear usuario:', err);
         mostrarNotificacion('peligro', 'Error Inesperado', 'Error al procesar la solicitud.');
     } finally {
@@ -433,6 +439,7 @@ export function abrirModalCambiarRol(id, nombre, documento, rolActual) {
 }
 
 export async function confirmarCambiarRol() {
+    const epoch = getSesionEpoch();
     if (!tienePermiso('administrar_usuarios')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Solo administradores pueden modificar roles.');
         return;
@@ -471,6 +478,7 @@ export async function confirmarCambiarRol() {
     try {
         const ejecutar = version => usuariosService.cambiarRolUsuario(id, nuevoRol, version);
         const { error } = await ejecutar(target.updated_at);
+        if (epoch !== getSesionEpoch()) return;
         if (error) {
             await informarCambioPendiente(error, ejecutar, 'rol');
             return;
@@ -480,6 +488,7 @@ export async function confirmarCambiarRol() {
         mostrarNotificacion('exito', 'Rol Actualizado', `El rol del usuario ha sido cambiado a ${nuevoRol}.`);
         await cargarYRenderizarUsuarios();
     } catch (err) {
+        if (epoch !== getSesionEpoch()) return;
         console.error('Error al cambiar rol:', err);
         mostrarNotificacion('peligro', 'Error Inesperado', 'No se pudo actualizar el rol.');
     } finally {
@@ -528,6 +537,7 @@ export function abrirModalCambiarPassword(id, nombre, documento) {
 }
 
 export async function confirmarCambiarPassword() {
+    const epoch = getSesionEpoch();
     if (!tienePermiso('administrar_usuarios')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Solo administradores pueden restablecer contraseñas.');
         return;
@@ -574,6 +584,7 @@ export async function confirmarCambiarPassword() {
 
     try {
         const { error } = await usuariosService.cambiarPasswordUsuario(id, nuevaPassword, target.updated_at);
+        if (epoch !== getSesionEpoch()) return;
         if (error) {
             mostrarNotificacion('peligro', error.titulo || 'Error al actualizar', error.mensaje);
             return;
@@ -582,6 +593,7 @@ export async function confirmarCambiarPassword() {
         cerrarModal('modal-cambiar-password');
         mostrarNotificacion('exito', 'Contraseña Actualizada', 'La nueva contraseña ha sido establecida exitosamente.');
     } catch (err) {
+        if (epoch !== getSesionEpoch()) return;
         console.error('Error al cambiar contraseña:', err);
         mostrarNotificacion('peligro', 'Error Inesperado', 'No se pudo actualizar la contraseña.');
     } finally {
@@ -599,15 +611,19 @@ export async function confirmarCambiarPassword() {
 // Ofrecer un solo reintento explícito del mismo objetivo, nunca invertir
 // el estado recién leído. El servidor revalida sesión, jerarquía y versión.
 async function informarCambioPendiente(error, ejecutar, campo) {
+    const epoch = getSesionEpoch();
     await cargarYRenderizarUsuarios();
+    if (epoch !== getSesionEpoch()) return;
     if (!error.version) {
         mostrarNotificacion('peligro', error.titulo, error.mensaje);
         return;
     }
     // Dejar cerrar el diálogo anterior antes de reutilizar la confirmación.
-    setTimeout(() => mostrarNotificacion('peligro', error.titulo,
+    clearTimeout(avisoPendiente);
+    avisoPendiente = setTimeout(() => mostrarNotificacion('peligro', error.titulo,
         error.mensaje + ' ¿Reintentar el mismo cambio de ' + campo + '?', async () => {
             const resultado = await ejecutar(error.version);
+            if (epoch !== getSesionEpoch()) return;
             if (resultado.error) {
                 mostrarNotificacion('peligro', resultado.error.titulo, resultado.error.mensaje);
             } else {
@@ -619,6 +635,7 @@ async function informarCambioPendiente(error, ejecutar, campo) {
 }
 
 export function alternarEstadoUsuario(id, estaActivo, nombre) {
+    const epoch = getSesionEpoch();
     if (!tienePermiso('administrar_usuarios')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Solo administradores pueden cambiar el estado de usuarios.');
         return;
@@ -646,6 +663,7 @@ export function alternarEstadoUsuario(id, estaActivo, nombre) {
             try {
                 const ejecutar = version => usuariosService.cambiarEstadoUsuario(id, nuevoEstado, version);
                 const { error } = await ejecutar(target.updated_at);
+                if (epoch !== getSesionEpoch()) return;
                 if (error) {
                     await informarCambioPendiente(error, ejecutar, 'estado');
                     return;
@@ -654,6 +672,7 @@ export function alternarEstadoUsuario(id, estaActivo, nombre) {
                 mostrarNotificacion('exito', 'Estado Actualizado', `La cuenta de ${nombre} ha sido ${nuevoEstado ? 'activada' : 'desactivada'}.`);
                 await cargarYRenderizarUsuarios();
             } catch (err) {
+                if (epoch !== getSesionEpoch()) return;
                 console.error('Error al cambiar estado de usuario:', err);
                 mostrarNotificacion('peligro', 'Error Inesperado', 'No se pudo actualizar el estado del usuario.');
             }

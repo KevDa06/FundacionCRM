@@ -2,6 +2,7 @@
  * Módulo Donaciones
  * Registro, actualización y auditoría de transacciones financieras de recaudación, recibos e impresión.
  */
+import { getSesionEpoch, permiteDescargarInforme } from '../../services/auth.js';
 import { rotularFila } from '../../components/table.js';
 import { store } from '../../state/store.js';
 import * as donacionesService from '../../services/donacionesService.js';
@@ -108,6 +109,10 @@ export function limpiarBusquedaDonaciones() {
 
 export function resetearPaginacionDonaciones() {
     consultaDonacionesSeq++;
+    comboboxOpcionesActuales = [];
+    comboboxOpcionesFiltradas = [];
+    comboboxIndiceActivo = -1;
+    comboboxAbierto = false;
     paginaActualDonaciones = 1;
 }
 
@@ -587,6 +592,7 @@ export function abrirModalDonacion(id = null, preselectedDonanteId = null) {
 }
 
 export async function guardarDonacion() {
+    const epoch = getSesionEpoch();
     if (store.editandoDonacionId ? !tienePermiso('editar_donaciones') : !tienePermiso('crear_donaciones')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'No cuentas con los permisos requeridos para registrar o modificar donaciones.');
         return;
@@ -691,6 +697,7 @@ export async function guardarDonacion() {
     try {
         if (store.editandoDonacionId) {
             const { error } = await donacionesService.actualizar(store.editandoDonacionId, payload);
+            if (epoch !== getSesionEpoch()) return;
             if (error) {
                 const infoError = clasificarErrorSupabase(error);
                 return mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
@@ -699,6 +706,7 @@ export async function guardarDonacion() {
             mostrarNotificacion('exito', 'Donación Actualizada', 'Los cambios han sido guardados correctamente en la base de datos.');
         } else {
             const { error } = await donacionesService.insertar([payload]);
+            if (epoch !== getSesionEpoch()) return;
             if (error) {
                 const infoError = clasificarErrorSupabase(error);
                 return mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
@@ -711,6 +719,7 @@ export async function guardarDonacion() {
             await window.cargarDatosSupabase();
         }
     } catch (err) {
+        if (epoch !== getSesionEpoch()) return;
         const infoError = clasificarErrorSupabase(err);
         mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
     } finally {
@@ -726,6 +735,7 @@ export async function guardarDonacion() {
 }
 
 export function confirmarEliminarDonacion(id) {
+    const epoch = getSesionEpoch();
     if (!tienePermiso('eliminar_donaciones')) {
         mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para eliminar donaciones.');
         return;
@@ -738,10 +748,12 @@ export function confirmarEliminarDonacion(id) {
             store.totalDonacionesBD = Math.max(0, (Number(store.totalDonacionesBD) || store.globalDonaciones.length + 1) - 1);
 
             await renderizarTablaDonaciones();
+            if (epoch !== getSesionEpoch()) return;
             actualizarKPIs();
             renderizarGraficos();
 
             const { error } = await donacionesService.eliminar(id);
+            if (epoch !== getSesionEpoch()) return;
             if (error) {
                 const info = clasificarErrorSupabase(error);
                 mostrarNotificacion('peligro', info.titulo, info.mensaje);
@@ -750,6 +762,7 @@ export function confirmarEliminarDonacion(id) {
                 mostrarNotificacion('exito', 'Transacción Eliminada', 'Se borró la donación de la base de datos.');
             }
         } catch (err) {
+            if (epoch !== getSesionEpoch()) return;
             const info = clasificarErrorSupabase(err);
             mostrarNotificacion('peligro', info.titulo, info.mensaje);
             if (window.cargarDatosSupabase) await window.cargarDatosSupabase();
@@ -1098,7 +1111,8 @@ export async function renderizarTablaDonaciones() {
     });
 }
 
-export function imprimirRecibo(id) {
+export async function imprimirRecibo(id) {
+    if (!await permiteDescargarInforme(getSesionEpoch(), 'ver_donaciones')) return;
     const d = store.globalDonaciones.find(x => x.id === id);
     if (!d) return;
     const donante = store.globalDonantes.find(x => x.id === d.donante_id);

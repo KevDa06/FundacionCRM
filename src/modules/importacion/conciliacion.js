@@ -22,25 +22,42 @@ export async function consultarIds(cliente, tabla, ids) {
     return encontrados;
 }
 
-export async function guardarDonacionesImportadas(cliente, filas, verificarSesion = () => {}) {
-    const lote = await Promise.all(filas.map(async fila => ({
-        ...fila, id: await idImportacion('donacion-v1', camposIdentidadDonacion(fila))
-    })));
-    const unicas = [...new Map(lote.map(fila => [fila.id, fila])).values()];
-    const ids = unicas.map(fila => fila.id);
+export async function guardarDonacionesImportadas(cliente, filas, lote, verificarSesion = () => {}) {
+    const vistos = new Set();
+    const preparadas = [];
+    for (const { fila, payload } of filas) {
+        const id = await idImportacion('donacion-v2', [lote.origen, fila]);
+        const anterior = await idImportacion('donacion-v1', camposIdentidadDonacion(payload));
+        preparadas.push({ datos: { ...payload, id }, anterior: vistos.has(anterior) ? null : anterior });
+        vistos.add(anterior);
+    }
     verificarSesion();
-    const previas = await consultarIds(cliente, 'donaciones', ids);
-    const pendientes = unicas.filter(fila => !previas.has(fila.id));
+    const coincidencias = await consultarIds(cliente, 'donaciones', [...vistos]);
+    if (coincidencias.size && !['reanudar', 'nuevo'].includes(lote.modoAnterior)) {
+        const error = new Error('Selecciona cómo tratar las coincidencias de importaciones anteriores.');
+        error.code = 'IMPORTACION_ANTERIOR';
+        throw error;
+    }
+    const datos = preparadas.map(({ datos, anterior }) =>
+        lote.modoAnterior === 'reanudar' && coincidencias.has(anterior) ? { ...datos, id: anterior } : datos);
+    return guardarFilasImportadas(cliente, 'donaciones', datos, verificarSesion);
+}
+
+export async function guardarFilasImportadas(cliente, tabla, filas, verificarSesion = () => {}) {
+    const ids = filas.map(fila => fila.id);
+    verificarSesion();
+    const previas = await consultarIds(cliente, tabla, ids);
+    const pendientes = filas.filter(fila => !previas.has(fila.id));
     if (!pendientes.length) return { confirmadas: previas.size, nuevas: 0 };
 
     verificarSesion();
     try {
-        const { error } = await cliente.from('donaciones').insert(pendientes);
+        const { error } = await cliente.from(tabla).insert(pendientes);
         if (error) throw error;
-        return { confirmadas: unicas.length, nuevas: pendientes.length };
+        return { confirmadas: filas.length, nuevas: pendientes.length };
     } catch (error) {
         verificarSesion();
-        const confirmadas = await consultarIds(cliente, 'donaciones', ids);
+        const confirmadas = await consultarIds(cliente, tabla, ids);
         if (confirmadas.size !== ids.length) throw error;
         return { confirmadas: confirmadas.size, nuevas: null };
     }

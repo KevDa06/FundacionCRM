@@ -332,8 +332,7 @@ export const insertar = (payload) => {
 
 export const actualizar = (id, payload) => {
     const saneado = sanearDatosDonacion(payload);
-    return supabaseClient.from('donaciones').update(saneado).eq('id', id);
+    return supabaseClient.from('donaciones').update(saneado).eq('id', id).select('id').single();
 };
 
 export const eliminar = (id) => supabaseClient.from('donaciones').delete().eq('id', id).select('id').single();
-export const eliminarPorDonante = (donanteId) => supabaseClient.from('donaciones').delete().eq('donante_id', donanteId);

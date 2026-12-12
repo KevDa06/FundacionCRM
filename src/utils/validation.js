@@ -248,6 +248,6 @@ export function validarHojaImportada(hoja, xlsx) {
 }
 
 export function csvConErrores(resultado) {
-    return Boolean(resultado.meta?.truncated || resultado.errors?.length ||
+    return Boolean(resultado.meta?.fields?.length > 128 || resultado.meta?.truncated || resultado.errors?.length ||
         Object.keys(resultado.meta?.renamedHeaders || {}).length);
 }

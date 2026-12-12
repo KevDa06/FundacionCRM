@@ -1,3 +1,4 @@
+import { verificarContenedorExcel } from '../../utils/limitesExcel.js';
 import { camposIdentidadDonacion, consultarIds, guardarDonacionesImportadas, idImportacion } from './conciliacion.js';
 import { getSesionEpoch } from '../../services/auth.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
@@ -52,39 +53,22 @@ function normalize(value) {
 }
 
 function crearIndiceDonantes(donantes = []) {
-    const porIdentificador = new Map();
-    const porNombre = new Map();
-
-    const registrar = (d) => {
-        if (!d) return;
-        [d.id, d.documento, d.correo].filter(Boolean).forEach(val => {
-            const k = normalize(val);
-            if (k && !porIdentificador.has(k)) porIdentificador.set(k, d);
-        });
-        if (d.nombre) {
-            const kn = normalize(d.nombre);
-            if (kn && !porNombre.has(kn)) porNombre.set(kn, d);
+    const campos = ['id', 'documento', 'correo', 'nombre'];
+    const indices = Object.fromEntries(campos.map(campo => [campo, new Map()]));
+    const clave = (campo, dato) => campo === 'nombre' ? normalize(dato) : String(dato).trim().toLowerCase();
+    const registrar = donante => {
+        for (const campo of campos) {
+            if (!donante?.[campo]) continue;
+            const indice = indices[campo];
+            const llave = clave(campo, donante[campo]);
+            if (!llave) continue;
+            const previo = indice.get(llave);
+            if (previo === undefined) indice.set(llave, donante);
+            else if (previo?.id !== donante.id) indice.set(llave, null);
         }
     };
-
     donantes.forEach(registrar);
-    return { porIdentificador, porNombre, registrar };
-}
-
-function findDonante(value, indiceDonantes) {
-    if (!value) return null;
-    const needle = normalize(value);
-    if (!needle) return null;
-
-    if (Array.isArray(indiceDonantes)) {
-        const match = indiceDonantes.find(d =>
-            [d.id, d.documento, d.correo].filter(Boolean).some(v => normalize(v) === needle)
-        );
-        if (match) return match;
-        return indiceDonantes.find(d => d.nombre && normalize(d.nombre) === needle) || null;
-    }
-
-    return indiceDonantes.porIdentificador.get(needle) || indiceDonantes.porNombre.get(needle) || null;
+    return { registrar, buscar: (campo, valor) => indices[campo].get(clave(campo, valor)) };
 }
 
 function rowToPayload(row, indiceDonantes, existing, seen, donantesNuevosPendientes) {
@@ -150,10 +134,13 @@ function rowToPayload(row, indiceDonantes, existing, seen, donantesNuevosPendien
     }
 
     const rawDonante = rawDonanteId || rawDocumento || rawCorreo || rawNombre;
-    let donante = findDonante(rawDonante, indiceDonantes) ||
-        findDonante(rawDocumento, indiceDonantes) ||
-        findDonante(rawCorreo, indiceDonantes) ||
-        findDonante(rawNombre, indiceDonantes);
+    const identidad = rawDonanteId ? ['id', rawDonanteId] : rawDocumento ? ['documento', rawDocumento]
+        : rawCorreo ? ['correo', rawCorreo] : ['nombre', rawNombre];
+    let donante = indiceDonantes.buscar(...identidad);
+    if (donante === null || (rawDonanteId && !donante) ||
+        (rawDocumento && donante?.documento && donante.documento.toLowerCase() !== rawDocumento.toLowerCase())) {
+        return { payload: null, errors: ['La identidad del donante es ambigua o no coincide. Revisa el ID y el documento.'], warnings: [] };
+    }
     let nuevoDonanteProvisional = null;
 
     if (!donante) {
@@ -202,9 +189,7 @@ function rowToPayload(row, indiceDonantes, existing, seen, donantesNuevosPendien
 
     const fingerprint = JSON.stringify(camposIdentidadDonacion(payload));
     const duplicate = existing.has(fingerprint) || seen.has(fingerprint);
-    if (duplicate) {
-        return { payload: null, errors: ['Posible donación duplicada.'], warnings };
-    }
+    if (duplicate) warnings.push('Coincide con otra donación. Verifica si son aportes distintos.');
     seen.add(fingerprint);
 
     if (nuevoDonanteProvisional) {
@@ -341,12 +326,15 @@ export function initImportacionDonaciones(config) {
         }
         const file = event.target.files?.[0];
         if (!file) return;
+        const sesion = getSesionEpoch();
         try {
             const rows = await readFile(file);
+            if (sesion !== getSesionEpoch() || !tienePermiso('importar_donaciones')) return;
             const { valid, errors, missing } = validateRows(rows, cfg.getDonantes?.(), cfg.getDonaciones?.());
             if (missing.length) throw new Error(`Faltan columnas obligatorias: ${missing.join(', ')}`);
             renderPreview(valid, errors);
         } catch {
+            if (sesion !== getSesionEpoch()) return;
             cfg.mostrarNotificacion?.('peligro', 'Archivo inválido', 'Comprueba las columnas, el límite de 10 MiB y que el archivo contenga valores sin fórmulas.');
         } finally {
             input.value = '';
@@ -406,6 +394,7 @@ async function readFile(file) {
     if (['xlsx','xls'].includes(ext)) {
         const buffer = await file.arrayBuffer();
         const x = await cargarXLSX();
+        await verificarContenedorExcel(buffer, file.name);
         const book = x.read(buffer, { ...OPCIONES_LECTURA_EXCEL });
         const sheet = book.Sheets[book.SheetNames[0]];
         validarHojaImportada(sheet, x);
@@ -548,6 +537,8 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
 
     importacionEnCurso = true;
     const lote = current;
+    const referencia = globalThis.document?.getElementById('referencia-lote-donaciones')?.value?.trim() || '';
+    const modoAnterior = globalThis.document?.getElementById('modo-donaciones-anteriores')?.value || '';
     const donantesNuevos = nuevosDonantesPendientes;
     const sesion = getSesionEpoch();
     const verificarSesion = () => {
@@ -608,17 +599,21 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
                     donacionesHuerfanas++;
                     continue;
                 }
-                allPayloads.push({ ...p, donante_id: resolvedId });
+                allPayloads.push({ fila: item.row, payload: { ...p, donante_id: resolvedId } });
             } else {
-                allPayloads.push(p);
+                allPayloads.push({ fila: item.row, payload: p });
             }
         }
 
-        if (allPayloads.length === 0) {
-            throw new Error('No se pudieron vincular los donantes de las donaciones seleccionadas.');
+        if (donacionesHuerfanas > 0) {
+            const error = new Error('Hay filas sin donante confirmado. Revisa la vista previa antes de reintentar.');
+            error.code = 'DONANTES_SIN_CONFIRMAR';
+            throw error;
         }
 
-        const resultado = await guardarDonacionesImportadas(supabaseClient, allPayloads, verificarSesion);
+        const origen = await idImportacion('archivo-donaciones-v2', [lote.fuente, referencia]);
+        const resultado = await guardarDonacionesImportadas(supabaseClient, allPayloads,
+            { origen, modoAnterior }, verificarSesion);
         verificarSesion();
         if (textoProgreso) textoProgreso.textContent = String(resultado.confirmadas);
         const rechazadas = lote.errors.length + donacionesHuerfanas;
@@ -638,6 +633,11 @@ export async function importValidRows({ supabaseClient, getDonaciones: _getDonac
         console.error('Error en importación de donaciones:', error);
         const infoError = clasificarErrorSupabase(error);
         if (current === lote && getSesionEpoch() === sesion) {
+            if (error.code === 'IMPORTACION_ANTERIOR' || error.code === 'DONANTES_SIN_CONFIRMAR') {
+                mostrarNotificacion?.('alerta', 'Importación pendiente', error.message);
+                if (error.code === 'IMPORTACION_ANTERIOR') globalThis.document?.getElementById('modo-donaciones-anteriores')?.focus();
+                return;
+            }
             mostrarNotificacion?.('peligro', infoError.titulo || 'Error de Importación',
                 (infoError.mensaje || 'No se pudo completar la importación.') +
                 ' Cuando vuelva la conexión, reintenta con el mismo archivo para confirmar lo guardado.');
@@ -660,6 +660,10 @@ export function resetearEstadoImportacionDonaciones() {
     if (typeof document !== 'undefined') {
         const modal = document.getElementById('modal-importar-donaciones');
         if (modal) modal.classList.add('hidden');
+        for (const id of ['referencia-lote-donaciones', 'modo-donaciones-anteriores']) {
+            const campo = document.getElementById(id);
+            if (campo) campo.value = '';
+        }
         const input = document.getElementById('input-importar-donaciones');
         if (input) input.value = '';
         const tbody = document.getElementById('tbody-preview-import-donaciones');
@@ -675,4 +679,5 @@ export function resetearEstadoImportacionDonaciones() {
 
 function closeModal() {
     resetearEstadoImportacionDonaciones();
+    globalThis.document?.getElementById('btn-seleccionar-importacion-donaciones')?.focus?.();
 }

@@ -2,6 +2,7 @@
  * Controlador de Sincronización de Datos y Métricas Globales (FundaciónCRM)
  * Coordina la obtención de registros remotos, mapeo relacional en memoria y refresco de estado.
  */
+import { getSesionEpoch } from '../services/auth.js';
 import { store } from '../state/store.js';
 import { STORAGE_KEYS } from '../config/constants.js';
 import { supabaseInitError, isMockActive } from '../services/supabase.js';
@@ -27,6 +28,7 @@ import { getSubTabAlertasActiva } from './navigation.js';
  * Carga todos los datos maestros desde Supabase o el Mock Client local
  */
 export async function cargarDatosSupabase() {
+    const sesion = getSesionEpoch();
     setSkeletonKPIs(true);
     try {
         if (supabaseInitError) {
@@ -49,16 +51,16 @@ export async function cargarDatosSupabase() {
         const [resDonantes, resDonaciones, resRecordatorios] = await Promise.all([
             donantesService.listarTodos(),
             donacionesService.listarTodos(),
-            recordatoriosService.listarTodos()
+            recordatoriosService.listarTodos({ incluirDonante: false })
         ]);
 
+        if (sesion !== getSesionEpoch()) return;
         const { data: donantes, error: errDonantes } = resDonantes || {};
         if (errDonantes) throw errDonantes;
-        store.globalDonantes = donantes || [];
-        store.totalDonantesBD = store.globalDonantes.length;
-
         const { data: donaciones, error: errDonaciones } = resDonaciones || {};
         if (errDonaciones) throw errDonaciones;
+        store.globalDonantes = donantes || [];
+        store.totalDonantesBD = store.globalDonantes.length;
         store.globalDonaciones = donaciones || [];
         store.totalDonacionesBD = store.globalDonaciones.length;
 
@@ -120,6 +122,7 @@ export async function cargarDatosSupabase() {
             }
         }
     } catch (err) {
+        if (sesion !== getSesionEpoch()) return;
         console.error('Error al sincronizar Supabase:', err);
         const statusEl = typeof document !== 'undefined' ? document.getElementById('status-db') : null;
         if (statusEl) {
@@ -132,7 +135,7 @@ export async function cargarDatosSupabase() {
         const infoError = clasificarErrorSupabase(err);
         mostrarNotificacion('peligro', infoError.titulo, infoError.mensaje);
     } finally {
-        setSkeletonKPIs(false);
+        if (sesion === getSesionEpoch()) setSkeletonKPIs(false);
     }
 }
 

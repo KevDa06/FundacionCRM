@@ -1401,6 +1401,19 @@
 
             <div class="p-6 flex-1 min-h-0 flex flex-col bg-white gap-4 modal-scroll-body">
                 <input type="file" id="input-importar-donaciones" accept=".csv,.xlsx,.xls" class="hidden">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="text-sm">Referencia del lote (opcional)
+                        <input id="referencia-lote-donaciones" class="ui-input w-full" maxlength="80" aria-describedby="ayuda-lote-donaciones">
+                        <span id="ayuda-lote-donaciones" class="text-xs text-slate-600">Usa la misma referencia al reintentar. Para un lote distinto con contenido idéntico, usa otra referencia.</span>
+                    </label>
+                    <label class="text-sm">Coincidencias con importaciones anteriores
+                        <select id="modo-donaciones-anteriores" class="ui-select w-full">
+                            <option value="">Preguntar si hay coincidencias</option>
+                            <option value="reanudar">Contar una coincidencia por aporte como ya importada</option>
+                            <option value="nuevo">Registrar este lote como nuevo</option>
+                        </select>
+                    </label>
+                </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] shrink-0 overflow-hidden">
                     <div class="p-4">

@@ -19,3 +19,11 @@ Antes de recopilar datos, documentar la finalidad, necesidad, interés superior 
 - **Incidente.** Comunicar a [responsable] por [canal], contener, conservar evidencia mínima, evaluar titulares y datos afectados, y decidir las notificaciones aplicables. Registrar cronología, medidas, recuperación y cierre. Verificar requisitos de la SIC y aplicabilidad del RNBD.
 
 Quedan por aprobar el responsable institucional, los canales, las finalidades y bases aplicables, la evidencia de autorización, el procedimiento para menores, las políticas de conservación y los contratos o mecanismos aplicables a encargados y transferencias. Revisar el inventario técnico de [Bloque B](bloque-b.md).
+
+### Evidencia de autorización y representación
+
+El CRM permite identificar registros y conserva auditoría de algunas operaciones. Su esquema no acredita el texto aceptado, el acto de autorización ni el vínculo de representación legal. Las notas y el rol de beneficiario no deben usarse como prueba.
+
+La opción inicial es un registro institucional con acceso restringido y evidencia custodiada fuera del CRM, referenciada por identificador interno. Debe permitir localizar la versión del aviso o política entregada, finalidades, forma y fecha de manifestación y soporte cuando corresponda. Para menores, documentar la intervención del representante, verificación de su calidad y participación del menor cuando proceda. Revisar con asesoría jurídica qué soporte es necesario y dónde se guarda. Evitar copias de documentos si la evidencia necesaria puede conservarse con menos datos.
+
+Una integración futura podría consultar el estado o una referencia de esa evidencia sin duplicar los soportes. Antes de añadir campos o accesos, la fundación debe aprobar finalidad, fuente, responsable, control de acceso y procedimiento para rectificación o retiro.

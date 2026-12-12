@@ -16,6 +16,7 @@ import {
 } from '../../components/ui/helpers.js';
 
 let listaUsuariosGlobal = [];
+let consultaUsuariosSeq = 0;
 
 export function setListaUsuarios(lista) {
     listaUsuariosGlobal = Array.isArray(lista) ? lista.filter(u => !esUsuarioOcultoCRM(u)) : [];
@@ -26,6 +27,7 @@ export function getListaUsuarios() {
 }
 
 export function limpiarListaUsuarios() {
+    consultaUsuariosSeq++;
     listaUsuariosGlobal = [];
 }
 
@@ -131,6 +133,7 @@ export async function cargarYRenderizarUsuarios() {
         return;
     }
 
+    const reqId = ++consultaUsuariosSeq;
     const tbody = document.getElementById('tbody-usuarios');
     if (tbody) {
         if (typeof document?.createDocumentFragment === 'function' && typeof tbody.appendChild === 'function') {
@@ -142,6 +145,7 @@ export async function cargarYRenderizarUsuarios() {
 
     try {
         const respuesta = await usuariosService.listarUsuarios();
+        if (reqId !== consultaUsuariosSeq) return;
         const data = Array.isArray(respuesta) ? respuesta : (respuesta?.data || []);
         const error = Array.isArray(respuesta) ? null : respuesta?.error;
         if (error) {
@@ -155,6 +159,7 @@ export async function cargarYRenderizarUsuarios() {
         listaUsuariosGlobal = Array.isArray(data) ? data.filter(u => !esUsuarioOcultoCRM(u)) : [];
         filtrarTablaUsuarios();
     } catch (err) {
+        if (reqId !== consultaUsuariosSeq) return;
         console.error('Error al listar usuarios:', err);
         if (tbody) {
             tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-danger font-medium">Error inesperado al cargar la lista de usuarios.</td></tr>`;

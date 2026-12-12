@@ -428,11 +428,11 @@ export async function cerrarSesion(opciones) {
     avanzarSesionEpoch();
     limpiarUsuarioActual();
     try {
-        await supabaseClient.auth.signOut(opciones);
-    } catch (e) {
-        console.error('Error al cerrar sesión:', e);
+        const resultado = await supabaseClient.auth.signOut(opciones);
+        return !resultado?.error;
+    } catch {
+        return false;
     }
-    limpiarUsuarioActual();
 }
 
 

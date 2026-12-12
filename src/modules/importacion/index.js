@@ -61,7 +61,10 @@ let erroresImportacionActuales = [];
 
 export function limpiarReporteImportacion() {
     erroresImportacionActuales = [];
-    globalThis.document?.getElementById('preview-donantes')?.close?.('cancel');
+    const preview = globalThis.document?.getElementById('preview-donantes');
+    preview?.close?.('cancel');
+    preview?.querySelector?.('tbody')?.replaceChildren();
+    preview?.querySelector?.('#resumen-preview')?.replaceChildren();
     if (typeof document !== 'undefined') document.getElementById('modal-reporte-errores')?.replaceChildren?.();
 }
 

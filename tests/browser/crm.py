@@ -1,4 +1,5 @@
 """Pruebas de interfaz contra un build local VITE_ENABLE_MOCK=true, sin servicios externos."""
+import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -7,12 +8,24 @@ VIEWS = ('dashboard', 'donantes', 'donaciones', 'seguimiento', 'cumpleanos',
          'alertas', 'herramientas', 'usuarios', 'auditoria')
 
 
+def serve_local(route):
+    if not route.request.url.startswith(ORIGIN + '/'):
+        return route.abort()
+    if route.request.resource_type != 'document':
+        return route.continue_()
+    config = json.loads(Path('vercel.json').read_text())
+    headers = {h['key']: h['value'] for h in config['headers'][0]['headers']}
+    response = route.fetch(max_redirects=0)
+    route.fulfill(response=response, headers={**response.headers, **headers})
+
+
 def page_for(browser):
     page = browser.new_page(locale='es-CO', reduced_motion='reduce',
                             viewport={'width': 1366, 'height': 850})
     page.set_default_timeout(5000)
-    page.route('**/*', lambda route: route.continue_() if
-               route.request.url.startswith(ORIGIN + '/') else route.abort())
+    page.route('**/*', serve_local)
+    page.add_init_script('''window.violacionesCsp = [];
+        document.addEventListener('securitypolicyviolation', e => window.violacionesCsp.push(e.effectiveDirective))''')
     page.goto(ORIGIN)
     expect(page.locator('#lockscreen-modo-mock')).to_be_visible()
     return page
@@ -47,6 +60,24 @@ def appearance(page):
     page.keyboard.press('Escape')
     page.emulate_media(color_scheme='light')
     expect(root).to_have_attribute('data-theme', 'light')
+
+
+def logout(page):
+    assert page.evaluate('window.violacionesCsp') == []
+    page.click('#header-user-badge')
+    page.click('#btn-cerrar-sesion-header')
+    expect(page.locator('#input-documento')).to_be_focused()
+    expect(page.locator('#input-documento')).to_have_value('')
+    expect(page.locator('#input-password')).to_have_attribute('type', 'password')
+    for selector in ('#detalle-nombre', '#detalle-doc', '#detalle-telefono-contenedor',
+                     '#detalle-correo-contenedor', '#tbody-donantes', '#dashboard-prioridades-lista'):
+        expect(page.locator(selector)).to_be_empty()
+    page.reload()
+    expect(page.locator('#input-documento')).to_be_visible()
+    login(page, 'lector')
+    page.reload()
+    expect(page.locator('#lock-screen')).to_be_hidden()
+    expect(page.locator('#btn-tab-usuarios')).to_be_hidden()
 
 
 def loading_and_errors(browser):
@@ -242,7 +273,7 @@ if __name__ == '__main__':
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path='/usr/bin/chromium')
         page = page_for(browser)
-        for test in (appearance, navigation, operations, imports):
+        for test in (appearance, navigation, operations, imports, logout):
             test(page)
             print(test.__name__, 'OK', flush=True)
         loading_and_errors(browser)

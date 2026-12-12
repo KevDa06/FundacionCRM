@@ -29,6 +29,11 @@ const MODALES_CERRABLES_POR_ORDEN = [
     'modal-detalle-donante'
 ];
 
+export function limpiarEstadoModales() {
+    focusPreviaModal.clear();
+    for (const id of Object.keys(estadosInicialesFormularios)) limpiarEstadoFormulario(id);
+}
+
 export function capturarEstadoInicialFormulario(formId) {
     if (typeof document === 'undefined') return;
     const form = document.getElementById(formId);

@@ -24,7 +24,13 @@ import {
     CLAVES_MOCK_LOCALSTORAGE,
     restablecerDatosLocalesDesdeUI
 } from '../../src/components/dbConfigModal.js';
-import { verificarPassword, limpiarDatosSesion } from '../../src/controllers/session.js';
+import * as usuariosService from '../../src/services/usuariosService.js';
+import * as destinacionesService from '../../src/services/destinacionesService.js';
+import { cargarDestinaciones } from '../../src/modules/destinaciones/index.js';
+import { cargarYRenderizarUsuarios, getListaUsuarios } from '../../src/modules/usuarios/index.js';
+import { cargarYRenderizarAuditoria } from '../../src/modules/auditoria/index.js';
+import * as toast from '../../src/components/toast.js';
+import { cerrarSesion, hayBloqueoLocal, verificarPassword, limpiarDatosSesion } from '../../src/controllers/session.js';
 import { renderizarTablaRecordatorios } from '../../src/modules/retencion/recordatorios.js';
 import { mostrarModalResumenInicio, cambiarTabResumen } from '../../src/modules/retencion/resumenModal.js';
 import { setListaAuditoria, renderizarTablaAuditoria, getListaAuditoria } from '../../src/modules/auditoria/index.js';
@@ -224,6 +230,62 @@ describe('Regresiones de Endurecimiento, Integridad y Rendimiento', () => {
             }
             expect(storage.getItem('otra_clave_no_relacionada')).toBe('conservar');
             expect(reloadMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('bloquea antes de la respuesta de Auth y conserva el bloqueo si falla la red', async () => {
+            const lock = crearElementoMock('lock-screen');
+            lock.classList.add('hidden');
+            const documento = crearElementoMock('input-documento', 'sintetico');
+            const boton = crearElementoMock('btn-desbloquear-crm');
+            const elementos = [lock, documento, boton];
+            globalThis.document = {
+                getElementById: id => elementos.find(el => el.id === id) || null,
+                querySelectorAll: () => []
+            };
+            globalThis.localStorage = crearStorageMock();
+            const aviso = vi.spyOn(toast, 'mostrarNotificacion').mockImplementation(() => {});
+            const red = Promise.withResolvers();
+            const salir = vi.spyOn(supabaseClient.auth, 'signOut').mockReturnValue(red.promise);
+            const inicio = vi.spyOn(supabaseClient.auth, 'signInWithPassword');
+            store.globalDonantes = [{ id: 'sintetico' }];
+            const cierre = cerrarSesion();
+            expect(lock.classList.contains('hidden')).toBe(false);
+            expect(documento.value).toBe('');
+            expect(documento.focus).toHaveBeenCalled();
+            expect(store.globalDonantes).toEqual([]);
+            expect(boton.disabled).toBe(true);
+            await cerrarSesion();
+            await verificarPassword();
+            expect(inicio).not.toHaveBeenCalled();
+            expect(salir).toHaveBeenCalledTimes(1);
+            red.resolve({ error: new Error('fallo sintético') });
+            await cierre;
+            expect(hayBloqueoLocal()).toBe(true);
+            expect(boton.disabled).toBe(false);
+            expect(aviso).toHaveBeenCalledWith('alerta', 'CRM bloqueado', expect.stringContaining('cierre remoto'));
+        });
+
+        it('descarta respuestas de usuarios, auditoría y destinaciones tras cambiar de sesión', async () => {
+            const tablas = ['tbody-auditoria', 'tbody-usuarios'].map(id => crearElementoMock(id));
+            globalThis.document = {
+                getElementById: id => tablas.find(el => el.id === id) || null,
+                querySelectorAll: () => []
+            };
+            setUsuarioActual({ id: 'primero', rol: 'admin', activo: true });
+            const red = Promise.withResolvers();
+            vi.spyOn(usuariosService, 'listarUsuarios').mockReturnValue(red.promise);
+            vi.spyOn(usuariosService, 'listarAuditoria').mockReturnValue(red.promise);
+            vi.spyOn(destinacionesService, 'listar').mockReturnValue(red.promise);
+            const consultas = [cargarYRenderizarUsuarios(), cargarYRenderizarAuditoria(), cargarDestinaciones()];
+            avanzarSesionEpoch();
+            limpiarDatosSesion();
+            setUsuarioActual({ id: 'segundo', rol: 'lector', activo: true });
+            red.resolve({ data: [{ id: 'tardio', nombre: 'Dato sintético' }] });
+            await Promise.all(consultas);
+            expect(getListaUsuarios()).toEqual([]);
+            expect(getListaAuditoria()).toEqual([]);
+            expect(store.globalDestinaciones).toEqual([]);
+            for (const tabla of tablas) expect(tabla.innerHTML).toBe('');
         });
 
         it('limpiarDatosSesion limpia paginación, formularios, filtros, contadores y memoria global', () => {

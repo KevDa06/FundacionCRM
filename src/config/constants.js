@@ -15,6 +15,7 @@ export const EVENTOS_ACTIVIDAD = [
 ];
 
 export const STORAGE_KEYS = {
+    BLOQUEO_LOCAL: 'crm_bloqueo_local',
     ACTIVE_VIEW: 'activeView',
     CURRENT_VIEW: 'currentView',
     SUBTAB_RETENCION: 'crm_subtab_retencion',

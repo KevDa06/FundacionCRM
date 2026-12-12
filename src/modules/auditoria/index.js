@@ -46,6 +46,7 @@ export function cambiarPaginaAuditoria(nuevaPagina) {
 }
 
 export function limpiarListaAuditoria() {
+    consultaAuditoriaSeq++;
     listaAuditoriaGlobal = [];
     totalAuditoriaServidor = 0;
     modoAuditoriaFuente = 'servidor';
@@ -436,6 +437,7 @@ export async function cargarYRenderizarAuditoria({ desde, hasta, limite, mantene
         }
         renderizarTablaAuditoria();
     } catch (err) {
+        if (reqId !== consultaAuditoriaSeq) return;
         console.error('Error al listar auditoría:', err);
         if (tbody) {
             tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-danger font-medium">Error inesperado al cargar registros de auditoría.</td></tr>`;

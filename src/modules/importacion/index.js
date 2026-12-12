@@ -1,10 +1,12 @@
+import { verificarContenedorExcel } from '../../utils/limitesExcel.js';
 /**
  * Módulo de Importación y Exportación de Datos (Excel / CSV)
  */
 import { store } from '../../state/store.js';
 import * as donantesService from '../../services/donantesService.js';
 import * as donacionesService from '../../services/donacionesService.js';
-import * as recordatoriosService from '../../services/recordatoriosService.js';
+import { supabaseClient } from '../../services/supabase.js';
+import { consultarIds, guardarFilasImportadas, idImportacion } from './conciliacion.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escaparHTML, construirLibroExcel, descargarExcel, cargarXLSX } from '../../utils/formatters.js';
 import { obtenerFechaActualLocal, normalizarFechaNacimiento } from '../../utils/dates.js';
@@ -353,6 +355,8 @@ export async function procesarImportacionArchivo(event, onCompletado) {
     }
     const archivo = event.target.files[0];
     if (!archivo) return;
+    const sesion = getSesionEpoch();
+    const vigente = () => sesion === getSesionEpoch() && tienePermiso('importar_donaciones');
 
     if (archivo.size > MAX_BYTES_IMPORTACION) {
         event.target.value = '';
@@ -374,6 +378,7 @@ export async function procesarImportacionArchivo(event, onCompletado) {
     if (esCSV) {
         try {
             const parser = await cargarPapaParse();
+            if (!vigente()) return;
             if (!parser || !parser.parse) {
                 mostrarNotificacion('peligro', 'Error', 'La librería CSV (PapaParse) no está disponible.');
                 if (statusEl) statusEl.innerText = 'Sistema en línea';
@@ -384,10 +389,12 @@ export async function procesarImportacionArchivo(event, onCompletado) {
                 header: true, preview: MAX_FILAS_IMPORTACION * 2 + 1,
                 skipEmptyLines: true,
                 transformHeader: h => h.trim(),
-                complete: (resultados) => csvConErrores(resultados)
-                    ? manejarErrorLecturaArchivo(event)
-                    : finalizarImportacionDonantes(resultados.data, event, onCompletado),
-                error: () => manejarErrorLecturaArchivo(event)
+                complete: (resultados) => {
+                    if (!vigente()) return;
+                    if (csvConErrores(resultados)) manejarErrorLecturaArchivo(event);
+                    else finalizarImportacionDonantes(resultados.data, event, onCompletado);
+                },
+                error: () => { if (vigente()) manejarErrorLecturaArchivo(event); }
             });
         } catch (err) {
             console.error('Error cargando PapaParse:', err);
@@ -403,18 +410,20 @@ export async function procesarImportacionArchivo(event, onCompletado) {
                 return;
             }
             const lector = new FileReader();
-            lector.onload = (e) => {
+            lector.onload = async (e) => {
                 try {
+                    await verificarContenedorExcel(e.target.result, archivo.name);
+                    if (!vigente()) return;
                     const libro = x.read(e.target.result, { ...OPCIONES_LECTURA_EXCEL });
                     const hoja = libro.Sheets[libro.SheetNames[0]];
                     validarHojaImportada(hoja, x);
                     const filas = x.utils.sheet_to_json(hoja, { defval: '', raw: false });
                     finalizarImportacionDonantes(filas, event, onCompletado);
                 } catch (_err) {
-                    manejarErrorLecturaArchivo(event);
+                    if (vigente()) manejarErrorLecturaArchivo(event);
                 }
             };
-            lector.onerror = () => manejarErrorLecturaArchivo(event);
+            lector.onerror = () => { if (vigente()) manejarErrorLecturaArchivo(event); };
             lector.readAsArrayBuffer(archivo);
         } catch (err) {
             console.error('Error cargando XLSX:', err);
@@ -459,6 +468,7 @@ export function validarYPrepararImportacionDonantes(filas, documentosExistentes 
     const documentosEnArchivo = new Set();
     const payload = [];
     const recordatoriosAProcesar = [];
+    const numerosFila = [];
     const errores = [];
 
     const obtenerValor = (row, keys) => {
@@ -642,9 +652,11 @@ export function validarYPrepararImportacionDonantes(filas, documentosExistentes 
         };
 
         payload.push(registroDonante);
+        numerosFila.push(numFila);
 
-        if (fechaProximaValida && documentoFinal) {
+        if (fechaProximaValida) {
             recordatoriosAProcesar.push({
+                fila: numFila,
                 documento: documentoFinal,
                 fecha_recordatorio: fechaProximaValida,
                 monto_recordatorio: montoEsperadoNum,
@@ -653,34 +665,38 @@ export function validarYPrepararImportacionDonantes(filas, documentosExistentes 
         }
     });
 
-    return { payload, recordatoriosAProcesar, errores };
+    return { payload, recordatoriosAProcesar, errores, numerosFila };
 }
+
+let importacionDonantesEnCurso = false;
 
 export async function finalizarImportacionDonantes(filas, event, onCompletado) {
     if (!tienePermiso('importar_donaciones')) {
         if (event?.target) event.target.value = '';
         return mostrarNotificacion('peligro', 'Acceso Denegado', 'Tu rol no tiene autorización para importar donantes.');
     }
+    if (importacionDonantesEnCurso) {
+        if (event?.target) event.target.value = '';
+        return mostrarNotificacion('alerta', 'Importación en curso', 'Espera a que termine la importación actual.');
+    }
+    importacionDonantesEnCurso = true;
+    const sesion = getSesionEpoch();
+    const verificarSesion = () => {
+        if (sesion !== getSesionEpoch() || !tienePermiso('importar_donaciones')) {
+            throw new Error('La sesión cambió durante la importación.');
+        }
+    };
     try {
         if (!filas || filas.length === 0) throw new Error('El archivo está vacío o no tiene el formato esperado.');
-
-        // Obtener lista fresca de donantes existentes en la base de datos para comprobación certera
-        let donantesActuales = store.globalDonantes || [];
-        try {
-            const { data: dbDons } = await donantesService.listarTodos();
-            if (Array.isArray(dbDons) && dbDons.length > 0) {
-                donantesActuales = dbDons;
-            }
-        } catch (_errList) { /* Usar memoria como fallback */ }
-
-        // IMPORTANTE: Filtrar solo documentos reales no vacíos para evitar que strings vacíos '' bloqueen importaciones
-        const documentosExistentes = new Set(
-            donantesActuales
-                .filter(d => d && d.documento && String(d.documento).trim() !== '')
-                .map(d => String(d.documento).trim().toLowerCase())
-        );
-
-        const { payload, recordatoriosAProcesar, errores } = validarYPrepararImportacionDonantes(filas, documentosExistentes);
+        const { payload, recordatoriosAProcesar, errores, numerosFila } = validarYPrepararImportacionDonantes(filas);
+        const origen = await idImportacion('archivo-registro-donantes-v1', JSON.stringify(filas));
+        const porFila = new Map();
+        const candidatos = await Promise.all(payload.map(async (donante, i) => {
+            const fila = numerosFila[i];
+            const id = await idImportacion('registro-donante-v1', [origen, fila]);
+            porFila.set(fila, id);
+            return { ...donante, id };
+        }));
 
         erroresImportacionActuales = errores;
 
@@ -689,7 +705,14 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
             return;
         }
 
-        const resInsert = await donantesService.insertar(payload);
+        verificarSesion();
+        const ids = candidatos.map(donante => donante.id);
+        const previos = await consultarIds(supabaseClient, 'donantes', ids);
+        const pendientes = candidatos.filter(donante => !previos.has(donante.id));
+        verificarSesion();
+        const resInsert = pendientes.length ? await donantesService.insertar(pendientes) : null;
+        verificarSesion();
+        const confirmados = await consultarIds(supabaseClient, 'donantes', ids);
         const donantesInsertados = Array.isArray(resInsert?.data) ? resInsert.data : (resInsert?.data ? [resInsert.data] : []);
 
         if (resInsert?.duplicadosOmitidos?.length) {
@@ -712,7 +735,7 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
             });
         }
 
-        if (resInsert?.error && donantesInsertados.length === 0) {
+        if (resInsert?.error && confirmados.size === 0) {
             if (errores.length > 0) {
                 erroresImportacionActuales = errores;
                 mostrarModalReporteErrores(`No se pudo insertar ningún donante nuevo (${errores.length} registro(s) con error o duplicados).`);
@@ -721,36 +744,23 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
             throw resInsert.error;
         }
 
-        // Crear recordatorios si se incluyó próxima fecha de donación
-        if (recordatoriosAProcesar.length > 0 && donantesInsertados.length > 0) {
+        if (recordatoriosAProcesar.length) {
+            const recordatorios = [];
+            for (const { fila, fecha_recordatorio, monto_recordatorio, nota_recordatorio } of recordatoriosAProcesar) {
+                const donante_id = porFila.get(fila);
+                if (!confirmados.has(donante_id)) continue;
+                recordatorios.push({
+                    id: await idImportacion('recordatorio-importado-v1', [origen, fila]),
+                    donante_id, fecha_recordatorio, monto_recordatorio, nota_recordatorio,
+                    estado_recordatorio: 'Pendiente'
+                });
+            }
             try {
-                const docsMap = new Map();
-                donantesInsertados.forEach(d => {
-                    if (d && d.documento && d.id) docsMap.set(String(d.documento).trim().toLowerCase(), d.id);
-                });
-
-                const payloadRecordatorios = [];
-                recordatoriosAProcesar.forEach(rec => {
-                    const donanteId = docsMap.get(String(rec.documento).trim().toLowerCase());
-                    if (donanteId) {
-                        payloadRecordatorios.push({
-                            donante_id: donanteId,
-                            fecha_recordatorio: rec.fecha_recordatorio,
-                            estado_recordatorio: 'Pendiente',
-                            monto_recordatorio: rec.monto_recordatorio,
-                            nota_recordatorio: rec.nota_recordatorio
-                        });
-                    }
-                });
-
-                if (payloadRecordatorios.length > 0) {
-                    const { error } = await recordatoriosService.crearRecordatorio(payloadRecordatorios);
-                    if (error) throw error;
-                }
-            } catch (errRec) {
-                console.warn('No se pudieron confirmar los recordatorios importados:', errRec);
+                await guardarFilasImportadas(supabaseClient, 'recordatorios_donacion', recordatorios, verificarSesion);
+            } catch {
+                verificarSesion();
                 errores.push({ fila: '-', causa: 'Recordatorios sin confirmar',
-                    detalle: 'Verifica las fechas en los donantes guardados antes de crear recordatorios manualmente.' });
+                    detalle: 'Vuelve a cargar el mismo archivo sin modificarlo para confirmar los recordatorios pendientes.' });
             }
         }
 
@@ -766,6 +776,7 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
             await ejecutarVerificacionSegundoPlano();
         } catch (_errCheck) { /* ignore */ }
 
+        verificarSesion();
         const totalInsertados = donantesInsertados.length;
         const incompletos = donantesInsertados.filter(d => !d.nombre || d.nombre === 'Sin nombre registrado' || !d.documento || !d.telefono || !d.correo).length;
 
@@ -773,14 +784,16 @@ export async function finalizarImportacionDonantes(filas, event, onCompletado) {
             mostrarModalReporteErrores(`Importación completada: Se ingresaron ${totalInsertados} donante(s) al sistema (${incompletos} con campos faltantes señalados en rojo en la tabla), y se omitieron o rechazaron ${errores.length} fila(s).`);
         } else {
             const extraMsg = incompletos > 0 ? ` (${incompletos} registro(s) con campos vacíos marcados en rojo para completar)` : '';
-            mostrarNotificacion('exito', 'Importación Exitosa', `Se agregaron ${totalInsertados} nuevo(s) donante(s) correctamente.${extraMsg}`);
+            mostrarNotificacion('exito', 'Importación Exitosa', `Donantes confirmados: ${confirmados.size}. Nuevos en este intento: ${totalInsertados}.${extraMsg}`);
         }
 
     } catch (err) {
+        if (sesion !== getSesionEpoch()) return;
         console.error('Error al importar donantes:', err);
         const infoError = clasificarErrorSupabase(err);
         mostrarNotificacion('peligro', infoError.titulo || 'Error de Importación', infoError.mensaje || 'No se pudo completar la importación.');
     } finally {
+        importacionDonantesEnCurso = false;
         const statusEl = document.getElementById('status-db');
         if (statusEl) statusEl.innerText = 'Sistema en línea';
         if (event && event.target) event.target.value = '';

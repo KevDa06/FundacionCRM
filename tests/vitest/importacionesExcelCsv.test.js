@@ -163,7 +163,7 @@ describe('Validación y Parsing de Importaciones Excel/CSV (incluyendo errores y
             ];
             const { valid, errors } = validateRows(rows, donantesExistentes, []);
 
-            expect(valid).toHaveLength(1);
+            expect(valid).toHaveLength(2);
             expect(valid[0].payload).toMatchObject({
                 donante_id: 'don-1',
                 monto: 120000,
@@ -173,11 +173,21 @@ describe('Validación y Parsing de Importaciones Excel/CSV (incluyendo errores y
             });
             expect(valid[0].payload.nota).not.toMatch(/^=/);
 
-            expect(errors).toHaveLength(4);
+            expect(errors).toHaveLength(3);
             expect(errors[0].messages[0]).toMatch(/mayor a 0/i);
             expect(errors[1].messages[0]).toMatch(/Moneda no permitida/i);
             expect(errors[2].messages[0]).toMatch(/calendario|inválida/i);
-            expect(errors[3].messages[0]).toMatch(/duplicada/i);
+            expect(valid[1].warnings).toEqual(expect.arrayContaining([expect.stringMatching(/Coincide/)]));
+        });
+
+        it('no vincula por homonimia cuando el documento aportado es distinto', () => {
+            const { valid, nuevosDonantesPendientes } = validateRows([
+                { Documento_Donante: '90022', Nombre_Donante: 'Persona sintética',
+                    Fecha_Donacion: '2025-01-01', Monto: 30, Moneda: 'COP' }
+            ], [{ id: 'otra-persona', documento: '90011', nombre: 'Persona sintética' }]);
+            expect(valid).toHaveLength(1);
+            expect(nuevosDonantesPendientes[0].documento).toBe('90022');
+            expect(valid[0].payload.donante_id).toBe(nuevosDonantesPendientes[0].id);
         });
 
         it('rechaza archivos de donaciones que superan MAX_FILAS_IMPORTACION', () => {

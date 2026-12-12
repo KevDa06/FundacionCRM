@@ -55,6 +55,13 @@ export function clasificarErrorSupabase(error) {
         };
     }
 
+    if (code === 'PGRST116') {
+        return {
+            tipo: 'sin_confirmar', esRed: false, titulo: 'Registro sin confirmar',
+            mensaje: 'No se pudo confirmar que el registro siga disponible. Actualiza la vista antes de reintentar.'
+        };
+    }
+
     // 3. Documento o registro duplicado (PostgreSQL 23505)
     if (code === '23505' || msg.includes('unique') || msg.includes('duplicado')) {
         return {

@@ -5,8 +5,11 @@ import {
     esClavePrivilegiadaSupabase,
     supabaseClient
 } from '../../src/services/supabase.js';
-import { setUsuarioActual, limpiarUsuarioActual } from '../../src/services/auth.js';
+import { avanzarSesionEpoch, setUsuarioActual, limpiarUsuarioActual } from '../../src/services/auth.js';
 import { store } from '../../src/state/store.js';
+import { cargarDatosSupabase } from '../../src/controllers/dataSync.js';
+import * as donacionesService from '../../src/services/donacionesService.js';
+import * as recordatoriosService from '../../src/services/recordatoriosService.js';
 import * as donantesService from '../../src/services/donantesService.js';
 import {
     finalizarImportacionDonantes,
@@ -373,6 +376,22 @@ describe('Regresiones de Endurecimiento, Integridad y Rendimiento', () => {
             expect(payloadsInsertados[0].donante_id).toBe('uuid-real-bd-900');
             expect(notif).toHaveBeenCalledWith('exito', 'Importación confirmada', expect.stringContaining('1 donación(es)'));
         });
+    });
+
+    it('descarta una sincronización tardía cuando se invalida la sesión en curso', async () => {
+        let completar;
+        const donantes = vi.spyOn(donantesService, 'listarTodos').mockReturnValue(new Promise(resolve => {
+            completar = resolve;
+        }));
+        vi.spyOn(donacionesService, 'listarTodos').mockResolvedValue({ data: [] });
+        vi.spyOn(recordatoriosService, 'listarTodos').mockResolvedValue({ data: [] });
+        store.globalDonantes = [];
+        const carga = cargarDatosSupabase();
+        expect(donantes).toHaveBeenCalledOnce();
+        avanzarSesionEpoch();
+        completar({ data: [{ id: 'fixture-sesion-anterior' }] });
+        await carga;
+        expect(store.globalDonantes).toEqual([]);
     });
 
     describe('4. Correcciones de UI (recordatorios, modal resumen, auditoría y paginación)', () => {

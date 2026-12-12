@@ -388,20 +388,19 @@ export async function guardarDonante() {
             const recExistente = targetId ? (store.globalRecordatorios.find(r => r.donante_id === targetId && r.estado_recordatorio !== 'Gestionado') ||
                 store.globalRecordatorios.find(r => r.donante_id === targetId)) : null;
 
-            if (recExistente) {
-                await recordatoriosService.actualizarRecordatorio(recExistente.id, {
-                    fecha_recordatorio: fechaRecVal,
-                    estado_recordatorio: estadoRecVal,
-                    monto_recordatorio: montoRecVal
-                });
-            } else if (targetId) {
-                await recordatoriosService.crearRecordatorio({
-                    donante_id: targetId,
-                    fecha_recordatorio: fechaRecVal,
-                    estado_recordatorio: estadoRecVal,
-                    monto_recordatorio: montoRecVal
-                });
+            const campos = {
+                fecha_recordatorio: fechaRecVal,
+                estado_recordatorio: estadoRecVal,
+                monto_recordatorio: montoRecVal
+            };
+            const resultado = recExistente
+                ? await recordatoriosService.actualizarRecordatorio(recExistente.id, campos)
+                : targetId && await recordatoriosService.crearRecordatorio({ donante_id: targetId, ...campos });
+            if (!resultado || resultado.error) {
+                mostrarNotificacion('alerta', 'Donante guardado',
+                    'No se pudo confirmar el recordatorio. Revisa los recordatorios antes de volver a guardarlo.');
             }
+
         }
 
         if (window.cargarDatosSupabase) {

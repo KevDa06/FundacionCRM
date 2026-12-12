@@ -16,9 +16,19 @@ Usar Node.js 22 y npm. Ejecutar npm ci, npm run lint, npm test y npm run build d
 
 ### Importaciones y soporte
 
-Si la conexión cae al guardar donaciones, recargar los datos y volver a usar el mismo archivo sin editar. El sistema deriva identificadores para conciliar las donaciones por donante, fecha, monto, moneda, medio, comprobante y destinación. Para un donante provisional generado desde una importación, usa el contenido del archivo y la posición de la primera fila que lo referencia. El reintento confirma registros existentes y conserva sus valores. Las importaciones anteriores a este mecanismo dependen de la detección de duplicados en la vista previa. Si el donante se creó y el importe sigue pendiente, verificar el reporte antes de añadir registros manualmente.
+Cada fila de donaciones se identifica por el contenido del archivo, su posición y la referencia opcional del lote. Dos aportes iguales pueden ocupar filas distintas. Para archivos con contenido idéntico que correspondan a eventos distintos, elegir referencias diferentes. Para reintentar, utilizar el mismo archivo, orden de filas, referencia y opción de coincidencias. Una edición o reordenamiento puede crear un lote distinto.
 
-Revisar aparte los recordatorios de una importación de donantes que terminó parcialmente. El reporte avisa de un error de guardado, pero estos recordatorios requieren conciliación manual. El sistema no borra donantes provisionales tras un fallo. Esto evita perder un registro que ya quedó asociado a otro aporte.
+Si se detecta un registro del mecanismo anterior, decidir si se está reanudando el lote original o registrando un lote nuevo. La reanudación cuenta como aplicada, como máximo, una coincidencia por grupo y conserva los datos guardados. Los registros manuales o importados antes de los identificadores deterministas no tienen evidencia de origen. Revisar las coincidencias de la vista previa con el comprobante antes de confirmar.
+
+Los recordatorios que acompañan a una importación de donantes se concilian al volver a cargar el mismo archivo sin editarlo. Solo se asocian a donantes confirmados de esas mismas filas. Si un donante anterior carece de identificador de lote, revisar sus recordatorios desde la ficha. Los recordatorios gestionados conservan su estado.
+
+Los archivos se limitan a 10 MiB y 128 columnas. Para XLSX, se verifica el ZIP antes de entregarlo a SheetJS, con un máximo de 512 entradas y 48 MiB expandidos. Usa CSV si tu navegador no puede verificar la compresión.
+
+## Monitoreo y mantenimiento
+
+- Tras un cambio, revisar estado de Vercel, salud de Supabase, errores de Auth y alertas de la Edge. Realizar una comprobación sintética en staging y revisar diferencias de acceso por rol.
+- Ante una incidencia, registrar fecha, entorno, SHA e identificador de incidencia. Mantener fuera del reporte los archivos, tokens y datos de titulares. Si hay riesgo de exposición, aplicar el protocolo institucional y restringir el acceso afectado.
+- La persona responsable de mantenimiento revisa periódicamente dependencias, fallos de CI, respaldos, cuentas administrativas, rotación y expiración de accesos. Registrar verificaciones y responsables en la entrega. La periodicidad y el canal se acuerdan con la fundación.
 
 ## Recuperación
 

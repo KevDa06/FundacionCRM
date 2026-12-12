@@ -77,8 +77,10 @@ it('persiste tras cerrar sesión y conserva auditoría al eliminar con cascada',
 });
 
 it('reconcilia donaciones ya persistidas y registra solo las pendientes con RLS real', async () => {
-    const { guardarDonacionesImportadas } = await import('../../src/modules/importacion/conciliacion.js');
+    const { guardarDonacionesImportadas: guardar } = await import('../../src/modules/importacion/conciliacion.js');
     await withPerson('Fixture reintento', async id => {
+        const guardarDonacionesImportadas = (cliente, aportes) => guardar(cliente,
+            aportes.map((payload, i) => ({ fila: i + 2, payload })), { origen: 'fixture-reintento' });
         const donation = { donante_id: id, fecha: '2025-03-05', monto: 15, moneda_aporte: 'COP' };
         expect(await guardarDonacionesImportadas(clients.operador, [donation]))
             .toEqual({ confirmadas: 1, nuevas: 1 });
@@ -88,5 +90,25 @@ it('reconcilia donaciones ya persistidas y registra solo las pendientes con RLS 
             .toEqual({ confirmadas: 1, nuevas: 0 });
         const rows = await ok(clients.operador.from('donaciones').select('monto').eq('donante_id', id).order('monto'));
         expect(rows.map(row => row.monto)).toEqual([15, 20]);
+    });
+});
+
+it('recupera un recordatorio pendiente y nunca restablece un estado ya gestionado', async () => {
+    const { guardarFilasImportadas, idImportacion } = await import('../../src/modules/importacion/conciliacion.js');
+    await withPerson('Fixture recuperación recordatorio', async donante_id => {
+        const id = await idImportacion('recordatorio-importado-v1', ['archivo-sintetico', 2]);
+        const filas = [{ id, donante_id, fecha_recordatorio: '2025-06-03', estado_recordatorio: 'Pendiente' }];
+        expect(await guardarFilasImportadas(clients.operador, 'recordatorios_donacion', filas))
+            .toEqual({ confirmadas: 1, nuevas: 1 });
+        await ok(clients.operador.from('recordatorios_donacion').update({ estado_recordatorio: 'Gestionado' })
+            .eq('id', id).select('id').single());
+        expect(await guardarFilasImportadas(clients.operador, 'recordatorios_donacion', filas))
+            .toEqual({ confirmadas: 1, nuevas: 0 });
+        const recuperado = await ok(clients.operador.from('recordatorios_donacion')
+            .select('estado_recordatorio').eq('id', id).single());
+        expect(recuperado.estado_recordatorio).toBe('Gestionado');
+        const ausente = await clients.operador.from('recordatorios_donacion').update({ estado_recordatorio: 'Pendiente' })
+            .eq('id', randomUUID()).select('id').single();
+        expect(ausente.error?.code).toBe('PGRST116');
     });
 });

@@ -10,7 +10,7 @@ const COLUMNAS_RECORDATORIOS_CON_DONANTE = `${COLUMNAS_RECORDATORIOS}, donantes(
 const TAMANO_LOTE_DEFAULT = 1000;
 
 // 1. Obtener todos los recordatorios con los datos del donante asociado
-export const obtenerRecordatorios = async ({ desde, hasta, orden = 'fecha_recordatorio', ascendente = true } = {}) => {
+export const obtenerRecordatorios = async ({ desde, hasta, orden = 'fecha_recordatorio', ascendente = true, incluirDonante = true } = {}) => {
     const aplicarPaginacion = (query) => {
         if (Number.isInteger(desde) && Number.isInteger(hasta) && desde >= 0 && hasta >= desde) {
             return query.range(desde, hasta);
@@ -18,6 +18,10 @@ export const obtenerRecordatorios = async ({ desde, hasta, orden = 'fecha_record
         return query;
     };
 
+    if (!incluirDonante) {
+        return aplicarPaginacion(supabaseClient.from('recordatorios_donacion')
+            .select(COLUMNAS_RECORDATORIOS).order(orden, { ascending: ascendente }).order('id', { ascending: true }));
+    }
     try {
         // Intentar primero select explícito con relación a donantes
         const queryRelacion = aplicarPaginacion(
@@ -57,14 +61,14 @@ export const obtenerRecordatorios = async ({ desde, hasta, orden = 'fecha_record
     }
 };
 
-export async function listarTodos({ batchSize = TAMANO_LOTE_DEFAULT, orden = 'fecha_recordatorio', ascendente = true } = {}) {
+export async function listarTodos({ batchSize = TAMANO_LOTE_DEFAULT, orden = 'fecha_recordatorio', ascendente = true, incluirDonante = true } = {}) {
     const tamano = Number.isInteger(batchSize) && batchSize > 0 ? batchSize : TAMANO_LOTE_DEFAULT;
     const todos = [];
     let desde = 0;
 
     while (true) {
         const hasta = desde + tamano - 1;
-        const { data, error } = await obtenerRecordatorios({ desde, hasta, orden, ascendente });
+        const { data, error } = await obtenerRecordatorios({ desde, hasta, orden, ascendente, incluirDonante });
         if (error) {
             return { data: todos, error };
         }
@@ -111,7 +115,7 @@ export const actualizarRecordatorio = (id, payload) => {
     return supabaseClient
         .from('recordatorios_donacion')
         .update(payloadConFecha)
-        .eq('id', id);
+        .eq('id', id).select('id').single();
 };
 
 // Alias para compatibilidad

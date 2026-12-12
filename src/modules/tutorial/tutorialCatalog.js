@@ -551,7 +551,7 @@ export const TUTORIAL_SECCIONES = [
                 comoUsar: [
                     'Primero descarga la "Plantilla" oficial para usar exactamente las columnas requeridas.',
                     'Pulsa "Seleccionar Archivo", revisa la vista previa de válidos y errores, y confirma la importación.',
-                    'Si se interrumpe la conexión, vuelve a seleccionar el mismo archivo sin editarlo. Revisa qué filas quedaron confirmadas.'
+                    'Si se interrumpe la conexión, vuelve a seleccionar el mismo archivo sin editarlo y usa la misma referencia de lote y opción de coincidencias. Revisa qué filas quedaron confirmadas.'
                 ],
                 ejemplo: 'Si recibes un extracto mensual de recaudos con 50 aportes, llénalos en la plantilla y súbelos en un solo paso.'
             },
@@ -565,7 +565,7 @@ export const TUTORIAL_SECCIONES = [
                 queEs: 'Registra múltiples personas o empresas a la vez desde una hoja de cálculo y genera reporte si alguna fila tiene datos inválidos.',
                 comoUsar: [
                     'Descarga la "Plantilla" de Donantes para asegurar el formato correcto de documento, tipo y periodicidad.',
-                    'Carga el archivo con "Seleccionar Archivo" y revisa el reporte final en caso de filas observadas.'
+                    'Carga el archivo con "Seleccionar Archivo" y revisa el reporte. Si quedaron recordatorios sin confirmar, vuelve a cargar el mismo archivo sin editarlo.'
                 ],
                 ejemplo: 'Ideal cuando migras un listado histórico de benefactores que tenías en hojas de cálculo.'
             },

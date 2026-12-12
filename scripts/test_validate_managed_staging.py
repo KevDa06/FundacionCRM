@@ -11,6 +11,19 @@ from urllib.error import HTTPError
 runner = runpy.run_path(str(Path(__file__).with_name("validate-managed-staging.py")))
 
 
+class MigrationTest(unittest.TestCase):
+    def test_session_precedes_both_hardening_migrations(self):
+        directory = Path(__file__).resolve().parents[1] / "supabase" / "migrations"
+        initial, remaining = runner["migration_groups"](directory)
+        self.assertEqual(len(initial), 7)
+        self.assertEqual([file.name for file in remaining], [
+            "20261212_sesiones_y_jerarquia.sql",
+            "20261213_credenciales_administradas.sql",
+        ])
+        with self.assertRaises(runner["Blocked"]):
+            runner["migration_groups"](directory / "missing")
+
+
 class RequestTest(unittest.TestCase):
     def setUp(self):
         self.staging = runner["Staging"].__new__(runner["Staging"])

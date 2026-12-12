@@ -19,7 +19,7 @@ POOLER = "aws-1-us-west-2.pooler.supabase.com"
 ORIGIN = f"https://{REF}.supabase.co"
 VERSIONS = (
     "20260905", "20260906", "20260907", "20260908",
-    "20261201", "20261210", "20261211", "20261212",
+    "20261201", "20261210", "20261211", "20261212", "20261213",
 )
 
 
@@ -139,13 +139,19 @@ class Staging:
                  f"WHERE id = '{UUID(uid)}';", "Cambio sintético de perfil")
 
 
-def validate(directory):
+def migration_groups(directory):
     files = sorted(directory.glob("*.sql"))
     require(tuple(file.name.split("_")[0] for file in files) == VERSIONS,
             "La lista de migraciones difiere del commit revisado")
+    split = VERSIONS.index("20261212")
+    return files[:split], files[split:]
+
+
+def validate(directory):
+    initial, remaining = migration_groups(directory)
     staging = Staging()
     staging.preflight()
-    for file in files[:-1]:
+    for file in initial:
         staging.sql(file.read_text(), file.name)
         print(f"Aplicada {file.name}", flush=True)
 
@@ -159,9 +165,10 @@ def validate(directory):
     earlier = staging.login(email, password)
     require(earlier["user"]["id"] == uid, "Auth no devolvió la cuenta sintética esperada")
 
-    staging.sql(files[-1].read_text(), files[-1].name)
+    for file in remaining:
+        staging.sql(file.read_text(), file.name)
+        print(f"Aplicada {file.name}", flush=True)
     staging.sql("NOTIFY pgrst, 'reload schema';", "Actualización de catálogo PostgREST")
-    print(f"Aplicada {files[-1].name}", flush=True)
     owner = staging.sql("""
         SELECT pg_get_userbyid(p.proowner)
         FROM pg_proc p

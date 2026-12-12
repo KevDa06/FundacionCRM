@@ -2,6 +2,7 @@ name: Validate build
 
 on:
   pull_request:
+    branches: [main]
   push:
     branches:
       - main
@@ -10,21 +11,37 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: validate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
 
+      - name: Check lockfile and tracked files
+        run: node scripts/check-repository.js
+
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts --no-audit
+
+      - name: Check npm advisories
+        run: npm audit --audit-level=high
+
+      - name: Test staging client offline
+        run: python3 scripts/test_validate_managed_staging.py
 
       - name: Lint and static analysis
         run: npm run lint
@@ -35,14 +52,35 @@ jobs:
       - name: Build application
         run: npm run build
 
+      - name: Record build inventory
+        run: |
+          mkdir -p "$RUNNER_TEMP/inventory"
+          npm sbom --package-lock-only --sbom-format=cyclonedx > "$RUNNER_TEMP/inventory/npm.cdx.json"
+          git rev-parse HEAD > "$RUNNER_TEMP/inventory/commit.txt"
+          node -v >> "$RUNNER_TEMP/inventory/commit.txt"
+          npm -v >> "$RUNNER_TEMP/inventory/commit.txt"
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/inventory/SHA256SUMS"
+
+      - name: Keep main inventory for review
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: inventory-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/inventory/
+          if-no-files-found: error
+          retention-days: 7
+
   edge-check:
-    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Set up Deno
-        uses: denoland/setup-deno@v2
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.5.6
 
@@ -54,24 +92,26 @@ jobs:
   integration-rls:
     needs: [build, edge-check]
     timeout-minutes: 15
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts --no-audit
 
       - name: Set up Deno
-        uses: denoland/setup-deno@v2
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.5.6
 
       - name: Test disposable Supabase services
-        run: node tests/integration/local/run.js
+        run: CRM_ENSAYAR_RESTAURACION=1 node tests/integration/local/run.js

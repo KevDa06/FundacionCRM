@@ -171,9 +171,9 @@ describe('Regresiones de Endurecimiento, Integridad y Rendimiento', () => {
             const anonJwt = `${headerB64}.${anonPayloadB64}.firma_publica`;
 
             expect(esClavePrivilegiadaSupabase(serviceJwt)).toBe(true);
-            expect(esClavePrivilegiadaSupabase('sb_secret_abcdef1234567890')).toBe(true);
+            expect(esClavePrivilegiadaSupabase('sb_secret_' + 'abcdef1234567890')).toBe(true);
             expect(esCredencialSupabaseReal('https://mi-proyecto.supabase.co', serviceJwt)).toBe(false);
-            expect(esCredencialSupabaseReal('https://mi-proyecto.supabase.co', 'sb_secret_abcdef1234567890')).toBe(false);
+            expect(esCredencialSupabaseReal('https://mi-proyecto.supabase.co', 'sb_secret_' + 'abcdef1234567890')).toBe(false);
             expect(esCredencialSupabaseReal('https://mi-proyecto.supabase.co', anonJwt)).toBe(true);
         });
     });

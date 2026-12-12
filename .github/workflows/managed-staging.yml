@@ -23,15 +23,15 @@ jobs:
     environment: staging
     steps:
       - name: Checkout reviewed runner
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Checkout reviewed PR migrations
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Checkout reviewed migrations
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          ref: a59308288cd3e3d0ae78ffa8addb595b689b5bc8
-          path: reviewed-pr5
+          ref: 0b94db8089d8c70608066b040b595bebcf4dcc00
+          path: reviewed-schema
           persist-credentials: false
       - name: Validate managed PostgreSQL and Auth
         env:
@@ -39,4 +39,4 @@ jobs:
           CRM_STAGING_PUBLISHABLE_KEY: ${{ vars.CRM_STAGING_PUBLISHABLE_KEY }}
           CRM_STAGING_DB_URL: ${{ secrets.CRM_STAGING_DB_URL }}
           CRM_STAGING_AUTH_ADMIN_KEY: ${{ secrets.CRM_STAGING_AUTH_ADMIN_KEY }}
-        run: python3 scripts/validate-managed-staging.py reviewed-pr5
+        run: python3 scripts/validate-managed-staging.py reviewed-schema

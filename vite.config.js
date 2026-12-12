@@ -1,12 +1,28 @@
+import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
-
 import { esClavePrivilegiadaSupabase } from './src/utils/credenciales.js';
 
 export default defineConfig({
   envPrefix: ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_ENABLE_MOCK'],
+  build: { license: { fileName: 'THIRD-PARTY.md' } },
   plugins: [
+    {
+      name: 'crm-avisos-tipograficos',
+      apply: 'build',
+      generateBundle() {
+        const avisos = [
+          ['Font Awesome Free 6.4.0', './src/styles/icons/LICENSE.txt'],
+          ['Plus Jakarta Sans', './node_modules/@fontsource-variable/plus-jakarta-sans/LICENSE'],
+          ['Tailwind CSS', './node_modules/tailwindcss/LICENSE']
+        ];
+        const source = avisos.map(([nombre, archivo]) =>
+          nombre + '\n\n' + readFileSync(new URL(archivo, import.meta.url), 'utf8')
+        ).join('\n\n');
+        this.emitFile({ type: 'asset', fileName: 'THIRD-PARTY-STYLES.txt', source });
+      }
+    },
     {
       name: 'crm-configuracion-publica',
       configResolved({ env, envPrefix }) {

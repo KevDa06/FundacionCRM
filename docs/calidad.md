@@ -69,7 +69,7 @@ Verificar disponibilidad gratuita de alertas de Dependabot, detección de secret
 
 **Inventario y procedencia.** `npm sbom --package-lock-only --sbom-format=cyclonedx` produjo 217 componentes, incluidas dependencias opcionales y de desarrollo. El lock contiene 219 rutas con SHA-512. Los módulos remotos de Edge se revisan aparte en los dos `deno.lock`. El build genera `THIRD-PARTY.md` para el JS y `THIRD-PARTY-STYLES.txt` para CSS y fuentes. Chart.js, Papa Parse, Supabase JS y Tailwind usan MIT. La entrada automática sin versión de Chart.js pertenece al paquete 4.5.1. SheetJS 0.20.3 procede de su CDN con hash fijado y Apache-2.0. Plus Jakarta Sans usa OFL-1.1 y los iconos [Font Awesome Free 6.4.0](../src/styles/icons/LICENSE.txt) conservan sus avisos. El SBOM npm no sustituye los avisos ni verifica derechos de marca.
 
-**P1 institucional.** Confirmar permiso de publicación del logotipo heredado, la ilustración `valle.svg` de `3463dea` y los tres recursos heredados sin referencias trasladados de `public` a `docs/interfaz/recursos`. Siguen en el repositorio público. No se deduce autorización del historial ni se concede licencia del CRM.
+**P1 institucional.** Confirmar permiso de publicación del logotipo heredado y de la ilustración `valle.svg` de `3463dea`, ambos usados por la aplicación. Los tres recursos sin referencias se trasladaron de `public` a `docs/interfaz/recursos` en `897ceef` y se retiran del árbol actual. Siguen accesibles en el historial. La autorización de publicación requiere confirmación institucional.
 
 ## Resultado reproducible
 

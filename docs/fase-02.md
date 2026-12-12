@@ -1,5 +1,7 @@
 # FundaciónCRM · Fase 2
 
+Línea base histórica. Para la instalación y las pruebas vigentes, consulta el [README](../README.md#instalación-local). El plan preliminar de esta fase quedó documentado como antecedente. El procedimiento reproducible actual está en la [guía de integración](fase-03.md#repetir-el-ensayo) y la [guía de recuperación](entrega-v1.md#recuperación).
+
 ## Verificación reproducible
 
 Desde la raíz del repositorio, con Node.js 22.13 o posterior dentro de la rama 22 y npm 10 u 11, prepara un entorno sin variables VITE de ningún servicio real. Registra el commit, la plataforma y las versiones de herramientas. Ejecuta `npm ci`, `npm run lint`, `npm test`, `npm run build` y `npm audit --json`. Conserva los códigos de salida, los conteos de ambos ejecutores de pruebas y la tabla de Vite. Para medir el total como suma de archivos y prescindir del tamaño de directorios, en Linux usa `find dist -type f -printf '%s\n' | awk '{total += $1} END {print total}'`. Las mediciones gzip de la tabla corresponden al cálculo de Vite.
@@ -18,7 +20,7 @@ El chequeo usa los imports versionados de la función y el lockfile registra sus
 ### Instalación y dependencias
 
 - El lockfile oficial del frontend es `package-lock.json`. La URL versionada de SheetJS 0.20.3 y la integridad del tarball siguen en el lockfile.
-- Se conserva `bun.lock`. No se hallaron referencias activas a Bun en el código ni en CI. La configuración externa de los entornos no se verificó y la presencia de `metadata.json` no acredita que Google AI Studio pueda prescindir de ese archivo. Vercel tiene un comando explícito de instalación.
+- En la línea base se conservó `bun.lock` mientras se revisaban posibles consumidores. GitHub Actions y el comando de instalación de Vercel usan npm. `metadata.json` se conserva como metadato heredado porque su uso en importaciones externas sigue sin verificarse.
 - npm 11.19.1 informó que `esbuild@0.28.2`, dependencia transitiva de Vite, tiene un `postinstall` sin decisión explícita en `allowScripts`. `npm install-scripts ls` reprodujo el aviso. En una copia aislada de Linux x64, npm 10.9.11 completó `npm ci --ignore-scripts` y generó el mismo `dist/` usando las dependencias opcionales de plataforma. Si una plataforma futura necesita el script, revisa el paquete y su integridad antes de decidir sobre ese script concreto. CI y el repositorio mantienen su política actual.
 
 ### Línea base del 11 de diciembre de 2026

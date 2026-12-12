@@ -24,12 +24,14 @@ export async function consultarIds(cliente, tabla, ids) {
 
 export async function guardarDonacionesImportadas(cliente, filas, lote, verificarSesion = () => {}) {
     const vistos = new Set();
+    const procesadas = new Set(lote.coincidenciasVistas);
     const preparadas = [];
     for (const { fila, payload } of filas) {
         const id = await idImportacion('donacion-v2', [lote.origen, fila]);
         const anterior = await idImportacion('donacion-v1', camposIdentidadDonacion(payload));
-        preparadas.push({ datos: { ...payload, id }, anterior: vistos.has(anterior) ? null : anterior });
+        preparadas.push({ datos: { ...payload, id }, anterior: procesadas.has(anterior) ? null : anterior });
         vistos.add(anterior);
+        procesadas.add(anterior);
     }
     verificarSesion();
     const coincidencias = await consultarIds(cliente, 'donaciones', [...vistos]);
@@ -40,10 +42,12 @@ export async function guardarDonacionesImportadas(cliente, filas, lote, verifica
     }
     const datos = preparadas.map(({ datos, anterior }) =>
         lote.modoAnterior === 'reanudar' && coincidencias.has(anterior) ? { ...datos, id: anterior } : datos);
-    return guardarFilasImportadas(cliente, 'donaciones', datos, verificarSesion);
+    const resultado = await guardarFilasImportadas(cliente, 'donaciones', datos, verificarSesion, lote.insertarFilas);
+    if (lote.coincidenciasVistas) for (const id of vistos) lote.coincidenciasVistas.add(id);
+    return resultado;
 }
 
-export async function guardarFilasImportadas(cliente, tabla, filas, verificarSesion = () => {}) {
+export async function guardarFilasImportadas(cliente, tabla, filas, verificarSesion = () => {}, insertarFilas) {
     const ids = filas.map(fila => fila.id);
     verificarSesion();
     const previas = await consultarIds(cliente, tabla, ids);
@@ -52,9 +56,9 @@ export async function guardarFilasImportadas(cliente, tabla, filas, verificarSes
 
     verificarSesion();
     try {
-        const { error } = await cliente.from(tabla).insert(pendientes);
+        const { data, error } = await (insertarFilas ? insertarFilas(pendientes) : cliente.from(tabla).insert(pendientes));
         if (error) throw error;
-        return { confirmadas: filas.length, nuevas: pendientes.length };
+        return { confirmadas: filas.length, nuevas: insertarFilas ? data : pendientes.length };
     } catch (error) {
         verificarSesion();
         const confirmadas = await consultarIds(cliente, tabla, ids);

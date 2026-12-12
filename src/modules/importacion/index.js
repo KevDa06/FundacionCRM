@@ -9,7 +9,7 @@ import { supabaseClient } from '../../services/supabase.js';
 import { consultarIds, guardarFilasImportadas, idImportacion } from './conciliacion.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escaparHTML, construirLibroExcel, descargarExcel, cargarXLSX } from '../../utils/formatters.js';
-import { obtenerFechaActualLocal, normalizarFechaNacimiento } from '../../utils/dates.js';
+import { fechaActualColombia, obtenerFechaActualLocal, normalizarFechaNacimiento } from '../../utils/dates.js';
 import {
     validarEmail,
     validarTelefono,
@@ -75,7 +75,7 @@ export function getErroresImportacion() {
     return erroresImportacionActuales;
 }
 
-function obtenerCriteriosExportacion(tipo) {
+export function obtenerCriteriosExportacion(tipo) {
     if (typeof document === 'undefined') {
         return { criterios: {}, orden: tipo === 'donantes' ? 'nombre_asc' : 'fecha_desc' };
     }
@@ -685,7 +685,7 @@ export function validarYPrepararImportacionDonantes(filas, documentosExistentes 
             estado: rawEstado ? normalizarEstado(rawEstado) : 'Activo',
             vinculaciones: rawVinculacion ? normalizarVinculaciones(rawVinculacion) : [],
             nota: notas || '',
-            fecha_registro: obtenerFechaActualLocal()
+            fecha_registro: fechaActualColombia()
         };
 
         payload.push(registroDonante);

@@ -86,7 +86,7 @@ async function run() {
     sql(readFileSync(join(directory, 'claims.sql'), 'utf8'));
     const path = 'supabase/migrations';
     const migrations = readdirSync(path).filter(name => name.endsWith('.sql')).sort();
-    if (migrations.length !== 9) throw new Error('Revisar inventario de migraciones');
+    if (migrations.length !== 11) throw new Error('Revisar inventario de migraciones');
     for (const name of migrations) {
         sql(readFileSync(join(path, name), 'utf8'));
         console.log('Migración aplicada', name);
@@ -97,7 +97,7 @@ async function run() {
     assert.deepEqual(schema, {
         pgcrypto: '1.3',
         rls: ['auditoria_operaciones', 'destinaciones', 'donaciones', 'donantes', 'profiles', 'recordatorios_donacion'],
-        indices: 30, constraints: 30, triggers: 9, policies: 21, functions: 21, grants: 22
+        indices: 32, constraints: 30, triggers: 9, policies: 21, functions: 27, grants: 22
     });
     console.table(functions.map(fn => ({ ...fn, path: fn.path?.join(',') })));
     for (const fn of functions.filter(fn => fn.definer)) {
@@ -147,7 +147,7 @@ async function run() {
     console.log('Integración', counts);
     assert.equal(counts.omitidas + counts.pendientes, 0, 'Hay pruebas de integración sin ejecutar');
     assert.equal(counts.aprobadas + counts.fallidas, counts.total);
-    for (const [file, minimum] of Object.entries({ rls: 16, integridad: 6, administracion: 23 })) {
+    for (const [file, minimum] of Object.entries({ rls: 16, integridad: 6, administracion: 23, ampliacion: 6 })) {
         const suite = summary.testResults.find(test => test.name.endsWith('/' + file + '.test.js'));
         assert.ok(suite?.assertionResults.length >= minimum, 'Inventario incompleto en ' + file);
     }
@@ -160,7 +160,7 @@ async function run() {
 
 async function probarNavegador(vars) {
     const { createServer } = await import('vite');
-    const server = await createServer({ envFile: false, server: { host: '127.0.0.1', port: 0 } });
+    const server = await createServer({ envFile: false, server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } });
     try {
         await server.listen();
         const app = 'http://127.0.0.1:' + server.httpServer.address().port;

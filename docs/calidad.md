@@ -2,6 +2,31 @@
 
 Revisión del 12 de diciembre de 2026 UTC, desde `458c91d` (PR #9). **Antes de tratar datos reales** siguen abiertos la paridad administrada, la recuperación operativa y la decisión jurídica sobre menores. La ejecución local permite revisar el cambio de código. No acredita preparación para producción.
 
+
+## Evidencia de la ampliación funcional
+
+| Control | Evidencia local |
+| --- | --- |
+| Registros, períodos y monedas | Vitest y PostgreSQL cubren el cambio de año en Bogotá, el mes anterior, la base cero, los donantes sin aportes, el primer aporte y montos en monedas distintas. |
+| Permisos e integridad | El entorno desechable comprobó RLS, revocación de sesión entre páginas, escritura contra la versión de la vista previa, conciliación de aportes y auditoría de exportaciones. Aplicó las once migraciones y completó la restauración local. |
+| Archivos | Pruebas de ida y vuelta con plantilla XLSX, encabezados CSV, ceros iniciales, fechas formateadas, listas de validación, rechazo de hojas con fórmulas y exportación de celdas como texto seguro. |
+| Interfaz | Recorrido en Chromium con datos ficticios, foco de teclado, tamaños adaptables, temas y capturas de las cuatro funciones. [Guía y capturas](interfaz.md#ampliación-de-registro-y-aportes). |
+| Seguridad de dependencias | Auditoría npm sin avisos en el ensayo local. Escaneo de firmas en el árbol versionado. Lint y comprobación de tipos de la función Edge existente. |
+
+### Medición con datos sintéticos
+
+Medición puntual con Node 22, sin red ni Supabase. La importación incluye lectura, mapeo y validación de aportes. La exportación mide la generación del archivo en memoria. En el navegador se ejecutan la lectura y generación en un trabajador. Los tiempos dependen del equipo, del formato y del número de columnas.
+
+| Filas | Importar CSV | Importar XLSX | Exportar CSV | Exportar XLSX |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 38 ms | 30 ms | 2 ms | 26 ms |
+| 500 | 64 ms | 89 ms | — | — |
+| 1 000 | 65 ms | 131 ms | 2 ms | 52 ms |
+| 10 000 | — | — | 47 ms | 284 ms |
+
+La integración local usó PostgreSQL 17.12, GoTrue, PostgREST y dos réplicas de Edge Runtime a partir de la imagen fijada, compactada para el almacenamiento VFS. La base administrada y la revisión manual con tecnologías de asistencia siguen pendientes de aceptación. [Límites de la ampliación](ampliacion-funcional.md#límites-conocidos).
+
+
 ## Cómo leer la matriz
 
 Cada fila evalúa la práctica indicada. **I** implementado con evidencia, **P** parcial, **N** no implementado, **NA** no aplicable por el motivo dado, **E** pendiente de validación externa, **D** depende de una decisión institucional y **NE** no evaluable por falta de acceso al texto. Aplicación directa salvo indicación de alcance parcial, organizativo o NA. **P0** bloquea el uso real, **P1** requiere atención antes de publicar el cambio afectado, **P2** se revisa en mantenimiento y **P3** es una mejora de bajo impacto. Los responsables son funciones propuestas, sin designaciones personales.

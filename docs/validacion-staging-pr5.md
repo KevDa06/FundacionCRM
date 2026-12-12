@@ -1,6 +1,6 @@
 # Validación de Supabase administrado
 
-Este workflow manual corre desde `main` después de integrar el PR de infraestructura. Lee únicamente las nueve migraciones del SHA `0b94db8089d8c70608066b040b595bebcf4dcc00`. El cliente crea la sesión sintética después de la séptima y aplica la octava y la novena con esa sesión ya iniciada. La suite local conserva su protección de loopback. La ejecución administrada repite sus comprobaciones relevantes de RLS y sesiones con una cuenta sintética y un donante de prueba.
+Este workflow manual corre desde `main` después de integrar el PR de infraestructura. Lee únicamente las nueve migraciones del SHA `0b94db8089d8c70608066b040b595bebcf4dcc00`. El cliente crea la sesión sintética después de la séptima y aplica la octava y la novena con esa sesión ya iniciada. El SHA fijado se conserva como evidencia histórica de ese PR. Para migraciones posteriores, consulta el [procedimiento de publicación](ampliacion-funcional.md#operación-y-publicación). La suite local conserva su protección de loopback. La ejecución administrada repite sus comprobaciones relevantes de RLS y sesiones con una cuenta sintética y un donante de prueba.
 
 ## Configuración y ejecución
 

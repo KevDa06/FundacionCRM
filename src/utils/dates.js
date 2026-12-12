@@ -343,3 +343,9 @@ export function formatearFechaAuditoria(fechaRaw) {
         return '-';
     }
 }
+
+const calendarioColombia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' });
+
+export function fechaActualColombia(instante = new Date()) {
+    return calendarioColombia.format(instante);
+}

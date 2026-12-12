@@ -2,9 +2,14 @@
  * Submódulo: Modal Ficha 360° de Detalle del Donante
  * Visualización exhaustiva de perfil, métricas de aportes históricos, recordatorios e historial de transacciones.
  */
+import { getSesionEpoch } from '../../services/auth.js';
+import { listarAportesInforme } from '../../services/donacionesService.js';
+import { consultarRpcVigente, resumirAportes } from '../../services/seguimientoRegistros.js';
+import { isMockActive } from '../../services/supabase.js';
+import { montarHistorialAportes } from './historialAportes.js';
 import { store } from '../../state/store.js';
-import { escapeHTML, sanitizarUrlSegura, formatearMoneda, normalizarACOP } from '../../utils/formatters.js';
-import { fechaCortaCO, esCumpleSinAnio, formatearFechaCumple } from '../../utils/dates.js';
+import { escapeHTML, sanitizarUrlSegura, formatearMoneda, formatearMonedaEstatica, normalizarACOP } from '../../utils/formatters.js';
+import { fechaActualColombia, fechaCortaCO, esCumpleSinAnio, formatearFechaCumple } from '../../utils/dates.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 import { cerrarModal, registrarFocoAperturaModal } from '../../components/modal.js';
@@ -17,7 +22,7 @@ function renderizarTimelineActividadDetalle(donante, donacionesDonante = []) {
     if (!timelineEl) return;
 
     const eventos = [];
-    const fechaRegistro = donante?.fecha_registro || donante?.created_at?.slice(0, 10);
+    const fechaRegistro = donante?.fecha_registro || (donante?.created_at && fechaActualColombia(new Date(donante.created_at)));
     if (fechaRegistro) {
         eventos.push({
             fecha: fechaRegistro,
@@ -146,7 +151,7 @@ export function verDetalleDonante(id) {
 
     const fechaRegEl = document.getElementById('detalle-fecha-registro');
     if (fechaRegEl) {
-        fechaRegEl.innerText = `Registrado: ${fechaCortaCO(d.fecha_registro || d.created_at?.slice(0, 10) || 'Sin fecha')}`;
+        fechaRegEl.innerText = `Registrado: ${fechaCortaCO(d.fecha_registro || (d.created_at && fechaActualColombia(new Date(d.created_at))) || 'Sin fecha')}`;
     }
 
     // 2. Banner de campos faltantes
@@ -333,24 +338,28 @@ export function verDetalleDonante(id) {
     }
 
     // 7. Inputs de Mes y Año
-    const hoy = new Date();
+    const hoy = fechaActualColombia();
     const filtroMesInput = document.getElementById('detalle-filtro-mes');
     if (filtroMesInput) {
-        filtroMesInput.value = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
+        filtroMesInput.value = hoy.slice(0, 7);
     }
     const filtroAnioInput = document.getElementById('detalle-filtro-anio');
     if (filtroAnioInput) {
-        filtroAnioInput.value = hoy.getFullYear();
+        filtroAnioInput.value = hoy.slice(0, 4);
     }
 
     const divisaLabel = document.getElementById('detalle-divisa-label');
     if (divisaLabel) divisaLabel.innerText = store.monedaActual || 'COP';
 
-    // 8. Actualizar métricas, tabla de donaciones y línea de tiempo real
     actualizarMetricasDetalle();
-    const donacionesDonante = (Array.isArray(store.globalDonaciones) ? store.globalDonaciones : [])
-        .filter(item => item && String(item.donante_id) === String(donanteId));
-    renderizarTimelineActividadDetalle(d, donacionesDonante);
+    montarHistorialAportes(donanteId);
+    renderizarTimelineActividadDetalle(d);
+    const sesion = getSesionEpoch();
+    listarAportesInforme({ id: donanteId, limite: 8 }).then(({ filas }) => {
+        if (sesion === getSesionEpoch() && inputOculto?.value === String(donanteId)) {
+            renderizarTimelineActividadDetalle(d, filas);
+        }
+    }).catch(() => {});
 
     // 9. Aplicar visibilidad RBAC sobre botones de acción
     const puedeEditar = tienePermiso('editar_donantes');
@@ -368,123 +377,58 @@ export function verDetalleDonante(id) {
     }
 }
 
-export function actualizarMetricasDetalle() {
-    const inputOculto = document.getElementById('detalle-id-oculto');
-    const id = inputOculto?.value;
+let solicitudMetricas = 0;
+
+export async function actualizarMetricasDetalle() {
+    const id = document.getElementById('detalle-id-oculto')?.value;
     if (!id) return;
-
-    const donacionesDonante = store.globalDonaciones.filter(d => d && String(d.donante_id) === String(id));
-
-    // Total Histórico
-    const totalHist = donacionesDonante.reduce((sum, d) => sum + normalizarACOP(d.monto, d.moneda_aporte, store.tasasCambio), 0);
-    const totalHistEl = document.getElementById('detalle-total-historico');
-    if (totalHistEl) {
-        totalHistEl.innerText = formatearMoneda(totalHist, store.monedaActual, store.tasasCambio, store.locMoneda);
+    const peticion = ++solicitudMetricas;
+    const epoch = getSesionEpoch();
+    const vigente = () => peticion === solicitudMetricas && epoch === getSesionEpoch();
+    const mes = document.getElementById('detalle-filtro-mes')?.value || fechaActualColombia().slice(0, 7);
+    const anio = document.getElementById('detalle-filtro-anio')?.value || fechaActualColombia().slice(0, 4);
+    const texto = (campo, valor) => {
+        const el = document.getElementById('detalle-' + campo);
+        if (el) el.textContent = valor;
+    };
+    const campos = ['conteo-donaciones', 'total-historico', 'promedio-donacion', 'ultimo-aporte', 'total-mes', 'total-anio'];
+    for (const campo of campos) texto(campo, '—');
+    texto('estado-resumen', 'Cargando resumen de aportes…');
+    document.getElementById('detalle-sin-donaciones')?.classList.add('hidden');
+    if (!/^\d{4}$/.test(anio) || Number(anio) < 2000 || Number(anio) > 2100) {
+        texto('estado-resumen', 'Selecciona un año entre 2000 y 2100.');
+        return;
     }
-
-    // Conteo de donaciones
-    const conteoEl = document.getElementById('detalle-conteo-donaciones');
-    if (conteoEl) {
-        conteoEl.innerText = String(donacionesDonante.length);
-    }
-
-    // Promedio
-    const promedioEl = document.getElementById('detalle-promedio-donacion');
-    if (promedioEl) {
-        const promedio = donacionesDonante.length > 0 ? (totalHist / donacionesDonante.length) : 0;
-        promedioEl.innerText = formatearMoneda(promedio, store.monedaActual, store.tasasCambio, store.locMoneda);
-    }
-
-    // Último aporte
-    const ultimoAporteEl = document.getElementById('detalle-ultimo-aporte');
-    if (ultimoAporteEl) {
-        if (donacionesDonante.length > 0) {
-            const ordenadas = [...donacionesDonante].sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
-            const ult = ordenadas[0];
-            ultimoAporteEl.innerText = `${fechaCortaCO(ult.fecha)} (${formatearMoneda(normalizarACOP(ult.monto, ult.moneda_aporte, store.tasasCambio), store.monedaActual, store.tasasCambio, store.locMoneda)})`;
+    try {
+        let resumen;
+        if (isMockActive) {
+            const aportes = store.globalDonaciones.filter(d => String(d.donante_id) === id);
+            resumen = {
+                ...resumirAportes(aportes),
+                mes: resumirAportes(aportes.filter(d => d.fecha?.startsWith(mes))).totales,
+                anio: resumirAportes(aportes.filter(d => d.fecha?.startsWith(anio))).totales
+            };
         } else {
-            ultimoAporteEl.innerText = 'Sin aportes';
-        }
-    }
-
-    // Filtro Mes
-    const filtroMesInput = document.getElementById('detalle-filtro-mes');
-    const filtroMes = filtroMesInput ? filtroMesInput.value : '';
-    const totalMes = donacionesDonante
-        .filter(d => d.fecha && d.fecha.startsWith(filtroMes))
-        .reduce((sum, d) => sum + normalizarACOP(d.monto, d.moneda_aporte, store.tasasCambio), 0);
-    const totalMesEl = document.getElementById('detalle-total-mes');
-    if (totalMesEl) {
-        totalMesEl.innerText = formatearMoneda(totalMes, store.monedaActual, store.tasasCambio, store.locMoneda);
-    }
-
-    // Filtro Año
-    const filtroAnioInput = document.getElementById('detalle-filtro-anio');
-    const filtroAnio = filtroAnioInput ? String(filtroAnioInput.value) : '';
-    const totalAnio = donacionesDonante
-        .filter(d => d.fecha && d.fecha.startsWith(filtroAnio))
-        .reduce((sum, d) => sum + normalizarACOP(d.monto, d.moneda_aporte, store.tasasCambio), 0);
-    const totalAnioEl = document.getElementById('detalle-total-anio');
-    if (totalAnioEl) {
-        totalAnioEl.innerText = formatearMoneda(totalAnio, store.monedaActual, store.tasasCambio, store.locMoneda);
-    }
-
-    // Contador historial
-    const conteoHistorialEl = document.getElementById('detalle-contador-historial') || document.getElementById('detalle-conteo-historial');
-    if (conteoHistorialEl) {
-        const sufijo = donacionesDonante.length === 1 ? 'aporte' : 'aportes';
-        conteoHistorialEl.innerText = `${donacionesDonante.length} ${sufijo}`;
-    }
-
-    const sinDonacionesEl = document.getElementById('detalle-sin-donaciones');
-    if (sinDonacionesEl) {
-        sinDonacionesEl.classList.toggle('hidden', donacionesDonante.length > 0);
-    }
-
-    // Renderizar tabla
-    const tbody = document.getElementById('detalle-tabla-donaciones-body') || document.getElementById('tbody-detalle-donaciones');
-    if (tbody) {
-        tbody.innerHTML = '';
-        if (donacionesDonante.length === 0) {
-            if (!sinDonacionesEl) {
-                tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-muted italic">No hay donaciones registradas para este donante.</td></tr>';
-            }
-        } else {
-            const ordenadas = [...donacionesDonante].sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
-            ordenadas.forEach(d => {
-                const tr = document.createElement('tr');
-                tr.className = 'border-b border-line hover:bg-canvas/70 transition-colors text-xs';
-                const montoVisual = formatearMoneda(normalizarACOP(d.monto, d.moneda_aporte, store.tasasCambio), store.monedaActual, store.tasasCambio, store.locMoneda);
-                const monedaOriginal = (d.moneda_aporte && d.moneda_aporte !== store.monedaActual)
-                    ? `<span class="text-xs text-muted block">${escapeHTML(d.moneda_aporte)} ${escapeHTML(Number(d.monto).toLocaleString('es-CO'))}</span>`
-                    : '';
-
-                tr.innerHTML = `
-                    <td class="px-4 py-3 font-semibold text-ink whitespace-nowrap tabular-nums">${escapeHTML(fechaCortaCO(d.fecha || '-'))}</td>
-                    <td class="px-4 py-3 font-bold text-ink whitespace-nowrap tabular-nums">
-                        ${escapeHTML(montoVisual)}
-                        ${monedaOriginal}
-                    </td>
-                    <td class="px-4 py-3 text-muted whitespace-nowrap">
-                        <span class="ui-badge ui-badge-neutral">
-                            ${escapeHTML(d.medio || 'Sin medio')}
-                        </span>
-                    </td>
-                    <td class="px-4 py-3 text-muted whitespace-nowrap">
-                        <span class="ui-badge ui-badge-brand">
-                            ${escapeHTML(d.destinacion || 'General')}
-                        </span>
-                    </td>
-                    <td class="px-4 py-3 font-mono-tabular text-muted text-xs whitespace-nowrap">
-                        ${escapeHTML(d.comprobante || 'S/N')}
-                    </td>
-                    <td class="px-4 py-3 text-muted max-w-xs truncate" title="${escapeHTML(d.nota || '')}">
-                        ${escapeHTML(d.nota || '-')}
-                    </td>
-                `;
-                tbody.appendChild(tr);
+            resumen = await consultarRpcVigente('resumen_aportes_persona', {
+                p_id: id, p_mes: mes + '-01', p_anio: anio + '-01-01'
             });
         }
+        if (!vigente()) return;
+        const original = totales => Object.entries(totales).filter(([, monto]) => Number(monto) > 0)
+            .map(([moneda, monto]) => moneda + ' ' + formatearMonedaEstatica(monto, moneda)).join(' · ') || 'Sin aportes';
+        const totalConvertido = Object.entries(resumen.totales)
+            .reduce((suma, [moneda, valor]) => suma + normalizarACOP(valor, moneda, store.tasasCambio), 0);
+        texto('conteo-donaciones', String(resumen.cantidad));
+        texto('total-historico', original(resumen.totales));
+        texto('promedio-donacion', formatearMoneda(resumen.cantidad ? totalConvertido / resumen.cantidad : 0,
+            store.monedaActual, store.tasasCambio, store.locMoneda));
+        texto('ultimo-aporte', resumen.ultima ? fechaCortaCO(resumen.ultima) : 'Sin aportes');
+        texto('total-mes', original(resumen.mes));
+        texto('total-anio', original(resumen.anio));
+        texto('estado-resumen', '');
+        document.getElementById('detalle-sin-donaciones')?.classList.toggle('hidden', resumen.cantidad > 0);
+    } catch {
+        if (vigente()) texto('estado-resumen', 'No se pudo cargar el resumen de aportes.');
     }
 }
 

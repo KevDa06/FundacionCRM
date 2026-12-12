@@ -2,6 +2,11 @@
  * Controlador del Ciclo de Vida de Sesión y Seguridad (FundaciónCRM)
  * Administra el temporizador de inactividad, inicio de sesión, bloqueo y limpieza de estado.
  */
+import { limpiarAsistenteImportacion } from '../modules/importacion/asistente.js';
+import { limpiarNuevosDonantes } from '../modules/dashboard/nuevosDonantes.js';
+import { limpiarHistorialAportes } from '../modules/donantes/historialAportes.js';
+import { cancelarDescargasEnCurso } from '../modules/exportacion/archivos.js';
+import { limpiarInformes } from '../modules/exportacion/informes.js';
 import { limpiarEstadoModales } from '../components/modal.js';
 import { limpiarEstadoSesion } from '../state/store.js';
 import { TIEMPO_INACTIVIDAD_MS, EVENTOS_ACTIVIDAD, STORAGE_KEYS, VISTAS } from '../config/constants.js';
@@ -287,6 +292,12 @@ export function limpiarDatosSesion() {
         return;
     }
 
+    limpiarNuevosDonantes();
+    limpiarHistorialAportes();
+    cancelarDescargasEnCurso();
+    limpiarInformes();
+    limpiarAsistenteImportacion();
+    document.getElementById('detalle-estado-resumen')?.replaceChildren();
     document.getElementById('account')?.hidePopover?.();
     for (const id of ['input-password', 'usuario-password', 'cambiar-pwd-nueva']) {
         if (document.getElementById(id)?.type === 'text') {

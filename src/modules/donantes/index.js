@@ -9,7 +9,7 @@ import * as donantesService from '../../services/donantesService.js';
 import * as recordatoriosService from '../../services/recordatoriosService.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
 import { escapeHTML, escaparHTML, sanitizarUrlSegura, normalizarDocumento } from '../../utils/formatters.js';
-import { fechaCortaCO, obtenerFechaActualLocal, esFechaValida, normalizarFechaNacimiento } from '../../utils/dates.js';
+import { fechaActualColombia, fechaCortaCO, obtenerFechaActualLocal, esFechaValida, normalizarFechaNacimiento } from '../../utils/dates.js';
 import { validarEmail, validarTelefono } from '../../utils/validation.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
@@ -391,7 +391,7 @@ async function validarYGuardarDonante() {
             cerrarModal('modal-donante', true);
             mostrarNotificacion('exito', 'Perfil Actualizado', 'Modificaciones guardadas en la base de datos.');
         } else {
-            payload.fecha_registro = obtenerFechaActualLocal();
+            payload.fecha_registro = fechaActualColombia();
             const { data: resInsert, error } = await donantesService.insertar([payload]);
             if (epoch !== getSesionEpoch()) return;
             if (error) {

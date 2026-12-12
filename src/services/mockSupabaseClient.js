@@ -517,6 +517,7 @@ class MockQueryBuilder {
     this.limitCount = null;
     this.rangeClause = null;
     this.isSingle = false;
+    this.returning = false;
   }
 
   eq(column, value) {
@@ -586,6 +587,7 @@ class MockQueryBuilder {
 
   select(cols = '*', options = {}) {
     this.selectCols = cols;
+    this.returning = true;
     if (options && typeof options === 'object') {
       if (options.count !== undefined) this.countMode = options.count;
       if (options.head !== undefined) this.headOnly = Boolean(options.head);
@@ -747,16 +749,19 @@ class MockQueryBuilder {
     }
 
     if (this.action === 'update') {
+      const actualizados = [];
       const updatedList = list.map(item => {
-        const matches = this.filters.every(f => matchFilterCondition(item, f));
-        if (matches) {
-          return { ...item, ...this.payload, updated_at: new Date().toISOString() };
-        }
-        return item;
+        if (!this.filters.every(f => matchFilterCondition(item, f))) return item;
+        const actualizado = { ...item, ...this.payload, updated_at: new Date().toISOString() };
+        actualizados.push(actualizado);
+        return actualizado;
       });
 
       setTableData(this.tableName, updatedList);
-      return { data: this.payload, error: null };
+      if (this.returning && this.isSingle && actualizados.length !== 1) {
+        return { data: null, error: { code: 'PGRST116' } };
+      }
+      return { data: this.returning ? (this.isSingle ? actualizados[0] : actualizados) : this.payload, error: null };
     }
 
     if (this.action === 'delete') {

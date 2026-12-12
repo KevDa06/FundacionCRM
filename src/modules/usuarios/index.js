@@ -112,6 +112,8 @@ export function actualizarUIPerfilUsuario(usuario) {
     const cardImportarDonantes = document.getElementById('card-importar-donantes');
     const cardDestinaciones = document.getElementById('card-destinaciones');
 
+    document.getElementById('asistente-importacion-tarjeta')?.classList.toggle('hidden', !puedeImportar);
+    document.getElementById('informes-configurables')?.classList.toggle('hidden', !puedeExportarExcel);
     if (cardExportar) cardExportar.classList.toggle('hidden', !puedeExportarExcel);
     if (cardImportarDonaciones) cardImportarDonaciones.classList.toggle('hidden', !puedeImportar);
     if (cardImportarDonantes) cardImportarDonantes.classList.toggle('hidden', !puedeImportar);

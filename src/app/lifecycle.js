@@ -1,6 +1,7 @@
 /**
  * Ciclo de vida de la aplicación e inicialización de sesión (FundaciónCRM)
  */
+import { instalarAsistenteImportacion } from '../modules/importacion/asistente.js';
 import {
     supabaseClient,
     isMockActive,
@@ -160,6 +161,8 @@ export async function ejecutarArranqueAplicacion(hooks = {}) {
             return;
         }
     }
+
+    instalarAsistenteImportacion(cargarDatosSupabase);
 
     // 4. Inicializador de módulo de importación
     initImportacionDonaciones({

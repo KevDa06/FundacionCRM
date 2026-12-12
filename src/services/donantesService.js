@@ -353,3 +353,6 @@ export const buscarPorDocumento = (documento) => {
     const docEscapado = docTrim.replace(/[%_\\]/g, '\\$&');
     return supabaseClient.from('donantes').select('id, documento, nombre').ilike('documento', docEscapado);
 };
+
+export const actualizarSiVigente = (id, fechaVersion, payload) => supabaseClient.from('donantes')
+    .update(sanearDatosDonante(payload)).eq('id', id).eq('updated_at', fechaVersion).select('id');

@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-CO">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>FundaciónApp - Gestión de Donaciones</title>
+    <title>FundaciónCRM · Tiempo de Paz</title>
     <meta name="description" content="Plataforma de gestión de donantes, donaciones, métricas y reportes para fundaciones.">
-    <meta property="og:title" content="FundaciónApp - Gestión de Donaciones">
+    <meta property="og:title" content="FundaciónCRM · Tiempo de Paz">
     <meta property="og:description" content="Plataforma de gestión de donantes, donaciones, métricas y reportes para fundaciones.">
 
     <script src="/appearance.js"></script>
@@ -16,39 +16,19 @@
 
     <!-- ==================== PANTALLA DE ACCESO (SPLIT-SCREEN) ==================== -->
     <div id="lock-screen" class="fixed inset-0 z-[200] min-h-screen w-full overflow-y-auto bg-surface">
-        <div class="grid grid-cols-1 lg:grid-cols-2 min-h-screen w-full">
-            <!-- Panel Institucional Izquierdo -->
-            <section class="hidden lg:flex relative flex-col items-center justify-center p-12 overflow-hidden bg-gradient-to-br from-[#003B73] via-[#00305E] to-[#001F3F] text-white" aria-label="Identidad institucional Fundación Tiempo de Paz">
-                <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-                    <div class="absolute -top-24 -left-24 w-96 h-96 rounded-full border border-white/10 bg-surface/[0.03]"></div>
-                    <div class="absolute -bottom-32 -right-24 w-[28rem] h-[28rem] rounded-full border border-white/10 bg-surface/[0.03]"></div>
-                    <div class="absolute top-1/4 right-12 w-36 h-36 rounded-2xl rotate-12 border border-white/10 bg-surface/[0.02]"></div>
+        <div class="access">
+            <section class="valley" aria-label="Fundación Tiempo de Paz">
+                <div>
+                    <p>Medellín, Colombia</p>
+                    <h1>Por una niñez que construya un <em>mundo mejor.</em></h1>
                 </div>
-
-                <div class="relative z-10 max-w-md w-full flex flex-col items-center text-center animate-fade-in">
-                    <div class="bg-surface rounded-2xl px-10 py-7 shadow-xl shadow-black/20 border border-white/25 mb-8">
-                        <img src="/assets/aistudio/image_25ad66a4.png" alt="Logo Fundación Tiempo de Paz" class="h-36 xl:h-40 w-auto max-w-full object-contain">
-                    </div>
-                    <h1 class="text-3xl font-bold text-white tracking-tight mb-3">FundaciónCRM</h1>
-                    <p class="text-sm text-blue-100/90 leading-relaxed max-w-sm font-normal">
-                        Gestión transparente de aportes, seguimiento cercano de donantes y control administrativo para la Fundación Tiempo de Paz.
-                    </p>
-                    <div class="w-12 h-1 rounded-full bg-brand-yellow mt-7" aria-hidden="true"></div>
-                </div>
+                <img src="/assets/valle.svg" alt="">
             </section>
-
-            <!-- Panel Derecho: Inicio de Sesión -->
-            <section class="flex flex-col items-center justify-center bg-surface p-6 sm:p-12 min-h-screen lg:min-h-0">
-                <div class="w-full max-w-md animate-fade-in">
-                    <div class="lg:hidden mb-8 text-left">
-                        <img src="/assets/aistudio/image_25ad66a4.png" alt="Logo Fundación Tiempo de Paz" class="h-20 sm:h-24 w-auto max-w-full object-contain mb-3">
-                        <span class="block text-xl font-bold text-ink tracking-tight">FundaciónCRM</span>
-                    </div>
-
-                    <div class="text-left mb-7">
-                        <h2 class="text-2xl sm:text-3xl font-bold text-ink tracking-tight mb-1.5">Iniciar sesión</h2>
-                        <p class="text-sm text-muted">Ingresa tu documento y contraseña para acceder al sistema.</p>
-                    </div>
+            <section class="sign-in" aria-label="Acceso a FundaciónCRM">
+                <div class="w-full max-w-md">
+                    <img class="institution" src="/assets/aistudio/image_25ad66a4.png" alt="Fundación Tiempo de Paz">
+                    <h2>Iniciar sesión</h2>
+                    <p class="text-sm text-muted mb-7">Ingresa a FundaciónCRM con tu cuenta institucional.</p>
 
                     <form id="form-login" onsubmit="event.preventDefault(); verificarPassword();" class="space-y-4 text-left" novalidate>
                         <div class="field-group">
@@ -57,7 +37,7 @@
                                 <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted text-xs pointer-events-none z-10 flex items-center justify-center w-4 h-4" aria-hidden="true">
                                     <i class="fa-solid fa-id-card"></i>
                                 </span>
-                                <input type="text" id="input-documento" class="ui-input has-icon-left w-full min-h-[44px] text-sm font-mono-tabular" placeholder="Ej: 1234567890" autocomplete="username">
+                                <input type="text" id="input-documento" required aria-describedby="login-error-msg" class="ui-input has-icon-left w-full min-h-[44px] text-sm font-mono-tabular" placeholder="Número de documento" autocomplete="username">
                             </div>
                         </div>
 
@@ -67,8 +47,8 @@
                                 <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted text-xs pointer-events-none z-10 flex items-center justify-center w-4 h-4" aria-hidden="true">
                                     <i class="fa-solid fa-key"></i>
                                 </span>
-                                <input type="password" id="input-password" class="ui-input has-icon-left has-icon-right w-full min-h-[44px] text-sm" placeholder="••••••••" autocomplete="current-password">
-                                <button type="button" onclick="togglePasswordVisibility()" class="touch-target-expand absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-ink transition-colors p-2 rounded-md cursor-pointer" title="Mostrar u ocultar contraseña" aria-label="Mostrar u ocultar contraseña">
+                                <input type="password" id="input-password" required aria-describedby="login-error-msg" class="ui-input has-icon-left has-icon-right w-full min-h-[44px] text-sm" placeholder="••••••••" autocomplete="current-password">
+                                <button type="button" onclick="togglePasswordVisibility()" class="touch-target-expand absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-ink transition-colors p-2 rounded-md cursor-pointer" title="Mostrar u ocultar contraseña" aria-label="Mostrar contraseña" aria-pressed="false">
                                     <i id="icono-password" class="fa-solid fa-eye text-xs"></i>
                                 </button>
                             </div>
@@ -97,9 +77,18 @@
                                 <i class="fa-solid fa-database text-xs" aria-hidden="true"></i>
                                 <span>Conexión de base de datos</span>
                             </button>
-                            <p class="text-xs text-muted">Acceso exclusivo para el equipo autorizado</p>
+                            <p class="text-xs text-muted">Acceso exclusivo para personal autorizado.</p>
                         </div>
                     </form>
+                    <label class="appearance">
+                        <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>
+                        Apariencia
+                        <select data-appearance class="ui-select">
+                            <option value="auto">Automático</option>
+                            <option value="light">Claro</option>
+                            <option value="dark">Oscuro</option>
+                        </select>
+                    </label>
                 </div>
             </section>
         </div>
@@ -109,15 +98,12 @@
     <div id="sidebar-overlay" class="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] z-40 hidden lg:hidden transition-opacity" onclick="toggleSidebar(false)" aria-hidden="true"></div>
 
     <!-- ==================== NAVEGACIÓN LATERAL PERSISTENTE / DRAWER ==================== -->
-    <aside id="sidebar" class="w-64 bg-surface border-r border-line flex flex-col shrink-0 shadow-xl lg:shadow-none fixed inset-y-0 left-0 z-50 -translate-x-full lg:static lg:translate-x-0 transition-[transform,width] duration-200 ease-out h-full max-h-screen safe-area-inset-top safe-area-inset-bottom">
+    <a href="#workspace" class="skip">Saltar al contenido</a>
+    <aside id="sidebar" aria-label="Menú principal" class="w-64 bg-surface border-r border-line flex flex-col shrink-0 shadow-xl lg:shadow-none fixed inset-y-0 left-0 z-50 -translate-x-full lg:static lg:translate-x-0 transition-[transform,width] duration-200 ease-out h-full max-h-screen safe-area-inset-top safe-area-inset-bottom">
         <!-- Cabecera de marca y colapso -->
         <div class="h-16 px-4 flex items-center justify-between border-b border-line shrink-0 bg-surface">
             <div class="sidebar-brand-full flex items-center min-w-0">
                 <img src="/assets/aistudio/image_25ad66a4.png" alt="Logo Fundación Tiempo de Paz" class="h-11 w-auto max-w-[168px] object-contain">
-            </div>
-            <div class="sidebar-brand-compact hidden items-center justify-center w-9 h-9 rounded-lg bg-brand-primary text-white font-bold text-xs tracking-tight shrink-0 relative" aria-hidden="true">
-                <span>FT</span>
-                <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-brand-yellow border-2 border-white"></span>
             </div>
             <div class="flex items-center gap-1 shrink-0">
                 <button type="button" id="btn-collapse-sidebar" onclick="toggleSidebarCollapse()" class="hidden lg:inline-flex ui-icon-btn text-muted hover:text-link" title="Contraer menú lateral" aria-label="Contraer o expandir menú lateral" aria-expanded="true">
@@ -131,7 +117,7 @@
 
         <!-- Módulos agrupados -->
         <nav id="sidebar-nav" class="flex-1 min-h-0 overflow-y-auto overscroll-contain sidebar-scrollbar px-3 py-4 space-y-1" aria-label="Navegación principal">
-            <p class="sidebar-section-label px-3 text-xs font-bold uppercase text-muted tracking-wider mb-2 mt-1">General</p>
+            <p class="sidebar-section-label px-3 text-xs font-bold uppercase text-muted tracking-wider mb-2 mt-1">Gestión</p>
 
             <button type="button" onclick="cambiarTab('dashboard')" id="btn-tab-dashboard" class="sidebar-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-1 bg-info text-link font-semibold border border-line" title="Tablero general">
                 <i class="fa-solid fa-chart-pie w-4 text-center shrink-0" aria-hidden="true"></i>
@@ -146,7 +132,7 @@
                 <span class="sidebar-nav-label truncate">Donaciones</span>
             </button>
 
-            <p class="sidebar-section-label px-3 text-xs font-bold uppercase text-muted tracking-wider mb-2 mt-6">Operaciones</p>
+            <p class="sidebar-section-label px-3 text-xs font-bold uppercase text-muted tracking-wider mb-2 mt-6">Comunidad</p>
 
             <button type="button" onclick="cambiarTab('seguimiento')" id="btn-tab-seguimiento" class="sidebar-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-1 font-medium text-muted hover:bg-subtle hover:text-ink border border-transparent" title="Seguimiento">
                 <i class="fa-solid fa-clipboard-check w-4 text-center shrink-0" aria-hidden="true"></i>
@@ -164,7 +150,7 @@
                     <i class="fa-solid fa-bell" aria-hidden="true"></i>
                     <span id="badge-alertas-sidebar" class="hidden absolute -top-1.5 -right-2 bg-red-700 text-white text-xs font-bold px-1 rounded-full leading-tight tabular-nums">0</span>
                 </span>
-                <span class="sidebar-nav-label truncate">Alertas y compromisos</span>
+                <span class="sidebar-nav-label truncate">Alertas y agenda</span>
             </button>
             <button type="button" onclick="cambiarTab('herramientas')" id="btn-tab-herramientas" class="sidebar-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-1 font-medium text-muted hover:bg-subtle hover:text-ink border border-transparent" title="Herramientas">
                 <i class="fa-solid fa-toolbox w-4 text-center shrink-0" aria-hidden="true"></i>
@@ -202,8 +188,7 @@
                 <div id="sidebar-user-details" class="flex-1 min-w-0">
                     <p class="text-xs font-bold text-ink truncate" id="user-display-name">Usuario</p>
                     <p class="text-xs text-muted truncate flex items-center gap-1">
-                        <span id="user-display-doc" class="font-mono-tabular">Doc: ---</span>
-                        <span aria-hidden="true">·</span>
+
                         <span id="user-display-role" class="capitalize font-semibold text-link">Rol</span>
                     </p>
                 </div>
@@ -215,16 +200,16 @@
     </aside>
 
     <!-- ==================== CONTENEDOR PRINCIPAL ==================== -->
-    <div class="flex-1 flex flex-col h-screen overflow-hidden w-full min-w-0">
+    <div id="application" class="flex-1 flex flex-col h-screen overflow-hidden w-full min-w-0">
 
         <!-- BARRA SUPERIOR ÚNICA (64px) -->
         <header class="bg-surface border-b border-line h-16 flex items-center justify-between px-4 sm:px-6 lg:px-8 shrink-0 relative z-30">
             <div class="flex items-center gap-3 min-w-0">
-                <button type="button" id="btn-menu-sidebar" onclick="window.innerWidth >= 1024 ? toggleSidebarCollapse() : toggleSidebar()" class="ui-icon-btn touch-target-expand text-ink shrink-0" aria-label="Alternar menú de navegación">
+                <button type="button" id="btn-menu-sidebar" aria-controls="sidebar" aria-expanded="false" onclick="window.innerWidth >= 1024 ? toggleSidebarCollapse() : toggleSidebar()" class="ui-icon-btn touch-target-expand text-ink shrink-0" aria-label="Alternar menú de navegación">
                     <i class="fa-solid fa-bars text-sm" aria-hidden="true"></i>
                 </button>
-                <img src="/assets/aistudio/image_25ad66a4.png" alt="Logo Fundación Tiempo de Paz" class="sm:hidden h-8 w-auto object-contain shrink-0">
-                <h2 class="text-base sm:text-lg font-bold text-ink tracking-tight truncate" id="header-titulo-vista">Panel general</h2>
+                <span class="crumb" aria-hidden="true">FundaciónCRM <i class="fa-solid fa-chevron-right"></i></span>
+                <span id="header-titulo-vista">Tablero general</span>
             </div>
 
             <div class="flex items-center gap-2 shrink-0">
@@ -243,49 +228,54 @@
                     <span class="hidden md:inline">Guía de uso</span>
                 </button>
 
-                <div id="header-user-badge" class="hidden md:flex items-center gap-2 bg-canvas px-2.5 py-1 rounded-lg border border-line">
-                    <div class="w-6 h-6 rounded-md bg-brand-primary text-white flex items-center justify-center font-bold text-xs" id="header-avatar-initials">U</div>
-                    <div class="text-left leading-tight">
-                        <span class="text-xs font-semibold text-ink block" id="header-user-name">Usuario</span>
-                        <span class="text-xs text-muted capitalize block" id="header-user-role">Rol</span>
-                    </div>
-                </div>
-
                 <button type="button" id="btn-resumen-header" onclick="mostrarModalResumenInicio()" class="relative ui-icon-btn touch-target-expand text-ink" title="Ver resumen operativo y novedades" aria-label="Abrir centro de notificaciones y resumen">
                     <i class="fa-solid fa-bell text-sm" aria-hidden="true"></i>
                     <span id="badge-resumen-header" class="hidden absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-700 text-white text-xs font-bold flex items-center justify-center ring-2 ring-white tabular-nums">0</span>
                 </button>
 
-                <div id="badge-modo-mock" class="hidden items-center gap-1.5 bg-caution text-warning border border-line px-2.5 py-1 rounded-md text-xs font-semibold" title="Modo desarrollo con almacenamiento local">
-                    <span>Modo local</span>
-                </div>
-
                 <button type="button" id="btn-config-db-header" onclick="abrirModalConfigDB()" class="ui-icon-btn sm:w-auto sm:px-2.5 sm:gap-1.5 bg-canvas border border-line text-xs font-medium text-ink touch-target-expand" title="Ver estado o configurar conexión de base de datos" aria-label="Configuración y estado de base de datos">
-                    <i class="fa-solid fa-database text-xs text-success" aria-hidden="true"></i>
+                    <i class="fa-solid fa-database" aria-hidden="true"></i>
+                    <span aria-hidden="true"></span>
                     <span id="status-db" class="hidden xl:inline">Sincronizando...</span>
                 </button>
 
-                <button type="button" id="btn-cerrar-sesion-header" onclick="cerrarSesion()" class="btn btn-secondary btn-sm text-danger border-line hover:bg-critical touch-target-expand" title="Cerrar sesión" aria-label="Cerrar sesión">
-                    <i class="fa-solid fa-arrow-right-from-bracket text-xs" aria-hidden="true"></i>
-                    <span class="hidden lg:inline">Salir</span>
+                <button type="button" id="header-user-badge" popovertarget="account" aria-label="Cuenta y apariencia">
+                    <span id="header-avatar-initials" aria-hidden="true">U</span>
+                    <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
                 </button>
+                <div id="account" popover>
+                    <strong id="header-user-name"></strong>
+                    <p class="text-muted text-xs"><span id="header-user-role"></span> <span id="badge-modo-mock" class="hidden"> · Modo local</span></p>
+                    <label class="appearance">
+                        <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>
+                        Apariencia
+                        <select data-appearance class="ui-select">
+                            <option value="auto">Automático</option>
+                            <option value="light">Claro</option>
+                            <option value="dark">Oscuro</option>
+                        </select>
+                    </label>
+                    <button type="button" id="btn-cerrar-sesion-header" onclick="cerrarSesion()" class="btn btn-ghost w-full">
+                        <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Cerrar sesión
+                    </button>
+                </div>
             </div>
         </header>
 
         <!-- ÁREA PRINCIPAL DE CONTENIDO -->
-        <main class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 lg:p-8 relative bg-canvas safe-area-inset-bottom">
+        <main id="workspace" tabindex="-1" class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 lg:p-8 relative bg-canvas safe-area-inset-bottom">
 
             <!-- ==================== TAB 1: DASHBOARD ==================== -->
             <div id="tab-dashboard" class="tab-content animate-fade-in block max-w-7xl mx-auto space-y-6">
                 <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                     <div>
-                        <h2 class="text-xl sm:text-2xl font-bold text-ink tracking-tight mb-0.5">Panel general de aportes</h2>
-                        <p class="text-xs sm:text-sm text-muted">Resumen financiero, comunidad activa y prioridades del día.</p>
+                        <h2 class="text-xl sm:text-2xl font-bold text-ink tracking-tight mb-0.5">Resumen de aportes</h2>
+                        <p class="text-xs sm:text-sm text-muted">Recaudo, donantes y tareas de seguimiento.</p>
                     </div>
                     <div id="dashboard-acciones-rapidas" class="flex flex-wrap items-center gap-2">
                         <button type="button" id="btn-dashboard-registrar-aporte" onclick="abrirModalDonacion()" class="btn btn-primary">
                             <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
-                            <span>Registrar aporte</span>
+                            <span>Registrar donación</span>
                         </button>
                         <button type="button" id="btn-dashboard-nuevo-donante" onclick="abrirModalDonante()" class="btn btn-secondary">
                             <i class="fa-solid fa-user-plus text-xs" aria-hidden="true"></i>
@@ -294,58 +284,42 @@
                     </div>
                 </div>
 
-                <!-- Tira Unificada de KPIs -->
-                <section id="dashboard-kpi-strip" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 bg-surface border border-line rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-line overflow-hidden" aria-label="Indicadores principales">
-                    <div class="p-5 flex flex-col justify-between bg-subtle">
-                        <div class="flex justify-between items-center mb-1.5">
-                            <span class="text-xs font-semibold text-link">Total recaudado</span>
-                            <span class="ui-badge bg-caution text-warning border-line text-xs">Histórico</span>
-                        </div>
-                        <h3 id="kpi-total" class="text-2xl sm:text-3xl font-bold text-ink tracking-tight tabular-nums">$0</h3>
-                        <p class="text-xs text-muted mt-1">Acumulado registrado</p>
+                <section id="dashboard-kpi-strip" aria-label="Indicadores principales">
+                    <div>
+                        <p><i class="fa-solid fa-hand-holding-heart" aria-hidden="true"></i>Total recaudado</p>
+                        <h3 id="kpi-total">$0</h3>
+                        <span>Histórico · <b data-unit>COP</b></span>
                     </div>
-
-                    <div class="p-5 flex flex-col justify-between">
-                        <div class="flex justify-between items-center mb-1.5">
-                            <span class="text-xs font-semibold text-muted">Donantes activos</span>
-                            <span class="ui-badge ui-badge-success text-xs">Al día</span>
-                        </div>
-                        <h3 id="kpi-activos" class="text-2xl sm:text-3xl font-bold text-ink tracking-tight tabular-nums">0</h3>
-                        <p class="text-xs text-muted mt-1">Personas y entidades activas</p>
+                    <div>
+                        <p><i class="fa-solid fa-calendar-days" aria-hidden="true"></i>Recaudo mensual</p>
+                        <h3 id="kpi-mes">$0</h3>
+                        <span id="label-kpi-mes">Mes seleccionado</span>
                     </div>
-
-                    <div class="p-5 flex flex-col justify-between">
-                        <div class="flex justify-between items-center mb-1.5">
-                            <span class="text-xs font-semibold text-muted truncate" id="label-kpi-mes">Mes seleccionado</span>
-                            <span class="ui-badge ui-badge-brand text-xs">Período</span>
-                        </div>
-                        <h3 id="kpi-mes" class="text-2xl sm:text-3xl font-bold text-ink tracking-tight tabular-nums">$0</h3>
-                        <p class="text-xs text-muted mt-1">Recaudación del período</p>
+                    <div>
+                        <p><i class="fa-solid fa-user-group" aria-hidden="true"></i>Donantes activos</p>
+                        <h3 id="kpi-activos">0</h3>
+                        <a href="#tab-donantes" onclick="event.preventDefault(); cambiarTab('donantes')">Ver directorio <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
                     </div>
-
-                    <div class="p-5 flex flex-col justify-between">
-                        <div class="flex justify-between items-center mb-1.5">
-                            <span class="text-xs font-semibold text-danger">En seguimiento</span>
-                            <span class="ui-badge ui-badge-danger text-xs">Revisar</span>
-                        </div>
-                        <h3 id="kpi-alertas" class="text-2xl sm:text-3xl font-bold text-danger tracking-tight tabular-nums">0</h3>
-                        <p class="text-xs text-muted mt-1">Aportes fuera de ciclo</p>
+                    <div>
+                        <p><i class="fa-solid fa-clock" aria-hidden="true"></i>Fuera de ciclo</p>
+                        <h3 id="kpi-alertas">0</h3>
+                        <a href="#tab-alertas" onclick="event.preventDefault(); cambiarTab('alertas')">Revisar alertas <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
                     </div>
                 </section>
 
                 <!-- Gráficos Analíticos -->
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    <div class="ui-card p-5 sm:p-6 lg:col-span-2 flex flex-col">
+                <div class="plots">
+                    <div class="ui-card p-5 flex flex-col">
                         <div class="mb-4 pb-3 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
                                 <h3 class="font-bold text-ink text-base">Evolución de aportes</h3>
-                                <p class="text-xs text-muted">Registro cronológico de ingresos</p>
+                                <p class="text-xs text-muted">Valores en <b data-unit>COP</b></p>
                             </div>
                             <div id="dashboard-filtros-grafico" class="flex flex-wrap items-center gap-2">
                                 <select id="select-agrupacion-grafico" onchange="actualizarControlesFiltro(); renderizarGraficos()" aria-label="Agrupación temporal" class="ui-select text-xs font-medium">
-                                    <option value="mensual">Mensual (por días)</option>
-                                    <option value="trimestral">Trimestral (por semanas)</option>
-                                    <option value="anual">Anual (por meses)</option>
+                                    <option value="mensual">Por día</option>
+                                    <option value="trimestral">Por semana</option>
+                                    <option value="anual">Por mes</option>
                                 </select>
 
                                 <input type="number" id="filtro-anio" min="2000" max="2100" onchange="renderizarGraficos(); actualizarKPIs();" aria-label="Año" class="ui-input w-20 text-xs font-semibold tabular-nums">
@@ -370,10 +344,10 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="flex-1 min-h-[300px] w-full relative">
+                        <div class="plot">
                             <p id="estado-graficos-dashboard" role="status" class="text-sm text-ink"></p>
-                            <canvas id="chart-recaudacion"></canvas>
-                            <div id="dashboard-chart-recaudacion-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-surface/95 rounded-lg text-center p-6">
+                            <canvas id="chart-recaudacion" role="img" aria-label="Evolución de aportes. Datos disponibles después del gráfico."></canvas>
+                            <div id="dashboard-chart-recaudacion-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-surface rounded-lg text-center p-6">
                                 <div class="w-10 h-10 rounded-xl bg-subtle text-muted flex items-center justify-center mb-2">
                                     <i class="fa-solid fa-chart-column text-base" aria-hidden="true"></i>
                                 </div>
@@ -381,6 +355,7 @@
                                 <p class="text-xs text-muted mt-1">Ajusta el mes o año para visualizar la evolución de ingresos.</p>
                             </div>
                         </div>
+                        <details id="serie"><summary>Consultar cifras del gráfico</summary><dl></dl></details>
                     </div>
 
                     <div class="ui-card p-5 sm:p-6 flex flex-col">
@@ -388,9 +363,9 @@
                             <h3 class="font-bold text-ink text-base">Medios de pago</h3>
                             <p class="text-xs text-muted" id="label-periodo-anillos">Distribución de vías de ingreso</p>
                         </div>
-                        <div class="flex-1 relative flex items-center justify-center min-h-[240px]">
-                            <canvas id="chart-medios-pago"></canvas>
-                            <div id="dashboard-chart-medios-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-surface/95 rounded-lg text-center p-6">
+                        <div class="plot ring-plot">
+                            <canvas id="chart-medios-pago" role="img" aria-label="Distribución por medio de pago. Cantidades al pie."></canvas>
+                            <div id="dashboard-chart-medios-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-surface rounded-lg text-center p-6">
                                 <div class="w-10 h-10 rounded-xl bg-subtle text-muted flex items-center justify-center mb-2">
                                     <i class="fa-solid fa-wallet text-base" aria-hidden="true"></i>
                                 </div>
@@ -398,6 +373,7 @@
                                 <p class="text-xs text-muted mt-1">No hay donaciones registradas para el filtro actual.</p>
                             </div>
                         </div>
+                        <dl id="medios"></dl>
                     </div>
                 </div>
 
@@ -405,7 +381,7 @@
                 <section class="ui-card p-5 sm:p-6" aria-label="Prioridades de seguimiento">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-3 border-b border-line">
                         <div>
-                            <h3 class="font-bold text-ink text-base">Prioridades y próximos pasos</h3>
+                            <h3 class="font-bold text-ink text-base">Agenda de seguimiento</h3>
                             <p class="text-xs text-muted">Compromisos inmediatos, alertas de retención y cumpleaños cercanos.</p>
                         </div>
                         <div class="flex items-center gap-2">
@@ -550,7 +526,7 @@
                     <div class="flex flex-wrap gap-2">
                         <button type="button" id="btn-registrar-donacion" onclick="abrirModalDonacion()" class="btn btn-primary">
                             <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
-                            <span>Registrar aporte</span>
+                            <span>Registrar donación</span>
                         </button>
                     </div>
                 </div>
@@ -1697,7 +1673,7 @@
                 <button type="button" onclick="cerrarModal('modal-donacion')" class="btn btn-secondary">Cancelar</button>
                 <button type="button" id="btn-guardar-donacion" onclick="guardarDonacion()" class="btn btn-primary">
                     <span class="btn-grid-stack">
-                        <span class="btn-content">Registrar aporte</span>
+                        <span class="btn-content">Registrar donación</span>
                         <span class="btn-spinner" aria-hidden="true"><i class="fa-solid fa-circle-notch fa-spin text-xs"></i></span>
                     </span>
                 </button>
@@ -1964,7 +1940,7 @@
                         <label for="usuario-password" class="block text-xs font-semibold text-ink mb-1.5">Contraseña inicial <span class="text-danger">*</span></label>
                         <div class="relative">
                             <input type="password" id="usuario-password" placeholder="Mínimo 6 caracteres" class="ui-input has-icon-right w-full">
-                            <button type="button" onclick="toggleVisibilidadPasswordUsuario('usuario-password', 'icono-usuario-password')" class="touch-target-expand absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-link p-1.5 rounded-md cursor-pointer" aria-label="Mostrar u ocultar contraseña">
+                            <button type="button" onclick="toggleVisibilidadPasswordUsuario('usuario-password', 'icono-usuario-password')" class="touch-target-expand absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-link p-1.5 rounded-md cursor-pointer" aria-label="Mostrar contraseña" aria-pressed="false">
                                 <i id="icono-usuario-password" class="fa-solid fa-eye text-xs" aria-hidden="true"></i>
                             </button>
                         </div>
@@ -2052,7 +2028,7 @@
                     <label for="cambiar-pwd-nueva" class="block text-xs font-semibold text-ink mb-1.5">Nueva contraseña</label>
                     <div class="relative">
                         <input type="password" id="cambiar-pwd-nueva" placeholder="Mínimo 6 caracteres" class="ui-input has-icon-right w-full">
-                        <button type="button" onclick="toggleVisibilidadPasswordUsuario('cambiar-pwd-nueva', 'icono-cambiar-pwd-nueva')" class="touch-target-expand absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-link p-1.5 rounded-md cursor-pointer" aria-label="Mostrar u ocultar contraseña">
+                        <button type="button" onclick="toggleVisibilidadPasswordUsuario('cambiar-pwd-nueva', 'icono-cambiar-pwd-nueva')" class="touch-target-expand absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-link p-1.5 rounded-md cursor-pointer" aria-label="Mostrar contraseña" aria-pressed="false">
                             <i id="icono-cambiar-pwd-nueva" class="fa-solid fa-eye text-xs" aria-hidden="true"></i>
                         </button>
                     </div>

@@ -50,16 +50,20 @@ export function toggleSidebar(forzarEstado = null) {
     const estaAbierto = !sidebar.classList.contains('-translate-x-full');
     const abrir = forzarEstado !== null ? forzarEstado : !estaAbierto;
 
+    const trigger = document.getElementById('btn-menu-sidebar');
+    const app = document.getElementById('application');
+    trigger?.setAttribute('aria-expanded', String(abrir));
+    if (app) app.inert = abrir;
     if (abrir) {
         sidebar.classList.remove('-translate-x-full');
         sidebar.classList.add('translate-x-0');
         if (overlay) overlay.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden', 'lg:overflow-auto');
+        sidebar.querySelector('[aria-current], #sidebar-nav button')?.focus();
     } else {
         sidebar.classList.add('-translate-x-full');
         sidebar.classList.remove('translate-x-0');
         if (overlay) overlay.classList.add('hidden');
-        document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
+        if (estaAbierto) trigger?.focus();
     }
 }
 
@@ -140,13 +144,8 @@ export function cambiarTab(tabId) {
 
     if (typeof document === 'undefined') return;
 
-    const baseSidebarBtnClasses = 'sidebar-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-1';
-    const inactiveSidebarBtnClasses = `${baseSidebarBtnClasses} font-medium text-muted hover:bg-subtle hover:text-ink border border-transparent`;
-    const activeSidebarBtnClasses = `${baseSidebarBtnClasses} bg-info text-link font-semibold border border-line`;
-
     document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
     document.querySelectorAll('aside nav button').forEach(el => {
-        el.className = inactiveSidebarBtnClasses;
         el.removeAttribute('aria-current');
     });
 
@@ -158,7 +157,6 @@ export function cambiarTab(tabId) {
 
     const targetBtn = document.getElementById(`btn-tab-${tabId}`);
     if (targetBtn) {
-        targetBtn.className = activeSidebarBtnClasses;
         targetBtn.setAttribute('aria-current', 'page');
     }
 
@@ -180,5 +178,15 @@ export function cambiarTab(tabId) {
     if (tabId === VISTAS.USUARIOS) cargarYRenderizarUsuarios();
     if (tabId === VISTAS.AUDITORIA) cargarYRenderizarAuditoria();
 
+    const desdeMenu = document.activeElement?.closest?.('#sidebar, main');
     toggleSidebar(false);
+    const main = document.getElementById('workspace');
+    if (main && desdeMenu) {
+        main.scrollTop = 0;
+        const heading = targetTab?.querySelector('h2');
+        if (heading) {
+            heading.tabIndex = -1;
+            heading.focus({ preventScroll: true });
+        }
+    }
 }

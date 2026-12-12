@@ -166,6 +166,7 @@ export async function verificarPassword() {
     const textoOriginal = btnSubmit ? btnSubmit.innerHTML : '';
     const usaStackBtn = Boolean(btnSubmit?.classList?.contains?.('btn-grid-stack') || btnSubmit?.querySelector?.('.btn-spinner'));
     if (btnSubmit) {
+        btnSubmit.setAttribute?.('aria-busy', 'true');
         btnSubmit.disabled = true;
         btnSubmit.classList.add('is-loading', 'opacity-80', 'cursor-not-allowed');
         if (!usaStackBtn) {
@@ -222,6 +223,7 @@ export async function verificarPassword() {
     } finally {
         verificandoLogin = false;
         if (btnSubmit) {
+            btnSubmit.removeAttribute?.('aria-busy');
             btnSubmit.disabled = false;
             btnSubmit.classList.remove('is-loading', 'opacity-80', 'cursor-not-allowed');
             if (!usaStackBtn) {

@@ -1,6 +1,8 @@
 @import "./icons/icons.css";
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./shell.css";
+@import "./workspace.css";
 
 @layer base {
     html {

@@ -282,6 +282,10 @@ export function registrarEventosGlobales() {
         });
     }
     if (typeof window !== 'undefined') {
+        window.addEventListener('crm:theme', () => {
+            if (document.getElementById('lock-screen')?.classList.contains('hidden')) renderizarGraficos();
+        });
+        window.matchMedia?.('(min-width: 64rem)')?.addEventListener?.('change', () => toggleSidebar(false));
         window.addEventListener('online', manejarOnlineGlobal);
         window.addEventListener('offline', manejarOfflineGlobal);
     }

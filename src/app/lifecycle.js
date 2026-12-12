@@ -203,13 +203,13 @@ export async function ejecutarArranqueAplicacion(hooks = {}) {
         } else {
             const lockScreen = document.getElementById('lock-screen');
             if (lockScreen) lockScreen.classList.remove('hidden');
-            if (inputPwd) inputPwd.focus();
+            if (inputPwd) document.getElementById('input-documento')?.focus?.();
         }
     } catch (e) {
         console.error('Error al verificar sesión inicial:', e);
         const lockScreen = document.getElementById('lock-screen');
         if (lockScreen) lockScreen.classList.remove('hidden');
-        if (inputPwd) inputPwd.focus();
+        if (inputPwd) document.getElementById('input-documento')?.focus?.();
     }
 }
 

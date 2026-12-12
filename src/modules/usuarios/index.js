@@ -661,6 +661,7 @@ export function toggleVisibilidadPasswordUsuario(inputId, iconId) {
     const input = document.getElementById(inputId);
     const icon = document.getElementById(iconId);
     if (!input || !icon) return;
+    icon.closest?.('button')?.setAttribute('aria-pressed', String(input.type === 'password'));
     if (input.type === 'password') {
         input.type = 'text';
         icon.classList.remove('fa-eye');

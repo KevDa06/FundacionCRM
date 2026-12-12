@@ -1,0 +1,64 @@
+#dashboard-kpi-strip, .plots { display: grid; gap: 1rem; grid-template-columns: repeat(4,minmax(0,1fr)) }
+#dashboard-kpi-strip > div {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-panel);
+    padding: 1.125rem;
+    color: var(--text-muted);
+    font-size: .8125rem;
+    container-type: inline-size;
+    overflow-wrap: anywhere;
+}
+#dashboard-kpi-strip > div:first-child {
+    background: #193e84;
+    border-color: transparent;
+    color: #d7e6ff;
+}
+#dashboard-kpi-strip p { display: flex; align-items: center; gap: .65rem; font-weight: 650; color: var(--text-secondary); font-size: .875rem }
+#dashboard-kpi-strip p i {
+    display: grid; place-items: center; color: var(--link); background: var(--brand-primary-soft);
+    width: 2rem; height: 2rem; border-radius: var(--radius-control); flex-shrink: 0;
+}
+#dashboard-kpi-strip > div:first-child i { color: #ffda64; background: #305497 }
+#dashboard-kpi-strip > div:nth-child(3) p i { color: var(--status-success); background: var(--status-success-bg) }
+#dashboard-kpi-strip > div:last-child p i { color: var(--status-warning); background: var(--status-warning-bg) }
+#dashboard-kpi-strip h3, [id^="kpi-"] {
+    font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.035em;
+    overflow-wrap: anywhere; white-space: normal;
+}
+#dashboard-kpi-strip h3 { font-size: clamp(1.3rem, 13cqi, 2rem); color: var(--text-primary); margin: .625rem 0 .25rem; line-height: 1.25 }
+#dashboard-kpi-strip > div:first-child :is(h3,p) { color: white }
+#dashboard-kpi-strip a, .plots summary { color: var(--link); font-weight: 650; cursor: pointer; padding: .25rem 0 }
+#dashboard-kpi-strip a i { font-size: .7rem; margin-left: .25rem }
+#dashboard-kpi-strip a:hover, .plots summary:hover { text-decoration: underline }
+.plots { grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr); align-items: stretch }
+.plots .ui-card { min-width: 0; padding: 1.25rem }
+.plots .ui-card > div:first-child { flex-wrap: wrap; border: 0; padding: 0; margin-bottom: 1.25rem }
+#dashboard-filtros-grafico { gap: .375rem; max-width: 100% }
+#dashboard-filtros-grafico :is(select,input) { flex: 1 0 auto; font-size: .8125rem; padding-inline: .5rem; min-height: var(--height-compact) }
+#dashboard-filtros-grafico input { width: 5.1rem }
+.plot { position: relative; height: 15rem; flex: 1 0 auto }
+.ring-plot { height: 10rem; max-height: 15rem }
+.plots dl { display: grid; grid-template-columns: minmax(0,1fr) auto; font-size: .875rem; margin-top: 1rem; gap: .5rem }
+.plots dl:empty { display: none }
+.plots dt { overflow-wrap: anywhere; color: var(--text-secondary) }
+.plots dd { font-weight: 650; font-variant-numeric: tabular-nums }
+#medios dt::before { content: ""; display: inline-block; margin-right: .5rem; width: .7rem; height: .7rem; background: var(--marca); border-radius: 50% }
+.plots details { font-size: .8125rem; margin-top: .7rem }
+#dashboard-prioridades-lista > div + div { border-top: 1px solid var(--border-subtle); border-radius: 0 }
+@media (max-width: 76rem) {
+    #dashboard-kpi-strip { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
+@media (max-width: 55rem), (min-width: 64rem) and (max-width: 70rem) {
+    .plots { grid-template-columns: 1fr }
+}
+@media (max-width: 40rem) {
+    #dashboard-kpi-strip { gap: .625rem }
+    #dashboard-kpi-strip > div { padding: .875rem .625rem }
+    #dashboard-kpi-strip p { font-size: .8rem; flex-direction: column; align-items: start }
+    #dashboard-kpi-strip h3 { font-size: clamp(1rem, 12cqi, 1.4rem) }
+    #dashboard-acciones-rapidas:not(.hidden) { display: flex; width: 100%; gap: .5rem }
+    #dashboard-acciones-rapidas .btn { flex: 1; padding: .5rem }
+    .plots .ui-card { padding: 1rem }
+    #dashboard-filtros-grafico :is(input,select) { flex-basis: 46%; width: 46% }
+}

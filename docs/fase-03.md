@@ -2,6 +2,8 @@
 
 Base `379405a7e0219aa87b3a584a039544e1b8b14492`. Se conservaron las siete migraciones originales. El bloque B añade una octava migración y sustituye el resultado pendiente de la fase 3.1.
 
+La evidencia de esta fase es histórica. Para el inventario y resultados actuales consultar la [matriz](calidad.md). El runner actual exige nueve migraciones y al menos 15 casos RLS, 6 de integridad y 23 de administración.
+
 ## Repetir el ensayo
 
 En Linux x64 con Node 22.13 o posterior dentro de la rama 22, npm 10 u 11, Deno 2.5.6, Docker local en `/var/run/docker.sock` y Compose v2, ejecutar desde la raíz del repositorio. El host debe ser de pruebas y permitir la descarga de las imágenes y módulos públicos. Usar un checkout sin archivos de entorno reales.
@@ -17,9 +19,9 @@ deno check --frozen --lock=supabase/functions/deno.lock supabase/functions/gesti
 node tests/integration/local/run.js
 ```
 
-Cada invocación crea un proyecto Compose con identificador aleatorio, instala el esquema y genera usuarios, ejecuta `npm run test:integration` con las doce variables efímeras y destruye contenedores, red, volúmenes y temporales en el bloque de limpieza. Repetir el último comando tras verificar la limpieza de la primera ejecución. El proceso propaga los fallos de Vitest y comprueba el informe JSON temporal. Rechaza pruebas omitidas o pendientes y exige al menos 15 casos de permisos, 4 de integridad y 22 de administración. Una salida distinta de cero bloquea la entrega. Ante una interrupción forzada, revisar `docker compose ls` y comprobar la etiqueta de proyecto aleatoria `crmtest…` antes de retirar exclusivamente los recursos de ese ensayo.
+Cada invocación crea un proyecto Compose con identificador aleatorio, instala el esquema y genera usuarios, ejecuta `npm run test:integration` con las doce variables efímeras y destruye contenedores, red, volúmenes y temporales en el bloque de limpieza. Repetir el último comando tras verificar la limpieza de la primera ejecución. El proceso propaga los fallos de Vitest y comprueba el informe JSON temporal. Rechaza pruebas omitidas o pendientes y exige al menos 15 casos de permisos, 6 de integridad y 23 de administración. Una salida distinta de cero bloquea la entrega. Ante una interrupción forzada, revisar `docker compose ls` y comprobar la etiqueta de proyecto aleatoria `crmtest…` antes de retirar exclusivamente los recursos de ese ensayo.
 
-En un equipo con recursos normales se utiliza la imagen de Edge Runtime fijada en Compose. En la máquina Cloud de esta revisión ya está disponible la copia local compacta. Para reutilizarla allí, ejecutar `CRM_COMPACT_EDGE=1 node tests/integration/local/run.js`. Es una adaptación al almacenamiento VFS de esta máquina. La copia se obtuvo de la imagen oficial v1.69.15, consolidando sus capas y excluyendo símbolos de depuración. Se mantuvieron el ejecutable y las bibliotecas de ejecución. La variable solo selecciona esa etiqueta local. El flujo de GitHub usa la imagen oficial completa y queda pendiente de ensayo en un runner.
+En un equipo con recursos normales se utiliza la imagen de Edge Runtime fijada en Compose. Si se dispone de una copia compacta verificada específicamente para el host, ejecutar `CRM_COMPACT_EDGE=1 node tests/integration/local/run.js`. Es una adaptación al almacenamiento VFS de esta máquina. La copia se obtuvo de la imagen oficial v1.69.15, consolidando sus capas y excluyendo símbolos de depuración. Se mantuvieron el ejecutable y las bibliotecas de ejecución. La variable solo selecciona esa etiqueta local. El flujo de GitHub usa la imagen oficial completa y queda pendiente de ensayo en un runner.
 
 ### Límites del entorno
 

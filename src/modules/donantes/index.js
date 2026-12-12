@@ -124,6 +124,7 @@ export function limpiarBusquedaDonantes() {
 }
 
 export function resetearPaginacionDonantes() {
+    consultaDonantesSeq++;
     paginaActualDonantes = 1;
 }
 

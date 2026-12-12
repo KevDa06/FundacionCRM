@@ -59,6 +59,28 @@ it('protege desarrollador y la jerarquía de administradores', async () => {
     }
 });
 
+it('Edge y RPC rechazan contraseñas cortas o truncables sin modificar la cuenta', async () => {
+    const admin = clients.admin;
+    const entry = account('crmlongitud');
+    for (const password of ['123456😀', 'á'.repeat(37)]) {
+        await request(admin, { ...entry, password }, 400);
+        const alta = await admin.rpc('admin_crear_usuario', {
+            p_nombre: entry.nombre, p_documento: entry.documento, p_password: password, p_rol: 'lector'
+        });
+        expect(alta.error?.message).toMatch(/8 caracteres/);
+    }
+    const { id } = await request(admin, entry, 200);
+    for (const password of ['123456😀', 'á'.repeat(37)]) {
+        await request(admin, { accion: 'cambiar_password', userId: id, nuevaPassword: password }, 400);
+        const cambio = await admin.rpc('admin_cambiar_password', { p_user_id: id, p_nueva_password: password });
+        expect(cambio.error?.message).toMatch(/8 caracteres/);
+    }
+    expect((await login('lector', entry.email, entry.password)).id).toBe(id);
+    const exacta = ' abcdef ';
+    await request(admin, { accion: 'cambiar_password', userId: id, nuevaPassword: exacta }, 200);
+    expect((await login('lector', entry.email, exacta)).id).toBe(id);
+});
+
 it('sincroniza alta, rol, estado y cambio de contraseña con Auth y profiles', async () => {
     const admin = clients.admin;
     const entry = account('crmthird');

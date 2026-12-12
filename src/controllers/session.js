@@ -2,6 +2,7 @@
  * Controlador del Ciclo de Vida de Sesión y Seguridad (FundaciónCRM)
  * Administra el temporizador de inactividad, inicio de sesión, bloqueo y limpieza de estado.
  */
+import { limpiarEstadoModales } from '../components/modal.js';
 import { limpiarEstadoSesion } from '../state/store.js';
 import { TIEMPO_INACTIVIDAD_MS, EVENTOS_ACTIVIDAD, STORAGE_KEYS, VISTAS } from '../config/constants.js';
 import { supabaseInitError } from '../services/supabase.js';
@@ -9,12 +10,11 @@ import {
     iniciarSesionConDocumento,
     cerrarSesion as cerrarSesionAuth,
     getSesionEpoch,
-    avanzarSesionEpoch,
     getUsuarioActual
 } from '../services/auth.js';
 import { mostrarErrorConexionDB } from '../components/dbErrorScreen.js';
 import { mostrarNotificacion, cerrarNotificacion, limpiarTodosLosToasts } from '../components/toast.js';
-import { actualizarUIPerfilUsuario, limpiarListaUsuarios, togglePasswordVisibility } from '../modules/usuarios/index.js';
+import { actualizarUIPerfilUsuario, limpiarListaUsuarios, toggleVisibilidadPasswordUsuario } from '../modules/usuarios/index.js';
 import { limpiarListaAuditoria } from '../modules/auditoria/index.js';
 import { limpiarEstadoTutorial } from '../modules/tutorial/index.js';
 import { resetearEstadoSeguimiento } from '../modules/seguimiento/index.js';
@@ -30,6 +30,16 @@ let resumenInicioTimerId = null;
 let ultimaHoraActividad = Date.now();
 let listenersInactividadRegistrados = false;
 let verificandoLogin = false;
+let cerrandoSesion = false;
+
+// No restaurar la sesión del SDK tras recargar durante un cierre lento o fallido.
+export function hayBloqueoLocal() {
+    try {
+        return localStorage.getItem(STORAGE_KEYS.BLOQUEO_LOCAL) === '1';
+    } catch {
+        return true;
+    }
+}
 
 export function cancelarTemporizadorResumen() {
     if (resumenInicioTimerId) {
@@ -58,7 +68,12 @@ export function registrarCallbackIniciarApp(cb) {
 
 // ==================== CONTROL DE INACTIVIDAD ====================
 function manejarActividadUsuario() {
-    ultimaHoraActividad = Date.now();
+    const ahora = Date.now();
+    if (ahora - ultimaHoraActividad >= TIEMPO_INACTIVIDAD_MS) {
+        cerrarSesion(true);
+        return;
+    }
+    ultimaHoraActividad = ahora;
     reiniciarTemporizadorInactividad();
 }
 
@@ -96,7 +111,12 @@ export function iniciarControlInactividad() {
     });
     document.addEventListener('visibilitychange', manejarCambioVisibilidad);
     listenersInactividadRegistrados = true;
-    ultimaHoraActividad = Date.now();
+    const ahora = Date.now();
+    if (ahora - ultimaHoraActividad >= TIEMPO_INACTIVIDAD_MS) {
+        cerrarSesion(true);
+        return;
+    }
+    ultimaHoraActividad = ahora;
     reiniciarTemporizadorInactividad();
 }
 
@@ -116,7 +136,7 @@ export function detenerControlInactividad() {
 
 // ==================== AUTENTICACIÓN Y SESIÓN ====================
 export async function verificarPassword() {
-    if (verificandoLogin) return;
+    if (verificandoLogin || cerrandoSesion) return;
 
     if (supabaseInitError) {
         mostrarErrorConexionDB({
@@ -197,6 +217,7 @@ export async function verificarPassword() {
             return;
         }
 
+        try { localStorage.removeItem(STORAGE_KEYS.BLOQUEO_LOCAL); } catch { /* Sin persistencia. */ }
         const lockScreen = document.getElementById('lock-screen');
         if (lockScreen) lockScreen.classList.add('hidden');
         if (inputPwd) inputPwd.value = '';
@@ -234,10 +255,12 @@ export async function verificarPassword() {
 }
 
 export function limpiarDatosSesion() {
+    globalThis.document?.getElementById('lock-screen')?.classList.remove('hidden');
     cancelarTemporizadorResumen();
     detenerControlInactividad();
     detenerSistemaVerificacionSegundoPlano();
     limpiarEstadoTutorial();
+    limpiarEstadoModales();
     limpiarListaUsuarios();
     limpiarListaAuditoria();
     resetearEstadoImportacionDonaciones();
@@ -257,9 +280,26 @@ export function limpiarDatosSesion() {
     }
 
     document.getElementById('account')?.hidePopover?.();
-    if (document.getElementById('input-password')?.type === 'text') togglePasswordVisibility();
+    for (const id of ['input-password', 'usuario-password', 'cambiar-pwd-nueva']) {
+        if (document.getElementById(id)?.type === 'text') {
+            toggleVisibilidadPasswordUsuario(id, id === 'input-password' ? 'icono-password' : 'icono-' + id);
+        }
+    }
 
-    const tablas = [
+    // Datos renderizados en diálogos ocultos, vistas previas y selectores.
+    const contenidoSesion = [
+        'dashboard-prioridades-lista', 'dashboard-prioridades-conteo', 'medios',
+        'detalle-nombre', 'detalle-doc', 'detalle-telefono-contenedor', 'detalle-correo-contenedor',
+        'detalle-fecha-nac-contenedor', 'detalle-notas', 'detalle-actividad-reciente',
+        'detalle-tabla-donaciones-body', 'detalle-recordatorio-info', 'detalle-vinculaciones-contenedor',
+        'detalle-vinculaciones-badges', 'detalle-fecha-registro', 'detalle-periodicidad-contenedor',
+        'detalle-total-historico', 'detalle-promedio-donacion', 'detalle-ultimo-aporte',
+        'detalle-total-mes', 'detalle-total-anio', 'detalle-conteo-donaciones', 'detalle-contador-historial',
+        'det-audit-usuario', 'det-audit-old', 'det-audit-new', 'det-audit-registro-info',
+        'det-audit-diff-container', 'detalle-auditoria-subtitulo', 'recordatorio-select-donante',
+        'cambiar-rol-user-nombre', 'cambiar-rol-user-doc', 'cambiar-pwd-user-nombre', 'cambiar-pwd-user-doc',
+        'resumen-preview-donantes', 'resumen-preview-proximas-donaciones', 'resumen-lista-notificaciones',
+        'resumen-preview-recordatorios', 'resumen-preview-cumpleanos', 'modal-notificacion',
         'tbody-donantes',
         'tbody-donaciones',
         'tbody-alertas',
@@ -276,7 +316,7 @@ export function limpiarDatosSesion() {
         'donaciones-paginacion',
         'auditoria-paginacion'
     ];
-    tablas.forEach(id => {
+    contenidoSesion.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.innerHTML = '';
     });
@@ -286,6 +326,8 @@ export function limpiarDatosSesion() {
         if (el) el.classList.add('hidden');
     });
 
+    document.querySelector?.('#serie dl')?.replaceChildren?.();
+
     const formularios = ['form-donante', 'form-donacion', 'form-recordatorio', 'form-usuario'];
     formularios.forEach(id => {
         const form = document.getElementById(id);
@@ -293,6 +335,8 @@ export function limpiarDatosSesion() {
     });
 
     const camposFiltro = [
+        'input-documento', 'input-password', 'input-importar-archivo', 'detalle-id-oculto',
+        'cambiar-pwd-user-id', 'cambiar-rol-user-id', 'recordatorio-donante-id', 'recordatorio-id',
         'cambiar-pwd-nueva',
         'usuario-password',
         'buscar-donante',
@@ -335,7 +379,6 @@ export function limpiarDatosSesion() {
     }
     const btnLimpiarDonacionDonante = document.getElementById('btn-limpiar-donacion-donante');
     if (btnLimpiarDonacionDonante) btnLimpiarDonacionDonante.classList.add('hidden');
-    resetearEstadoSeguimiento();
 
     const kpisMoneda = ['kpi-total', 'kpi-mes', 'kpi-seguimiento-monto', 'kpi-ocasionales-monto'];
     kpisMoneda.forEach(id => {
@@ -386,6 +429,8 @@ export function limpiarDatosSesion() {
     if (seccionAdmin) seccionAdmin.classList.add('hidden');
 
     const textosPerfilDefault = {
+        'user-profile-name': 'Usuario',
+        'user-profile-role': 'Rol',
         'user-display-name': 'Usuario',
         'user-display-doc': 'Doc: ---',
         'user-display-role': 'Rol',
@@ -439,30 +484,29 @@ export function limpiarDatosSesion() {
     setCurrentView(VISTAS.DASHBOARD);
     setSubTabAlertasActiva('alertas');
     renderView(VISTAS.DASHBOARD);
+    toggleSidebar(false);
+    document.getElementById('input-documento')?.focus?.();
 }
 
 export async function cerrarSesion(porInactividad = false) {
-    avanzarSesionEpoch();
-    cancelarTemporizadorResumen();
-    detenerControlInactividad();
+    if (cerrandoSesion) return;
+    cerrandoSesion = true;
+    const boton = document.getElementById('btn-desbloquear-crm');
+    if (boton) boton.disabled = true;
     try {
-        await cerrarSesionAuth();
-    } catch (e) {
-        console.error('Error al cerrar sesión:', e);
-    }
-
-    limpiarDatosSesion();
-    const lockScreen = document.getElementById('lock-screen');
-    if (lockScreen) lockScreen.classList.remove('hidden');
-    const inputPwd = document.getElementById('input-password');
-    if (inputPwd) {
-        inputPwd.value = '';
-        inputPwd.focus();
-    }
-    toggleSidebar(false);
-    if (porInactividad) {
-        mostrarNotificacion('alerta', 'Sesión cerrada por inactividad', 'Tu sesión se ha cerrado automáticamente tras 15 minutos de inactividad.');
-    } else {
-        mostrarNotificacion('informacion', 'Sesión cerrada', 'El CRM ha sido bloqueado correctamente.');
+        try { localStorage.setItem(STORAGE_KEYS.BLOQUEO_LOCAL, '1'); } catch { /* Sin persistencia. */ }
+        // El servicio invalida la época y el perfil antes de su primer await.
+        const cierre = cerrarSesionAuth();
+        limpiarDatosSesion();
+        if (!await cierre) {
+            mostrarNotificacion('alerta', 'CRM bloqueado', 'No se pudo confirmar el cierre remoto. Revisa la conexión y avisa a soporte.');
+        } else if (porInactividad) {
+            mostrarNotificacion('alerta', 'Sesión cerrada por inactividad', 'Tu sesión se ha cerrado automáticamente tras 15 minutos de inactividad.');
+        } else {
+            mostrarNotificacion('informacion', 'Sesión cerrada', 'El CRM ha sido bloqueado correctamente.');
+        }
+    } finally {
+        cerrandoSesion = false;
+        if (boton) boton.disabled = false;
     }
 }

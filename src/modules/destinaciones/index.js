@@ -2,14 +2,17 @@
  * Módulo de Gestión de Destinaciones de Fondos
  * Responsable de la carga, renderizado y administración de las destinaciones del sistema.
  */
+import { getSesionEpoch } from '../../services/auth.js';
 import { store } from '../../state/store.js';
 import * as destinacionesService from '../../services/destinacionesService.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { mostrarNotificacion } from '../../components/toast.js';
 
 export async function cargarDestinaciones() {
+    const epoch = getSesionEpoch();
     try {
         const { data, error } = await destinacionesService.listar();
+        if (epoch !== getSesionEpoch()) return;
         if (error) {
             console.warn('Advertencia al cargar destinaciones:', error);
             return;

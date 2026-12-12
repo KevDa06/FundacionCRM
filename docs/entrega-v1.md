@@ -54,7 +54,24 @@ Los archivos se limitan a 10 MiB y 128 columnas. Para XLSX, se verifica el ZIP a
 
 La publicación se controla en el orden migración, Edge y frontend. Mantener la promoción automática deshabilitada durante el cambio. Los hallazgos y riesgos anteriores están resumidos en [Bloque B](bloque-b.md).
 
-## Evidencia de esta revisión
+## Revisión periódica propuesta
+
+| Momento | Quién y qué verificar | Evidencia mínima |
+|---|---|---|
+| Cada PR | Desarrollo comprueba la matriz afectada, CI, migraciones y reversibilidad. Revisión independiente de cambios de permisos, datos, dependencias y workflows | PR, SHA, pruebas y riesgo residual |
+| Semanal y al recibir alertas | Mantenimiento clasifica fallos de CI y avisos npm, Deno, SheetJS y Actions. Corregir en rama aislada, revisar origen y hashes, repetir regresión | Aviso, versión, prioridad, decisión y prueba de cierre |
+| Mensual | Operación y fundación contrastan permisos vigentes, accesos técnicos, estado de copias, errores de Auth y Edge, disponibilidad y exportaciones autorizadas | Registro restringido sin datos personales, anomalías y responsable de seguimiento |
+| Trimestral y antes de cambios críticos | Operación ensaya restauración aislada y reversión. La fundación revisa finalidad, proveedores, incidentes y cambios en el tratamiento de menores | Resultado frente a RPO/RTO aprobados, acciones y aceptación |
+
+La frecuencia es una propuesta operativa. Ante pérdida de acceso, fallos repetidos o sospecha de divulgación, detener la promoción y seguir [seguridad](../SECURITY.md) sin esperar al ciclo. Acordar alertas, umbrales, turnos y canal con la fundación.
+
+### Publicación y reversión
+
+Con autorización, fijar el SHA aceptado y el último compatible, guardar respaldo verificable y comprobar las nueve migraciones en staging. Actualizar Edge y luego el frontend. Comprobar HTTPS, cabeceras, origen de API, login, perfiles, descargas y salida con datos sintéticos. Mantener el modo de demostración deshabilitado. Registrar versión, hashes del artefacto real y aprobación. El inventario de CI se genera sin configuración real y no acredita el contenido de otra compilación.
+
+Ante una regresión, pausar escrituras afectadas y retirar tráfico del candidato. Recuperar frontend y Edge compatibles con la base y repetir los controles por rol. Conservar la validación de contraseñas al revertir. Ante incompatibilidad SQL, preparar una corrección hacia adelante revisada o restaurar en destino aislado según el plan aprobado. No ejecutar una reversión destructiva automática. Conciliar las operaciones pendientes antes de reabrir.
+
+## Evidencia histórica de la entrega inicial
 
 La regresión local aprobó 159 pruebas ordinarias y 42 de integración. Una reconstrucción efímera aplicó las ocho migraciones, ejecutó la integración y restauró el respaldo sintético en la segunda base. Coincidieron los conteos de Auth, perfiles, la fila conocida y 21 políticas. La función de sesiones respondió a la comprobación SQL sin sesión. El ensayo no cubre roles de un clúster independiente, reinicio de Auth contra la base restaurada, objetos Storage ni la configuración del proyecto administrado.
 

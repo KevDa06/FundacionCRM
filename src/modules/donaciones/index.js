@@ -107,6 +107,7 @@ export function limpiarBusquedaDonaciones() {
 }
 
 export function resetearPaginacionDonaciones() {
+    consultaDonacionesSeq++;
     paginaActualDonaciones = 1;
 }
 

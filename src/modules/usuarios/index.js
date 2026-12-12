@@ -1,6 +1,7 @@
 /**
  * Módulo de Gestión de Usuarios y Roles (Panel de Administrador)
  */
+import { validarNuevaPassword } from '../../utils/credenciales.js';
 import * as usuariosService from '../../services/usuariosService.js';
 import { getUsuarioActual, tienePermiso, puedeModificarUsuario, esUsuarioOcultoCRM } from '../../utils/permissions.js';
 import { clasificarErrorSupabase } from '../../utils/supabaseErrors.js';
@@ -16,6 +17,7 @@ import {
 } from '../../components/ui/helpers.js';
 
 let listaUsuariosGlobal = [];
+let consultaUsuariosSeq = 0;
 
 export function setListaUsuarios(lista) {
     listaUsuariosGlobal = Array.isArray(lista) ? lista.filter(u => !esUsuarioOcultoCRM(u)) : [];
@@ -26,6 +28,7 @@ export function getListaUsuarios() {
 }
 
 export function limpiarListaUsuarios() {
+    consultaUsuariosSeq++;
     listaUsuariosGlobal = [];
 }
 
@@ -131,6 +134,7 @@ export async function cargarYRenderizarUsuarios() {
         return;
     }
 
+    const reqId = ++consultaUsuariosSeq;
     const tbody = document.getElementById('tbody-usuarios');
     if (tbody) {
         if (typeof document?.createDocumentFragment === 'function' && typeof tbody.appendChild === 'function') {
@@ -142,6 +146,7 @@ export async function cargarYRenderizarUsuarios() {
 
     try {
         const respuesta = await usuariosService.listarUsuarios();
+        if (reqId !== consultaUsuariosSeq) return;
         const data = Array.isArray(respuesta) ? respuesta : (respuesta?.data || []);
         const error = Array.isArray(respuesta) ? null : respuesta?.error;
         if (error) {
@@ -155,6 +160,7 @@ export async function cargarYRenderizarUsuarios() {
         listaUsuariosGlobal = Array.isArray(data) ? data.filter(u => !esUsuarioOcultoCRM(u)) : [];
         filtrarTablaUsuarios();
     } catch (err) {
+        if (reqId !== consultaUsuariosSeq) return;
         console.error('Error al listar usuarios:', err);
         if (tbody) {
             tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-danger font-medium">Error inesperado al cargar la lista de usuarios.</td></tr>`;
@@ -351,9 +357,10 @@ export async function guardarUsuario() {
         return;
     }
 
-    if (!password || password.length < 6) {
-        mostrarErrorCampo(inputPwd, 'La contraseña debe tener como mínimo 6 caracteres.');
-        mostrarNotificacion('alerta', 'Contraseña débil', 'La contraseña inicial debe tener como mínimo 6 caracteres.');
+    const errorPassword = validarNuevaPassword(password);
+    if (errorPassword) {
+        mostrarErrorCampo(inputPwd, errorPassword);
+        mostrarNotificacion('alerta', 'Contraseña inválida', errorPassword);
         if (inputPwd) inputPwd.focus?.();
         return;
     }
@@ -536,9 +543,10 @@ export async function confirmarCambiarPassword() {
     const id = inputId ? inputId.value : '';
     const nuevaPassword = inputPwd ? String(inputPwd.value ?? '') : '';
 
-    if (!nuevaPassword || nuevaPassword.length < 6) {
-        mostrarErrorCampo(inputPwd, 'La contraseña debe tener al menos 6 caracteres.');
-        mostrarNotificacion('alerta', 'Contraseña débil', 'La nueva contraseña debe contener al menos 6 caracteres.');
+    const errorPassword = validarNuevaPassword(nuevaPassword);
+    if (errorPassword) {
+        mostrarErrorCampo(inputPwd, errorPassword);
+        mostrarNotificacion('alerta', 'Contraseña inválida', errorPassword);
         if (inputPwd) inputPwd.focus?.();
         return;
     }

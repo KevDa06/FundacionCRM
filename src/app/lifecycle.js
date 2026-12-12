@@ -37,7 +37,7 @@ import {
     iniciarControlInactividad,
     registrarCallbackIniciarApp,
     programarTemporizadorResumen,
-    cancelarTemporizadorResumen
+    hayBloqueoLocal
 } from '../controllers/session.js';
 
 import { cargarDatosSupabase } from '../controllers/dataSync.js';
@@ -47,7 +47,6 @@ import { iniciarSistemaVerificacionSegundoPlano } from '../services/backgroundCh
 import { cargarDestinaciones, renderizarDestinaciones } from '../modules/destinaciones/index.js';
 import { actualizarUIPerfilUsuario } from '../modules/usuarios/index.js';
 import { initImportacionDonaciones } from '../modules/importacion/index.js';
-import { limpiarEstadoTutorial } from '../modules/tutorial/index.js';
 
 let authListenerSuscrito = false;
 
@@ -65,6 +64,7 @@ export async function iniciarApp(opciones = {}) {
     if (filtroMes) filtroMes.value = hoy.getMonth() + 1;
     if (filtroTrimestre) filtroTrimestre.value = Math.floor(hoy.getMonth() / 3) + 1;
 
+    iniciarControlInactividad();
     actualizarControlesFiltro();
 
     await Promise.all([
@@ -86,27 +86,12 @@ export async function iniciarApp(opciones = {}) {
         onDespuesDeSincronizar();
     }
 
-    iniciarControlInactividad();
-
     if (typeof sessionStorage !== 'undefined' && !sessionStorage.getItem(STORAGE_KEYS.RESUMEN_MOSTRADO)) {
         sessionStorage.setItem(STORAGE_KEYS.RESUMEN_MOSTRADO, 'true');
         programarTemporizadorResumen(() => {
             mostrarModalResumenInicio();
         }, 500);
     }
-}
-
-function limpiarAlmacenamientoVistas() {
-    try {
-        localStorage.removeItem('activeView');
-        localStorage.removeItem('currentView');
-        localStorage.removeItem(STORAGE_KEYS.ACTIVE_VIEW);
-        localStorage.removeItem(STORAGE_KEYS.CURRENT_VIEW);
-        sessionStorage.removeItem('activeView');
-        sessionStorage.removeItem('currentView');
-        sessionStorage.removeItem(STORAGE_KEYS.ACTIVE_VIEW);
-        sessionStorage.removeItem(STORAGE_KEYS.CURRENT_VIEW);
-    } catch (_e) { /* ignore */ }
 }
 
 /**
@@ -164,15 +149,8 @@ export async function ejecutarArranqueAplicacion(hooks = {}) {
         supabaseClient.auth.onAuthStateChange((event) => {
             if (event === 'SIGNED_OUT') {
                 avanzarSesionEpoch();
-                cancelarTemporizadorResumen();
                 limpiarUsuarioActual();
-                limpiarAlmacenamientoVistas();
-                setCurrentView(VISTAS.DASHBOARD);
-                renderView(VISTAS.DASHBOARD);
-                limpiarEstadoTutorial();
                 limpiarDatosSesion();
-                const lockScreen = document.getElementById('lock-screen');
-                if (lockScreen) lockScreen.classList.remove('hidden');
             }
         });
     }
@@ -182,15 +160,13 @@ export async function ejecutarArranqueAplicacion(hooks = {}) {
         const { data: { session } } = await supabaseClient.auth.getSession();
         if (epochArranque !== getSesionEpoch()) return;
 
-        if (session && session.user) {
+        if (session && session.user && !hayBloqueoLocal()) {
             const perfil = await cargarPerfilUsuario(session.user.id, { epoch: epochArranque });
             if (epochArranque !== getSesionEpoch()) return;
 
             if (!perfil || perfil.activo === false) {
                 await cerrarSesionAuth({ scope: 'local' });
                 limpiarDatosSesion();
-                const lockScreen = document.getElementById('lock-screen');
-                if (lockScreen) lockScreen.classList.remove('hidden');
                 mostrarNotificacion('peligro', 'Cuenta Inactiva', 'Tu cuenta de usuario ha sido desactivada. Contacta al administrador.');
                 return;
             }

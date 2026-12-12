@@ -2,7 +2,7 @@
 
 > **Plataforma web (SPA) para la administración centralizada de donantes y beneficiarios, trazabilidad de aportes financieros multimoneda, seguimiento periódico, prevención de deserción y control de acceso basado en roles (RBAC/RLS).**
 
-[Sistema de diseño, accesibilidad y capturas comparativas](docs/interfaz.md)
+[Matriz de calidad y riesgos](docs/calidad.md) · [Operación y recuperación](docs/entrega-v1.md) · [Seguridad](SECURITY.md) · [Diseño y accesibilidad](docs/interfaz.md)
 
 ---
 
@@ -49,7 +49,7 @@
 - **Frontend:** Vanilla JavaScript (ES6+ modular), HTML5 semántico, Tailwind CSS v4, Chart.js 4, Font Awesome.
 - **Build y Calidad:** Vite 7, ESLint (Flat Config), Vitest + `node:test`, analizador estático de dependencias (`scripts/lint.js`).
 - **Procesamiento de Archivos:** SheetJS (`xlsx`) y `papaparse` con carga dinámica (`import(...)`).
-- **Backend / Persistencia:** Supabase (PostgreSQL, Supabase Auth, RPCs SECURITY DEFINER, Edge Function `gestion-usuarios` con CORS restringido y rollback atómico ante fallo de perfil).
+- **Backend / Persistencia:** Supabase (PostgreSQL, Supabase Auth, RPCs SECURITY DEFINER, Edge Function `gestion-usuarios` con CORS restringido, compensación y conciliación de fallos parciales).
 
 ---
 
@@ -76,7 +76,9 @@ FundacionCRM/
 │       ├── 20260908_endurecimiento_auth_rls_y_constraints.sql
 │       ├── 20261201_vinculaciones_personas_y_filtros.sql
 │       ├── 20261210_auditoria_integridad_auth_y_hardening.sql
-│       └── 20261211_estabilizacion_rls_paginacion_y_metricas.sql
+│       ├── 20261211_estabilizacion_rls_paginacion_y_metricas.sql
+│       ├── 20261212_sesiones_y_jerarquia.sql
+│       └── 20261213_credenciales_administradas.sql
 ├── tests/
 │   ├── integration/          # Pruebas de autorización, integridad y administración con Docker
 │   ├── unit/                 # Pruebas node:test (migraciones, servicios, seguimiento, seguridad, rendimiento, tutorial)
@@ -102,15 +104,18 @@ Las migraciones en `supabase/migrations/` deben ejecutarse en orden cronológico
 6. `20261210_auditoria_integridad_auth_y_hardening.sql`: Eliminación de documentos personales hardcodeados en políticas/RPCs (basando la protección exclusivamente en `rol = 'desarrollador'`), preservación exacta de contraseñas sin `.trim()`, restricción `CHECK` de longitud en `destinaciones`, validación de longitudes en `importar_donaciones_batch`, refuerzo de privilegios en `auditoria_operaciones` e índices de rendimiento para paginación (`idx_donaciones_fecha_desc`, `idx_donantes_nombre_asc`, `idx_recordatorios_fecha_estado`).
 7. `20261211_estabilizacion_rls_paginacion_y_metricas.sql`: Función `public.es_usuario_desarrollador(uuid)` (`SECURITY DEFINER`) para corregir la política `auditoria_select_admin_only` (evitando fuga de logs de `desarrollador` hacia `admin`), índices compuestos determinísticos con desempate `id` (`idx_donantes_nombre_id_asc`, `idx_donantes_created_id_desc`, `idx_donantes_updated_id_desc`, `idx_donaciones_fecha_id_desc`, `idx_donaciones_monto_id_desc`, `idx_auditoria_fecha_id_desc`) y RPCs paginadas/analíticas (`buscar_donantes_paginados`, `buscar_donaciones_paginadas`, `obtener_resumen_dashboard_crm`).
 8. `20261212_sesiones_y_jerarquia.sql` exige un perfil autorizado y una sesión válida, registra los cambios de rol y estado y coordina solicitudes administrativas. Aplicarla antes de actualizar Edge. Revisar [aislamiento y sesiones](docs/fase-03.md) y [seguridad y privacidad](docs/bloque-b.md).
+9. `20261213_credenciales_administradas.sql` actualiza las RPC de alta y restablecimiento. Se conservan las cuentas existentes. Las nuevas contraseñas requieren 8 caracteres como mínimo y hasta 72 bytes UTF-8 por bcrypt. Usar frases únicas de 15 caracteres o más cuando sea posible. Alinear la configuración de Auth antes de entregar.
 
 ---
 
 ## ⚙️ 6. Comandos de Desarrollo, Pruebas y Calidad
 
-Usa **Node.js 22 (22.13 o posterior dentro de la rama 22)** y **npm 10 u 11**. El mínimo de Node corresponde a ESLint 10. Con nvm, ejecuta `nvm install` y `nvm use` desde la raíz. En Codex o en un entorno sin nvm, selecciona un binario compatible y confirma con `node --version` y `npm --version`. Para una instalación limpia, usa `npm ci` con el `package-lock.json` versionado.
+Usa **Node.js 22 (22.13 o posterior dentro de la rama 22)** y **npm 10 u 11**. El mínimo de Node corresponde a ESLint 10. Con nvm, ejecuta `nvm install` y `nvm use` desde la raíz. En Codex o en un entorno sin nvm, selecciona un binario compatible y confirma con `node --version` y `npm --version`. Para una instalación limpia como la de CI, usa `npm ci --ignore-scripts` con el `package-lock.json` versionado.
 
 ```bash
-npm ci                    # Instalar dependencias exactas del lockfile
+node scripts/check-repository.js  # Orígenes, integridad y firmas de secretos
+npm ci --ignore-scripts           # Instalación usada en CI
+python3 scripts/test_validate_managed_staging.py  # Solo simulaciones HTTP y orden SQL
 npm run dev               # Servidor de desarrollo (puerto 3000)
 npm run lint              # ESLint Flat Config + validación de sintaxis y ciclos ESM
 npm test                  # Suites unitarias y Vitest (excluye tests/integration)
@@ -141,21 +146,8 @@ Para el frontend, configurar `.env` a partir de `.env.example`. Para integració
 
 ---
 
-## 🛡️ 8. Privacidad e Higiene del Repositorio Git
+## 8. Cambios y entrega
 
-- El árbol actual del proyecto y `public/` no almacenan credenciales reales, documentos personales ni archivos de prueba sensibles.
-- Si en tu repositorio Git remoto existieron commits históricos previos a la fase de endurecimiento con datos personales o pruebas temporales en el historial, limpia la historia antes de publicar o compartir el repositorio usando `git filter-repo` (o `BFG Repo-Cleaner`), fuerza el push de ramas limpias y rota cualquier secreto expuesto:
+El repositorio es público. No incluir credenciales, expedientes, capturas reales ni volcados. Consultar [cómo contribuir](CONTRIBUTING.md) y [cómo informar una incidencia de seguridad](SECURITY.md). La visibilidad del código no otorga permiso para redistribuirlo.
 
-```bash
-# Ejemplo de limpieza histórica en el repositorio upstream (hacer backup previo)
-pip install git-filter-repo
-git filter-repo --invert-paths --path ruta/al/archivo-con-pii-o-secreto
-git push --force --all
-git push --force --tags
-```
-
-
-
-## Entrega institucional
-
-Consulta la [guía de arquitectura, operación y recuperación](docs/entrega-v1.md), las [instrucciones de validación administrada](docs/validacion-staging-pr5.md) y los [borradores de privacidad](docs/privacidad-borradores.md).
+La [matriz](docs/calidad.md) reúne los hallazgos, sus pruebas y los pendientes. El [modelo de amenazas](docs/bloque-b.md), la [guía de entrega](docs/entrega-v1.md), la [validación administrada](docs/validacion-staging-pr5.md) y los [borradores de privacidad](docs/privacidad-borradores.md) separan los controles locales de las decisiones institucionales.

@@ -154,7 +154,15 @@ async function run() {
     if (counts.fallidas) process.exitCode = 1;
     else {
         if (process.env.CRM_ENSAYAR_RESTAURACION === '1') ensayarRestauracion();
-        if (process.env.CRM_NAVEGADOR === '1') await probarNavegador(vars);
+        if (process.env.CRM_NAVEGADOR === '1') {
+            // Conservar la auditoría del volumen sintético hasta después de ensayar el respaldo.
+            // El recorrido de revocación usa sus propios registros en el mismo entorno desechable.
+            sql(`DELETE FROM public.auditoria_operaciones
+                WHERE registro_id LIKE '41960000-0000-4000-8000-%'
+                   OR datos_nuevos->>'donante_id' LIKE '41960000-0000-4000-8000-%'
+                   OR datos_anteriores->>'donante_id' LIKE '41960000-0000-4000-8000-%';`);
+            await probarNavegador(vars);
+        }
     }
 }
 

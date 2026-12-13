@@ -38,19 +38,15 @@ Revisa el CSV de errores para identificar hoja, fila, campo y motivo. Las coinci
 
 ## Exportar informes
 
-En **Herramientas → Informes configurables**, selecciona el informe y el rango cuando corresponda. Las fechas inicial y final son inclusivas.
+En **Herramientas → Informes por módulo**, elige Donantes, Donaciones o Seguimiento. Antes de descargar se muestran las hojas de cada Excel. Para un CSV, elige una sola hoja. Las fechas inicial y final son inclusivas.
 
-| Informe | Fecha del rango | Qué incluye |
+| Módulo | Hojas | Cómo se usa el período |
 | --- | --- | --- |
-| Listado general y nuevos donantes | Fecha de registro | Personas del directorio que coinciden con el alcance, con o sin aportes. |
-| Resumen por donante | Fecha del aporte | Una fila por persona, con el conteo y los totales por moneda del período. Sin aportes, el conteo es cero. |
-| Seguimiento | Fecha del aporte | El mismo resumen y el primer recordatorio pendiente o la fecha programada del perfil. Incluye personas sin aportes. |
-| Padrinos y sus aportes | Fecha del aporte | Personas con vinculación de padrino, incluidas quienes no aportaron en el período. |
-| Donantes que donaron y no donaron | Fecha del aporte | Todas las personas del alcance y su condición de aporte solo para el período elegido. |
-| Historial detallado | Fecha del aporte | Una fila por donación que coincide con el alcance. |
-| Donaciones por destinación | Fecha del aporte | Cantidad e importe de las donaciones coincidentes, agrupados por destinación y moneda. |
+| Donantes | Directorio y Nuevos en el período | El directorio contiene todos los donantes del alcance elegido. La hoja de nuevos incluye solo las altas cuyas fechas de registro caen en el período. Por defecto, desde el inicio del mes hasta hoy en Colombia. |
+| Donaciones | Detalle de donaciones y Totales por destinación | Ambas hojas usan la fecha del aporte. Dejar el rango vacío incluye el historial completo del alcance. Los totales de destinación se muestran por moneda. |
+| Seguimiento | Resumen por donante, Padrinos y aportes, Con aportes y Sin aportes | Cuenta los aportes del período y conserva a los donantes sin aportes. El resumen muestra la primera fecha pendiente o la fecha programada del perfil. |
 
-**Todos los autorizados** aplica el rango y las reglas del informe. **Con los filtros activos del listado** agrega los criterios del directorio para informes de personas y los de Donaciones para historial y destinaciones. El servidor vuelve a evaluar esos criterios al exportar. En los resúmenes por persona, los filtros del directorio seleccionan a las personas y el rango selecciona sus aportes. **Seleccionados** limita el informe a las personas o donaciones marcadas que correspondan al rango. La selección se consulta por páginas y se envía en lotes de hasta 200 identificadores. El resumen por donante agrupa los importes en columnas por moneda. El historial y los grupos por destinación permiten agrupar por moneda al exportar. En Excel se genera una hoja por moneda, mientras el CSV se ordena por ella. Las columnas de contacto, comprobante y observaciones se habilitan individualmente. El sistema comprueba el permiso al consultar y antes de descargar. La auditoría guarda el actor, el formato y el número de filas, sin copiar el contenido del informe.
+**Todos los autorizados**, **Con los filtros activos del listado** y **Seleccionados** definen el alcance de las hojas. El servidor evalúa los filtros del directorio para Donantes y Seguimiento, y los de Donaciones para Detalle y Totales por destinación. El historial se puede distribuir por moneda en Excel. **Personalizar columnas** cambia los campos de las hojas de detalle. Las columnas de contacto, comprobante y observaciones se habilitan individualmente. La hoja de totales del Excel de Donaciones conserva sus campos de destinación, moneda, conteo e importe. El sistema vuelve a comprobar el permiso y registra la descarga en auditoría.
 
 Los archivos identificados como `Informe_*` sirven para consulta. Para reimportar, usa `Plantilla_*_v2.0` y sus encabezados. Controla el acceso a los archivos descargados mediante las reglas de custodia de la Fundación.
 

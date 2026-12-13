@@ -121,7 +121,7 @@ with sync_playwright() as p:
         assert 'name="Directorio"' in hojas and 'name="Nuevos en el período"' in hojas
     alcance.select_option("filtrados")
     descargar.click()
-    expect(informes.locator("[role=status]")).to_contain_text("actualización de informes")
+    expect(informes.get_by_role("status")).to_contain_text("actualización de informes")
 
     firma_anterior = False
     formato.select_option("csv")

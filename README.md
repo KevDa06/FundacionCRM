@@ -4,8 +4,9 @@ FundaciónCRM es la aplicación web de la Fundación Tiempo de Paz para gestiona
 
 - Directorio con vínculos múltiples, búsqueda, filtros, fichas y exportación.
 - Registro de aportes en COP, USD y EUR, destinaciones y recibos imprimibles.
-- Tablero de indicadores, seguimiento por período, recordatorios, alertas y cumpleaños.
-- Importación de personas y donaciones desde Excel o CSV con validación de filas y conciliación de lotes.
+- Tablero de indicadores de aportes y nuevos donantes, seguimiento por período, recordatorios, alertas y cumpleaños.
+- Asistente Excel o CSV para altas, donaciones y actualizaciones controladas, con plantillas 2.0 y conciliación de reintentos.
+- Historial individual por filtros e informes configurables en Excel y CSV.
 - Cuentas individuales, control de acceso por rol, vigilancia de sesiones, administración de usuarios y auditoría de operaciones.
 
 El frontend usa JavaScript modular, Vite, Tailwind CSS, Chart.js, SheetJS y Papa Parse. Supabase aporta PostgreSQL, Supabase Auth, políticas de seguridad por fila (RLS), funciones RPC y la Edge Function `gestion-usuarios`. Vercel sirve el frontend estático.
@@ -80,6 +81,7 @@ GitHub Actions valida los PR contra `main`, los cambios integrados y las ejecuci
 
 | Documento | Alcance |
 | --- | --- |
+| [Registro, historial, importación y exportación](docs/ampliacion-funcional.md) | Guía funcional, plantillas 2.0, permisos y publicación. |
 | [Operación, entrega y recuperación](docs/entrega-v1.md) | Arquitectura, soporte, respaldo, restauración y publicación. |
 | [Integración y sesiones](docs/fase-03.md) | Ejecución aislada, RLS, administración de usuarios y revocación en el navegador. |
 | [Calidad y riesgos](docs/calidad.md) | Matriz de controles, evidencia y decisiones institucionales pendientes. |

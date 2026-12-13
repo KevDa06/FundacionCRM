@@ -16,6 +16,7 @@ import { clasificarErrorSupabase } from '../utils/supabaseErrors.js';
 import { ejecutarVerificacionSegundoPlano } from '../services/backgroundCheckService.js';
 
 // Módulos para actualización de UI
+import { actualizarNuevosDonantes } from '../modules/dashboard/nuevosDonantes.js';
 import { actualizarKPIs, renderizarGraficos } from '../modules/dashboard/index.js';
 import { renderizarTablaDonantes } from '../modules/donantes/index.js';
 import { renderizarTablaDonaciones, poblarSelectDonantes } from '../modules/donaciones/index.js';
@@ -103,6 +104,7 @@ export async function cargarDatosSupabase() {
 
         if (typeof document !== 'undefined') {
             actualizarKPIs();
+            actualizarNuevosDonantes();
             renderizarGraficos();
             poblarSelectDonantes();
 

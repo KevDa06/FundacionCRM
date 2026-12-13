@@ -37,8 +37,8 @@ const env = {
     FAULT_DIR: faultDir, BUNDLE_DIR: bundleDir, LOCAL_SERVICE: service, LOCAL_ANON: anonymous
 };
 
-function compose(args, input) {
-    const result = spawnSync('docker', [...docker, ...args], { input, encoding: 'utf8', env });
+function compose(args, input, maxBuffer = 1024 * 1024) {
+    const result = spawnSync('docker', [...docker, ...args], { input, encoding: 'utf8', env, maxBuffer });
     if (result.status !== 0) {
         // Las trazas del motor pueden incluir parámetros de conexión o SQL.
         if (result.error) throw result.error;
@@ -86,7 +86,7 @@ async function run() {
     sql(readFileSync(join(directory, 'claims.sql'), 'utf8'));
     const path = 'supabase/migrations';
     const migrations = readdirSync(path).filter(name => name.endsWith('.sql')).sort();
-    if (migrations.length !== 9) throw new Error('Revisar inventario de migraciones');
+    if (migrations.length !== 11) throw new Error('Revisar inventario de migraciones');
     for (const name of migrations) {
         sql(readFileSync(join(path, name), 'utf8'));
         console.log('Migración aplicada', name);
@@ -97,7 +97,7 @@ async function run() {
     assert.deepEqual(schema, {
         pgcrypto: '1.3',
         rls: ['auditoria_operaciones', 'destinaciones', 'donaciones', 'donantes', 'profiles', 'recordatorios_donacion'],
-        indices: 30, constraints: 30, triggers: 9, policies: 21, functions: 21, grants: 22
+        indices: 32, constraints: 30, triggers: 9, policies: 21, functions: 27, grants: 22
     });
     console.table(functions.map(fn => ({ ...fn, path: fn.path?.join(',') })));
     for (const fn of functions.filter(fn => fn.definer)) {
@@ -147,20 +147,28 @@ async function run() {
     console.log('Integración', counts);
     assert.equal(counts.omitidas + counts.pendientes, 0, 'Hay pruebas de integración sin ejecutar');
     assert.equal(counts.aprobadas + counts.fallidas, counts.total);
-    for (const [file, minimum] of Object.entries({ rls: 16, integridad: 6, administracion: 23 })) {
+    for (const [file, minimum] of Object.entries({ rls: 16, integridad: 6, administracion: 23, ampliacion: 6, informes: 7 })) {
         const suite = summary.testResults.find(test => test.name.endsWith('/' + file + '.test.js'));
         assert.ok(suite?.assertionResults.length >= minimum, 'Inventario incompleto en ' + file);
     }
     if (counts.fallidas) process.exitCode = 1;
     else {
         if (process.env.CRM_ENSAYAR_RESTAURACION === '1') ensayarRestauracion();
-        if (process.env.CRM_NAVEGADOR === '1') await probarNavegador(vars);
+        if (process.env.CRM_NAVEGADOR === '1') {
+            // Conservar la auditoría del volumen sintético hasta después de ensayar el respaldo.
+            // El recorrido de revocación usa sus propios registros en el mismo entorno desechable.
+            sql(`DELETE FROM public.auditoria_operaciones
+                WHERE registro_id LIKE '41960000-0000-4000-8000-%'
+                   OR datos_nuevos->>'donante_id' LIKE '41960000-0000-4000-8000-%'
+                   OR datos_anteriores->>'donante_id' LIKE '41960000-0000-4000-8000-%';`);
+            await probarNavegador(vars);
+        }
     }
 }
 
 async function probarNavegador(vars) {
     const { createServer } = await import('vite');
-    const server = await createServer({ envFile: false, server: { host: '127.0.0.1', port: 0 } });
+    const server = await createServer({ envFile: false, server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } });
     try {
         await server.listen();
         const app = 'http://127.0.0.1:' + server.httpServer.address().port;
@@ -192,7 +200,8 @@ function ensayarRestauracion() {
     `;
     const origen = leer('postgres', evidencia);
     assert.match(origen, /^\d+\n\d+\n1\n21\nf$/);
-    const respaldo = compose([...db, 'pg_dump', '-U', 'postgres', '-d', 'postgres']);
+    // El historial de auditoría del ensayo de exportaciones supera el búfer predeterminado.
+    const respaldo = compose([...db, 'pg_dump', '-U', 'postgres', '-d', 'postgres'], undefined, 16 * 1024 * 1024);
     compose([...db, 'createdb', '-U', 'postgres', 'crm_restaurada']);
     compose([...db, 'psql', '-Xq', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'crm_restaurada'], respaldo + '\n');
     assert.equal(leer('crm_restaurada', evidencia), origen);

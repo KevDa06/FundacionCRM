@@ -71,7 +71,7 @@ function crearIndiceDonantes(donantes = []) {
     return { registrar, buscar: (campo, valor) => indices[campo].get(clave(campo, valor)) };
 }
 
-function rowToPayload(row, indiceDonantes, existing, seen, donantesNuevosPendientes) {
+function rowToPayload(row, indiceDonantes, existing, seen, donantesNuevosPendientes, vincularExistentes) {
     // Si la fila no contiene ningún dato, se descarta
     const tieneDatos = Object.values(row).some(v => v !== null && v !== undefined && String(v).trim() !== '');
     if (!tieneDatos) return { payload: null, errors: ['Fila vacía'], warnings: [] };
@@ -143,6 +143,9 @@ function rowToPayload(row, indiceDonantes, existing, seen, donantesNuevosPendien
     }
     let nuevoDonanteProvisional = null;
 
+    if (!donante && vincularExistentes) {
+        return { payload: null, errors: ['No existe un donante para la referencia indicada.'], warnings: [] };
+    }
     if (!donante) {
         const docExtraidoRaw = rawDocumento || (rawDonante && /^\d+[\w-]*$/.test(rawDonante) ? rawDonante : '');
         const docExtraido = (docExtraidoRaw && docExtraidoRaw.trim() !== '') ? docExtraidoRaw.trim() : null;
@@ -405,7 +408,7 @@ async function readFile(file) {
 
 let nuevosDonantesPendientes = [];
 
-export function validateRows(rows, donantes = [], donaciones = []) {
+export function validarFilasDonacion(rows, donantes = [], donaciones = [], { vincularExistentes = false } = {}) {
     if (!Array.isArray(rows) || !rows.length) throw new Error('El archivo está vacío.');
     if (rows.length > MAX_FILAS_IMPORTACION * 2) {
         throw new Error(`El archivo supera el límite máximo permitido de ${MAX_FILAS_IMPORTACION} filas por carga.`);
@@ -417,18 +420,25 @@ export function validateRows(rows, donantes = [], donaciones = []) {
         throw new Error(`El archivo contiene ${filasConDatos.length} filas. El límite máximo permitido por carga es de ${MAX_FILAS_IMPORTACION} filas.`);
     }
 
-    nuevosDonantesPendientes = [];
+    const pendientes = [];
     const indiceDonantes = crearIndiceDonantes(donantes);
     const existing = new Set(donaciones.map(d => JSON.stringify(camposIdentidadDonacion(d))));
     const seen = new Set();
     const valid = [], errors = [];
     rows.forEach((row, index) => {
-        const result = rowToPayload(row, indiceDonantes, existing, seen, nuevosDonantesPendientes);
+        if (row === null) return;
+        const result = rowToPayload(row, indiceDonantes, existing, seen, pendientes, vincularExistentes);
         if (result.errors.length) errors.push({ row: index + 2, messages: result.errors, raw: row });
         else valid.push({ row: index + 2, payload: result.payload, warnings: result.warnings || [] });
     });
-    current = { valid, errors, fuente: JSON.stringify(rows) };
-    return { valid, errors, missing: [], nuevosDonantesPendientes: [...nuevosDonantesPendientes] };
+    return { valid, errors, missing: [], nuevosDonantesPendientes: pendientes };
+}
+
+export function validateRows(rows, donantes = [], donaciones = []) {
+    const resultado = validarFilasDonacion(rows, donantes, donaciones);
+    nuevosDonantesPendientes = resultado.nuevosDonantesPendientes;
+    current = { valid: resultado.valid, errors: resultado.errors, fuente: JSON.stringify(rows) };
+    return resultado;
 }
 
 function renderPreview(valid, errors) {

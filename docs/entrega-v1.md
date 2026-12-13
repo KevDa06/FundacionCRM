@@ -16,6 +16,8 @@ Usar Node.js 22 y npm. Ejecutar npm ci, npm run lint, npm test y npm run build d
 
 ### Importaciones y soporte
 
+El [asistente 2.0](ampliacion-funcional.md#importar-un-archivo) es el recorrido principal. Las opciones anteriores se muestran bajo un control desplegable y se conservan para archivos heredados.
+
 Cada fila de donaciones se identifica por el contenido del archivo, su posición y la referencia opcional del lote. Dos aportes iguales pueden ocupar filas distintas. Para archivos con contenido idéntico que correspondan a eventos distintos, elegir referencias diferentes. Para reintentar, utilizar el mismo archivo, orden de filas, referencia y opción de coincidencias. Una edición o reordenamiento puede crear un lote distinto.
 
 Si se detecta un registro del mecanismo anterior, decidir si se está reanudando el lote original o registrando un lote nuevo. La reanudación cuenta como aplicada, como máximo, una coincidencia por grupo y conserva los datos guardados. Los registros manuales o importados antes de los identificadores deterministas no tienen evidencia de origen. Revisar las coincidencias de la vista previa con el comprobante antes de confirmar.
@@ -67,7 +69,9 @@ La frecuencia es una propuesta operativa. Ante pérdida de acceso, fallos repeti
 
 ### Publicación y reversión
 
-Con autorización, fijar el SHA aceptado y el último compatible, guardar respaldo verificable y comprobar las nueve migraciones en staging. Actualizar Edge y luego el frontend. Comprobar HTTPS, cabeceras, origen de API, login, perfiles, descargas y salida con datos sintéticos. Mantener el modo de demostración deshabilitado. Registrar versión, hashes del artefacto real y aprobación. El inventario de CI se genera sin configuración real y no acredita el contenido de otra compilación.
+Para la ampliación de registro, aportes e informes, sigue el [orden de despliegue de las migraciones nuevas](ampliacion-funcional.md#operación-y-publicación).
+
+Con autorización, fijar el SHA aceptado y el último compatible, guardar respaldo verificable y comprobar las migraciones pendientes en staging. Actualizar Edge y luego el frontend. Comprobar HTTPS, cabeceras, origen de API, login, perfiles, descargas y salida con datos sintéticos. Mantener el modo de demostración deshabilitado. Registrar versión, hashes del artefacto real y aprobación. El inventario de CI se genera sin configuración real y no acredita el contenido de otra compilación.
 
 Ante una regresión, pausar escrituras afectadas y retirar tráfico del candidato. Recuperar frontend y Edge compatibles con la base y repetir los controles por rol. Conservar la validación de contraseñas al revertir. Ante incompatibilidad SQL, preparar una corrección hacia adelante revisada o restaurar en destino aislado según el plan aprobado. No ejecutar una reversión destructiva automática. Conciliar las operaciones pendientes antes de reabrir.
 

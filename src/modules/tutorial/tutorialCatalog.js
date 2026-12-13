@@ -130,6 +130,20 @@ export const TUTORIAL_SECCIONES = [
         vista: VISTAS.DASHBOARD,
         pasos: [
             {
+                id: 'dash-registros',
+                vista: VISTAS.DASHBOARD,
+                permiso: 'ver_donantes',
+                target: '#dashboard-nuevos-donantes',
+                placement: 'bottom',
+                titulo: 'Nuevos donantes',
+                queEs: 'Cuenta personas por fecha de registro, con y sin aportes.',
+                comoUsar: [
+                    'Elige mes, año o rango y pulsa «Consultar».',
+                    'Abre un indicador para filtrar las personas y consultar su primera donación.'
+                ],
+                ejemplo: 'La variación indica los cortes usados al comparar un mes abierto.'
+            },
+            {
                 id: 'dash-kpis',
                 vista: VISTAS.DASHBOARD,
                 target: '#dashboard-kpi-strip',
@@ -230,7 +244,7 @@ export const TUTORIAL_SECCIONES = [
                 queEs: 'Muestra cada persona con sus iniciales, documento, etiquetas de vinculación, contacto desplegable, periodicidad, estado y botones para consultar, editar o eliminar.',
                 comoUsar: [
                     'Revisa Vinculación y despliega “Ver contacto” solo cuando necesites el teléfono o el correo.',
-                    'Selecciona el nombre o en el ícono de detalle (ojo) para abrir el panel lateral 360° con su historial, línea de tiempo y total aportado.'
+                    'Selecciona el nombre o en el ícono de detalle (ojo) para abrir el panel lateral 360° con el resumen de aportes y la actividad reciente.'
                 ],
                 ejemplo: 'Antes de llamar a un benefactor, abre su panel lateral 360° para revisar su vinculación, actividad reciente y notas guardadas.'
             },
@@ -244,7 +258,7 @@ export const TUTORIAL_SECCIONES = [
                 queEs: 'Presenta el directorio en modo solo lectura para verificar vinculación, datos de contacto, periodicidad y trayectoria de cada persona.',
                 comoUsar: [
                     'Revisa la columna de Vinculación, contacto, periodicidad y estado directamente en la tabla.',
-                    'Pulsa el ícono de detalle (ojo) en la columna Acciones para abrir la ficha completa y consultar su historial.'
+                    'Pulsa el ícono de detalle (ojo) en la columna Acciones para abrir la ficha. Selecciona «Detallada» en «Vista de donaciones» para filtrar o exportar el historial si tu rol lo permite.'
                 ],
                 ejemplo: 'Si necesitas confirmar el historial anual de un padrino para un informe, abre su ficha 360° y filtra sus aportes por año.'
             }
@@ -533,7 +547,7 @@ export const TUTORIAL_SECCIONES = [
     {
         id: 'herramientas',
         titulo: 'Herramientas y catálogos',
-        subtitulo: 'Exportación a Excel, importación masiva de datos y catálogo de destinaciones.',
+        subtitulo: 'Informes Excel o CSV, asistente de importación y catálogo de destinaciones.',
         icono: 'fa-toolbox',
         categoria: 'herramientas',
         vista: VISTAS.HERRAMIENTAS,
@@ -543,44 +557,30 @@ export const TUTORIAL_SECCIONES = [
                 id: 'herr-exportar',
                 vista: VISTAS.HERRAMIENTAS,
                 permiso: 'exportar_excel',
-                target: '#card-exportar-excel',
+                target: '#informes-configurables',
                 placement: 'bottom',
-                titulo: 'Descargar listados en Excel',
-                queEs: 'La descarga respeta los filtros del listado, incluidas las páginas que no están a la vista.',
+                titulo: 'Configurar y descargar informes',
+                queEs: 'Exporta los registros autorizados en Excel o CSV y elige las columnas.',
                 comoUsar: [
-                    'Selecciona "Donantes" para descargar los donantes filtrados en Excel.',
-                    'Selecciona "Donaciones" para exportar las transacciones filtradas con sus columnas ordenadas.'
+                    'Selecciona un informe, completa el rango cuando corresponda y abre «Exportar informe».',
+                    'Elige los registros, el formato y las columnas. Incluye los datos personales solo si los necesitas.'
                 ],
-                ejemplo: 'Úsalo al cierre de cada mes para guardar una copia contable en tus archivos de la fundación.'
+                ejemplo: 'Usa «Donantes que donaron y no donaron» para revisar un período.'
             },
             {
                 id: 'herr-importar-donaciones',
                 vista: VISTAS.HERRAMIENTAS,
                 permiso: 'importar_donaciones',
-                target: '#card-importar-donaciones',
+                target: '#asistente-importacion-tarjeta',
                 placement: 'bottom',
-                titulo: 'Importación masiva de donaciones',
-                queEs: 'Carga decenas o cientos de donaciones desde un archivo Excel o CSV validando cada fila antes de guardar.',
+                titulo: 'Importar con el asistente',
+                queEs: 'Registra donantes o donaciones, carga ambos en un libro o actualiza el estado y la periodicidad.',
                 comoUsar: [
-                    'Primero descarga la "Plantilla" oficial para usar exactamente las columnas requeridas.',
-                    'Pulsa "Seleccionar Archivo", revisa la vista previa de válidos y errores, y confirma la importación.',
-                    'Si se interrumpe la conexión, vuelve a seleccionar el mismo archivo sin editarlo y usa la misma referencia de lote y opción de coincidencias. Revisa qué filas quedaron confirmadas.'
+                    'Elige el tipo de importación, descarga la plantilla y carga el archivo.',
+                    'Relaciona las columnas, valida el contenido y revisa la vista previa antes de confirmar.',
+                    'Consulta el resultado. Si reintentas, conserva el archivo, la asignación de columnas y la referencia.'
                 ],
-                ejemplo: 'Si recibes un extracto mensual de recaudos con 50 aportes, llénalos en la plantilla y súbelos en un solo paso.'
-            },
-            {
-                id: 'herr-importar-donantes',
-                vista: VISTAS.HERRAMIENTAS,
-                permiso: 'importar_donaciones',
-                target: '#card-importar-donantes',
-                placement: 'top',
-                titulo: 'Importación masiva de donantes',
-                queEs: 'Registra múltiples personas o empresas a la vez desde una hoja de cálculo y genera reporte si alguna fila tiene datos inválidos.',
-                comoUsar: [
-                    'Descarga la "Plantilla" de Donantes para asegurar el formato correcto de documento, tipo y periodicidad.',
-                    'Elige “Seleccionar archivo”. Revisa las filas y confirma con “Importar donantes válidos”. Si quedaron recordatorios sin confirmar, vuelve a cargar el mismo archivo sin editarlo.'
-                ],
-                ejemplo: 'Ideal cuando migras un listado histórico de benefactores que tenías en hojas de cálculo.'
+                ejemplo: 'En un libro combinado, escribe el mismo documento en las dos hojas para relacionar una donación con su donante.'
             },
             {
                 id: 'herr-destinaciones',

@@ -2,6 +2,7 @@
  * Controlador de Navegación y Enrutamiento (FundaciónCRM)
  * Gestiona el intercambio de vistas, pestañas, subpestañas y estado del menú lateral (drawer móvil y colapso en escritorio).
  */
+import { montarInformes } from '../modules/exportacion/informes.js';
 import { store } from '../state/store.js';
 import { STORAGE_KEYS, TITULOS_VISTAS, VISTAS } from '../config/constants.js';
 import { verificarAcceso } from '../services/vigilanciaSesion.js';
@@ -194,7 +195,10 @@ export function cambiarTab(tabId) {
         const subtabActual = store.subTabAlertasActiva || localStorage.getItem(STORAGE_KEYS.SUBTAB_RETENCION) || 'alertas';
         cambiarSubTabAlertas(subtabActual);
     }
-    if (tabId === VISTAS.HERRAMIENTAS) renderizarDestinaciones();
+    if (tabId === VISTAS.HERRAMIENTAS) {
+        renderizarDestinaciones();
+        montarInformes();
+    }
     if (tabId === VISTAS.USUARIOS) cargarYRenderizarUsuarios();
     if (tabId === VISTAS.AUDITORIA) cargarYRenderizarAuditoria();
 

@@ -18,6 +18,19 @@ La marca de referencia es el logotipo que ya incluye el repositorio. La ilustrac
 2. Reutiliza los iconos locales de [Font Awesome Free 6.4.0](../src/styles/icons/LICENSE.txt). Para ampliar el subconjunto, añade el mapeo a `icons.css` y regenera el WOFF2 desde la misma versión con `pyftsubset`, conservando los caracteres existentes, los nombres y la licencia. No se necesita un CDN ni se agregaron paquetes npm.
 3. Incluye los estados de carga, error y ausencia de resultados. Prueba filtros y teclado, actualiza los destinos por rol en [tutorialCatalog.js](../src/modules/tutorial/tutorialCatalog.js) y amplía [las pruebas de navegador](../tests/browser/crm.py).
 
+## Ampliación de registro y aportes
+
+El panel de nuevos donantes usa botones para abrir los listados, transfiere el foco al encabezado y muestra los cambios en regiones de estado. La evolución mensual presenta valores textuales junto al gráfico. El historial conserva la ficha lateral y abre su tabla mediante un selector de vista. El asistente usa un diálogo nativo con títulos de paso, vista previa y confirmación. Los controles de exportación usan campos etiquetados y selección por teclado.
+
+| Evidencia en Chromium | Recorrido |
+| --- | --- |
+| [Nuevos donantes](interfaz/ampliacion-registros.webp) | Indicadores, período, gráfica y listado filtrado. |
+| [Historial móvil en tema oscuro](interfaz/ampliacion-historial-movil.webp) | Vista detallada, filtros y desplazamiento local. |
+| [Vista previa de importación](interfaz/ampliacion-importacion.webp) | Cambios propuestos antes de confirmar. |
+| [Configuración de informes](interfaz/ampliacion-exportacion.webp) | Alcance, formato, agrupación y selección de columnas. |
+
+Para repetir las capturas, ejecuta `CRM_EVIDENCIA=docs/interfaz python3 tests/browser/crm.py` con Chromium, Playwright, Pillow y la compilación en modo ficticio servida en `127.0.0.1:4173`. Usa el mismo servidor descrito en [reproducción local](#reproducción-local).
+
 ## Verificación
 
 Se usó Chromium 156 en Linux, con datos ficticios del modo local. La comparación parte de `cdcea99`, que incluye el PR #8.

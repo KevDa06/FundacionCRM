@@ -133,9 +133,10 @@ with sync_playwright() as p:
         const original = window.fetch;
         window.fetch = async (input, init) => {
             const res = await original(input, init);
-            if (new URL(input).pathname !== '/rest/v1/donantes') return res;
-            const body = await res.text();
+            if (new URL(input.url ?? input).pathname !== '/rest/v1/donantes' ||
+                !init?.signal || window.signalAnterior) return res;
             window.signalAnterior = init.signal;
+            const body = await res.text();
             await new Promise(resolve => { window.entregar = resolve; });
             return new Response(body, { status: res.status, headers: res.headers });
         };
@@ -145,7 +146,7 @@ with sync_playwright() as p:
     )
     expect(page.locator("#titulo-modal-recordatorio")).to_contain_text(mark)
     page.fill("#recordatorio-nota", mark)
-    page.wait_for_function("typeof window.entregar==='function'")
+    page.wait_for_function("typeof window.entregar==='function' && window.signalAnterior instanceof AbortSignal")
     edge(accion="cambiar_estado", userId=target, activo=False)
     start = time.monotonic()
     expect(page.locator("#input-documento")).to_be_visible(timeout=14000)

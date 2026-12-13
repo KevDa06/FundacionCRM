@@ -7,6 +7,7 @@ import { esClavePrivilegiadaSupabase } from './src/utils/credenciales.js';
 export default defineConfig({
   envPrefix: ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_ENABLE_MOCK'],
   build: { license: { fileName: 'THIRD-PARTY.md' } },
+  worker: { format: 'es' },
   plugins: [
     {
       name: 'crm-avisos-tipograficos',

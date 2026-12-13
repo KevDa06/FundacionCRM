@@ -336,3 +336,27 @@ export const actualizar = (id, payload) => {
 };
 
 export const eliminar = (id) => supabaseClient.from('donaciones').delete().eq('id', id).select('id').single();
+
+// Historial individual y fuentes de informes, con proyección según las columnas elegidas.
+export async function listarAportesInforme({
+    id, fechaDesde, fechaHasta, moneda, destinacion, medio, orden = 'recientes',
+    offset = 0, limite = 20, notas = false, incluirDonante = false, incluirComprobante = true
+} = {}) {
+    const columnas = ['id', 'donante_id', 'fecha', 'monto', 'moneda_aporte', 'medio', 'destinacion'];
+    if (incluirComprobante) columnas.push('comprobante');
+    if (notas) columnas.push('nota');
+    if (incluirDonante) columnas.push('donantes(nombre,vinculaciones)');
+    const query = supabaseClient.from('donaciones').select(columnas.join(','), { count: 'exact' });
+    if (id) query.eq('donante_id', id);
+    if (fechaDesde) query.gte('fecha', fechaDesde);
+    if (fechaHasta) query.lte('fecha', fechaHasta);
+    if (moneda) query.eq('moneda_aporte', moneda);
+    if (destinacion) query.eq('destinacion', destinacion);
+    if (medio) query.eq('medio', medio);
+
+    const campo = orden === 'monto' ? 'monto' : 'fecha';
+    query.order(campo, { ascending: orden === 'antiguos', nullsFirst: false }).order('id', { ascending: false });
+    const { data, error, count } = await query.range(offset, offset + limite - 1);
+    if (error) throw error;
+    return { filas: data || [], total: count ?? data?.length ?? 0 };
+}

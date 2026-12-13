@@ -313,6 +313,68 @@
                     </div>
                 </section>
 
+                <section id="dashboard-nuevos-donantes" class="ui-card p-4 sm:p-5 space-y-4" aria-labelledby="nuevos-donantes-titulo">
+                    <h3 id="nuevos-donantes-titulo" class="text-base font-bold text-ink">Nuevos donantes</h3>
+                    <p class="text-sm text-muted">Los indicadores usan la fecha de registro en Colombia. «Con donaciones» considera cualquier aporte registrado. La primera donación se muestra por separado.</p>
+                    <form data-periodo class="flex flex-wrap items-end gap-3">
+                        <label class="text-sm">Período
+                            <select name="modo" class="ui-select"><option value="mes">Mes</option><option value="anio">Año</option><option value="rango">Rango personalizado</option></select>
+                        </label>
+                        <label data-modo="mes" class="text-sm">Mes <input type="month" name="mes" class="ui-input"></label>
+                        <label data-modo="anio" class="text-sm" hidden>Año <input type="number" name="anio" min="1001" max="9999" class="ui-input"></label>
+                        <label data-modo="rango" class="text-sm" hidden>Desde <input type="date" name="desde" class="ui-input"></label>
+                        <label data-modo="rango" class="text-sm" hidden>Hasta <input type="date" name="hasta" class="ui-input"></label>
+                        <button type="submit" class="btn btn-secondary">Consultar</button>
+                    </form>
+                    <p data-resultado role="status" class="text-sm text-muted"></p>
+                    <div data-indicadores hidden>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+                            <button type="button" data-indicador="actual" class="btn btn-secondary">En el período <strong></strong></button>
+                            <button type="button" data-indicador="anterior" class="btn btn-secondary">Período anterior <strong></strong></button>
+                            <button type="button" data-indicador="con" class="btn btn-secondary">Con donaciones <strong></strong></button>
+                            <button type="button" data-indicador="sin" class="btn btn-secondary">Sin donaciones <strong></strong></button>
+                        </div>
+                        <p data-variacion class="mt-2 font-semibold text-ink"></p>
+                        <p data-comparacion class="text-sm text-muted"></p>
+                        <details class="mt-3">
+                            <summary class="cursor-pointer font-semibold text-link">Evolución mensual de registros</summary>
+                            <table aria-label="Registros por mes" class="mt-2 w-full text-sm text-ink">
+                                <tbody data-serie></tbody>
+                            </table>
+                        </details>
+                    </div>
+                    <div data-lista hidden class="space-y-3 border-t border-line pt-3">
+                        <h4 tabindex="-1" class="font-bold text-ink">Detalle de nuevos donantes</h4>
+                        <form data-filtros class="flex flex-wrap items-end gap-3">
+                            <label class="text-sm">Nombre <input type="search" name="busqueda" class="ui-input" maxlength="150"></label>
+                            <label class="text-sm">Tipo <select name="tipo" class="ui-select"><option value="">Todos</option></select></label>
+                            <label class="text-sm">Vinculación <select name="vinculo" class="ui-select"><option value="">Todas</option></select></label>
+                            <label class="text-sm">Periodicidad <select name="periodicidad" class="ui-select"><option value="">Todas</option></select></label>
+                            <label class="text-sm">Estado <select name="estado" class="ui-select"><option value="">Todos</option></select></label>
+                            <label class="text-sm">Orden <select name="orden" class="ui-select">
+                                <option value="">Registro reciente</option><option value="antiguos">Registro antiguo</option><option value="nombre">Nombre</option>
+                            </select></label>
+                            <button type="submit" class="btn btn-secondary btn-sm">Filtrar</button>
+                        </form>
+                        <p data-estado-lista role="status" class="text-sm text-muted"></p>
+                        <div class="overflow-x-auto" role="region" tabindex="0" aria-label="Tabla de nuevos donantes">
+                            <table class="w-full text-left text-sm text-ink divide-y divide-line">
+                                <thead><tr>
+                                    <th scope="col" class="p-2">Selección</th><th scope="col" class="p-2">Nombre</th><th scope="col" class="p-2">Registro</th>
+                                    <th scope="col" class="p-2">Tipo</th><th scope="col" class="p-2">Vinculaciones</th><th scope="col" class="p-2">Periodicidad</th>
+                                    <th scope="col" class="p-2">Estado</th><th scope="col" class="p-2">Donaciones</th><th scope="col" class="p-2">Primera donación</th><th scope="col" class="p-2">Total por moneda</th>
+                                </tr></thead>
+                                <tbody class="divide-y divide-line"></tbody>
+                            </table>
+                        </div>
+                        <div class="flex gap-2">
+                            <button data-anterior type="button" class="btn btn-secondary btn-sm" disabled>Anterior</button>
+                            <button data-siguiente type="button" class="btn btn-secondary btn-sm" disabled>Siguiente</button>
+                        </div>
+                        <div data-exportacion></div>
+                    </div>
+                </section>
+
                 <!-- Gráficos Analíticos -->
                 <div class="plots">
                     <div class="ui-card p-5 flex flex-col">
@@ -1146,7 +1208,17 @@
                     <p class="text-xs sm:text-sm text-muted">Descarga una plantilla, completa los datos y revisa las filas antes de confirmar. También puedes administrar las destinaciones.</p>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <section id="asistente-importacion-tarjeta" class="ui-card p-4 sm:p-6 space-y-3" aria-labelledby="asistente-tarjeta-titulo">
+                    <h3 id="asistente-tarjeta-titulo" class="text-base font-bold text-ink">Importar datos</h3>
+                    <p class="text-sm text-muted">Registra donantes o donaciones, relaciona ambos en un libro o actualiza donantes existentes.</p>
+                    <button type="button" class="btn btn-primary" data-abrir-asistente>Iniciar importación</button>
+                </section>
+
+                <section id="informes-configurables" class="ui-card p-4 sm:p-6 space-y-3" aria-label="Informes configurables"></section>
+
+                <details id="herramientas-formatos-anteriores" class="ui-card p-4 sm:p-6">
+                    <summary class="cursor-pointer font-semibold text-link">Opciones anteriores de importación y exportación</summary>
+                    <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div id="card-exportar-excel" class="ui-card p-6 flex flex-col justify-between">
                         <div>
                             <div class="w-11 h-11 rounded-xl bg-info border border-line flex items-center justify-center text-link mb-4">
@@ -1209,6 +1281,10 @@
                         </div>
                     </div>
 
+                    </div>
+                </details>
+
+                <div>
                     <div id="card-destinaciones" class="ui-card p-6 md:col-span-2">
                         <div class="flex items-start gap-3 mb-4">
                             <div class="w-11 h-11 rounded-xl bg-info border border-line flex items-center justify-center text-link shrink-0">
@@ -1388,6 +1464,18 @@
                 <button value="save" class="btn btn-primary">Importar donantes válidos</button>
             </div>
         </form>
+    </dialog>
+
+    <dialog id="asistente-importacion" aria-labelledby="asistente-importacion-titulo"
+        class="m-auto max-w-3xl w-[calc(100%-2rem)] max-h-[90dvh] overflow-auto rounded-xl bg-surface text-ink border border-line p-4 sm:p-6 backdrop:bg-slate-900/55">
+        <h2 id="asistente-importacion-titulo" tabindex="-1" class="font-bold text-lg text-ink mb-4">Importar datos</h2>
+        <div data-contenido class="space-y-3"></div>
+        <p role="status" class="my-3 text-sm text-muted"></p>
+        <div class="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+            <button type="button" data-cerrar class="btn btn-secondary">Cerrar</button>
+            <button type="button" data-atras class="btn btn-secondary">Atrás</button>
+            <button type="button" data-avanzar class="btn btn-primary">Continuar</button>
+        </div>
     </dialog>
 
     <div id="modal-importar-donaciones" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs hidden z-[100] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-import-donaciones">
@@ -1849,9 +1937,10 @@
                         <span class="text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-1.5">
                             <i class="fa-solid fa-chart-line text-link" aria-hidden="true"></i> Resumen financiero
                         </span>
-                        <span class="text-xs text-muted">Moneda en vista: <strong class="text-ink uppercase" id="detalle-divisa-label">COP</strong></span>
+                        <span class="text-xs text-muted">Moneda para el promedio: <strong class="text-ink uppercase" id="detalle-divisa-label">COP</strong></span>
                     </div>
 
+                    <p id="detalle-estado-resumen" role="status" class="text-sm text-muted"></p>
                     <div class="grid grid-cols-2 sm:grid-cols-4 bg-canvas border border-line rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-line text-center overflow-hidden">
                         <div class="p-3">
                             <span class="text-xs font-bold uppercase text-muted block">Total histórico</span>
@@ -1897,29 +1986,9 @@
                     <div id="detalle-actividad-reciente" class="space-y-3"></div>
                 </div>
 
-                <!-- Historial de Donaciones -->
-                <div class="ui-card overflow-hidden">
-                    <div class="p-4 border-b border-line flex items-center justify-between bg-canvas">
-                        <span class="text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-1.5">
-                            <i class="fa-solid fa-receipt text-link" aria-hidden="true"></i> Historial de donaciones realizadas
-                        </span>
-                        <span id="detalle-contador-historial" class="ui-badge ui-badge-neutral tabular-nums">0 aportes</span>
-                    </div>
-                    <div class="overflow-x-auto" role="region" tabindex="0" aria-label="Historial de donaciones">
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-canvas text-muted uppercase text-xs font-bold tracking-wider border-b border-line">
-                                <tr>
-                                    <th class="px-4 py-2.5">Fecha</th>
-                                    <th class="px-4 py-2.5">Monto</th>
-                                    <th class="px-4 py-2.5">Medio</th>
-                                    <th class="px-4 py-2.5">Destinación</th>
-                                    <th class="px-4 py-2.5">Comprobante</th>
-                                    <th class="px-4 py-2.5">Notas</th>
-                                </tr>
-                            </thead>
-                            <tbody id="detalle-tabla-donaciones-body" class="divide-y divide-line text-ink"></tbody>
-                        </table>
-                    </div>
+                <section class="ui-card p-4 space-y-3" aria-label="Historial de donaciones">
+                    <h3 class="font-bold text-ink">Historial de donaciones</h3>
+                    <div id="detalle-historial-aportes"></div>
                     <div id="detalle-sin-donaciones" class="p-8 text-center text-muted hidden">
                         <i class="fa-solid fa-hand-holding-dollar text-2xl mb-2 text-muted" aria-hidden="true"></i>
                         <p class="font-medium text-xs text-ink">Este donante aún no tiene donaciones registradas.</p>
@@ -1928,7 +1997,7 @@
                             <span>Registrar primer aporte</span>
                         </button>
                     </div>
-                </div>
+                </section>
             </div>
 
             <div class="px-6 py-4 bg-surface border-t border-line flex items-center justify-between shrink-0 safe-area-inset-bottom">

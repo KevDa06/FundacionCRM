@@ -7,6 +7,7 @@ import datetime
 import time
 import json
 import re
+from pathlib import Path
 
 url = os.environ["TEST_SUPABASE_URL"]
 assert re.fullmatch(r"http://127\.0\.0\.1:\d+", url)
@@ -74,6 +75,7 @@ with sync_playwright() as p:
         + ")"
     )
     offline = False
+    firma_anterior = False
 
     def forward(route):
         req = route.request
@@ -81,6 +83,8 @@ with sync_playwright() as p:
             return route.abort()
         path = req.url[len(app) :]
         if path.startswith(("/auth/", "/rest/", "/functions/")):
+            if firma_anterior and path == "/rest/v1/rpc/listar_informe_crm" and "p_filtros" in req.post_data_json:
+                return route.fulfill(status=404, json={"code": "PGRST202", "message": "Firma desconocida"})
             if offline and "/rpc/current_user_role" in path:
                 return route.fulfill(status=503, json={"message": "temporal"})
             return route.fulfill(response=route.fetch(url=url + path, max_redirects=0))
@@ -100,6 +104,32 @@ with sync_playwright() as p:
         page.keyboard.press("Escape")
 
     entrar()
+    page.click("#btn-tab-donantes")
+    page.fill("#buscar-donante", mark)
+    page.click("#btn-tab-herramientas")
+    informes = page.locator("#informes-configurables [data-exportar]")
+    informes.locator("summary").click()
+    descargar = informes.get_by_role("button", name="Descargar informe")
+    formato = informes.get_by_label("Formato")
+    alcance = informes.get_by_label("Registros")
+
+    firma_anterior = True
+    with page.expect_download() as excel:
+        descargar.click()
+    assert Path(excel.value.path()).read_bytes()[:2] == b"PK"
+    alcance.select_option("filtrados")
+    descargar.click()
+    expect(informes.locator("[role=status]")).to_contain_text("actualización de informes")
+
+    firma_anterior = False
+    formato.select_option("csv")
+    with page.expect_download() as csv:
+        descargar.click()
+    filas = Path(csv.value.path()).read_text(encoding="utf-8-sig").splitlines()
+    assert len(filas) == 2 and mark in filas[1]
+    page.click("#btn-tab-donantes")
+    page.fill("#buscar-donante", "")
+    print("Descargas autenticadas de XLSX y CSV verificadas")
     for tab, extra, selector in [
         ("donantes", None, "donantes"),
         ("donaciones", None, "donaciones"),

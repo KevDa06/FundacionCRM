@@ -86,7 +86,7 @@ async function run() {
     sql(readFileSync(join(directory, 'claims.sql'), 'utf8'));
     const path = 'supabase/migrations';
     const migrations = readdirSync(path).filter(name => name.endsWith('.sql')).sort();
-    if (migrations.length !== 11) throw new Error('Revisar inventario de migraciones');
+    if (migrations.length !== 12) throw new Error('Revisar inventario de migraciones');
     for (const name of migrations) {
         sql(readFileSync(join(path, name), 'utf8'));
         console.log('Migración aplicada', name);

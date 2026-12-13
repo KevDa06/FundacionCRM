@@ -90,7 +90,7 @@ async function consultar({ tipo, desde, hasta, ids = null, filtros = null, perso
 const maximoIdsPorConsulta = 200;
 
 function sumarMontosAgrupados(grupo) {
-    if (!grupo.every(f => f.monto_decimal != null)) return grupo.reduce((suma, f) => suma + Number(f.monto), 0);
+    if (!grupo.every(f => typeof f.monto_decimal === 'string')) return grupo.reduce((suma, f) => suma + Number(f.monto), 0);
     const partes = grupo.map(f => f.monto_decimal.split('.'));
     const escala = partes.reduce((maximo, [, decimal = '']) => Math.max(maximo, decimal.length), 0);
     const unidades = partes.reduce((suma, [entero, decimal = '']) =>

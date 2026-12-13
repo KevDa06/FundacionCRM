@@ -20,7 +20,7 @@ function loadMigrations() {
 describe('Integridad y orden de migraciones Supabase consolidadas (supabase/migrations)', () => {
     const migrations = loadMigrations();
 
-    it('debe tener exactamente las 11 migraciones en orden cronológico estricto', () => {
+    it('debe tener exactamente las 12 migraciones en orden cronológico estricto', () => {
         assert.deepEqual(
             migrations.map((m) => m.file),
             [
@@ -34,7 +34,8 @@ describe('Integridad y orden de migraciones Supabase consolidadas (supabase/migr
                 '20261212_sesiones_y_jerarquia.sql',
                 '20261213_credenciales_administradas.sql',
                 '20261214_seguimiento_registros_y_aportes.sql',
-                '20261215_informes_crm.sql'
+                '20261215_informes_crm.sql',
+                '20261216_actualizar_consulta_informes.sql'
             ]
         );
     });

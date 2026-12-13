@@ -2,7 +2,7 @@
 
 Base `379405a7e0219aa87b3a584a039544e1b8b14492`. Se conservaron las siete migraciones originales. El bloque B añade una octava migración y sustituye el resultado pendiente de la fase 3.1.
 
-La evidencia de esta fase es histórica. Para el inventario y resultados actuales consultar la [matriz](calidad.md). El runner actual exige once migraciones y al menos 16 casos RLS, 6 de integridad, 23 de administración y 6 de la ampliación funcional.
+La evidencia de esta fase es histórica. Para el inventario y resultados actuales consultar la [matriz](calidad.md). El runner actual exige doce migraciones y al menos 16 casos RLS, 6 de integridad, 23 de administración y 6 de la ampliación funcional.
 
 ## Repetir el ensayo
 

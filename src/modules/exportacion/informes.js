@@ -80,11 +80,20 @@ function registrosMock({ tipo, desde, hasta, ids, filtros, offset, limite }) {
 
 async function consultar({ tipo, desde, hasta, ids = null, filtros = null, personal: conPersonal = [], offset, limite }) {
     if (isMockActive) return registrosMock({ tipo, desde, hasta, ids, filtros, offset, limite });
-    return consultarRpcVigente('listar_informe_crm', {
+    const parametros = {
         p_tipo: tipo, p_desde: desde || null, p_hasta: hasta || null, p_personal: conPersonal, p_ids: ids,
         p_nombre: '', p_tipo_persona: '', p_vinculo: '', p_estado: '', p_periodicidad: '',
-        p_moneda: '', p_destinacion: '', p_medio: '', p_offset: offset, p_limite: limite, p_filtros: filtros
-    });
+        p_moneda: '', p_destinacion: '', p_medio: '', p_offset: offset, p_limite: limite
+    };
+    if (filtros) parametros.p_filtros = filtros;
+    try {
+        return await consultarRpcVigente('listar_informe_crm', parametros);
+    } catch (error) {
+        if (error?.code !== 'PGRST202') throw error;
+        throw new Error(filtros
+            ? 'El servidor necesita la actualización de informes para aplicar filtros. Comunícalo a administración.'
+            : 'El servidor necesita la actualización de informes. Comunícalo a administración.', { cause: error });
+    }
 }
 
 const maximoIdsPorConsulta = 200;

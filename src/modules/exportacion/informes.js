@@ -2,8 +2,8 @@ import { store } from '../../state/store.js';
 import { getSesionEpoch } from '../../services/auth.js';
 import { consultarRpcVigente, resumirAportes } from '../../services/seguimientoRegistros.js';
 import { isMockActive } from '../../services/supabase.js';
-import { fechaActualColombia } from '../../utils/dates.js';
-import { filtrarDonantes, filtrarDonaciones, normalizarTextoFiltro } from '../../utils/filtros.js';
+import { fechaActualColombia, obtenerFechaActualLocal } from '../../utils/dates.js';
+import { filtrarDonantes, filtrarDonaciones } from '../../utils/filtros.js';
 import { tienePermiso } from '../../utils/permissions.js';
 import { escaparHTML as e } from '../../utils/formatters.js';
 import { obtenerCriteriosExportacion } from '../importacion/index.js';
@@ -42,14 +42,17 @@ function obtenerColumnas(tipo) {
     return [...columnas, ...personal];
 }
 
-function registrosMock({ tipo, desde, hasta, ids, offset, limite }) {
+function registrosMock({ tipo, desde, hasta, ids, filtros, offset, limite }) {
     const seleccion = ids ? new Set(ids.map(String)) : null;
     const esDonacion = ['historial', 'destinaciones'].includes(tipo);
-    const personas = store.globalDonantes.filter(d => (!seleccion || esDonacion || seleccion.has(String(d.id))) &&
+    const origenPersonas = filtros && !esDonacion ? filtrarDonantes(store.globalDonantes, filtros) : store.globalDonantes;
+    const origenAportes = filtros && esDonacion
+        ? filtrarDonaciones(store.globalDonaciones, store.globalDonantes, filtros) : store.globalDonaciones;
+    const personas = origenPersonas.filter(d => (!seleccion || esDonacion || seleccion.has(String(d.id))) &&
         (tipo !== 'padrinos' || d.vinculaciones?.includes('Padrino')));
     const personasPorId = new Map(personas.map(d => [d.id, d]));
     const periodo = fecha => (!desde || fecha >= desde) && (!hasta || fecha <= hasta);
-    const aportes = store.globalDonaciones.filter(d => personasPorId.has(d.donante_id) &&
+    const aportes = origenAportes.filter(d => personasPorId.has(d.donante_id) &&
         (!seleccion || !esDonacion || seleccion.has(String(d.id))) && periodo(d.fecha));
     const porPersona = Map.groupBy(aportes, d => d.donante_id);
     let filas;
@@ -75,13 +78,47 @@ function registrosMock({ tipo, desde, hasta, ids, offset, limite }) {
     return { filas: filas.slice(offset, offset + limite), total: filas.length };
 }
 
-async function consultar({ tipo, desde, hasta, ids, personal: conPersonal, offset, limite }) {
-    if (isMockActive) return registrosMock({ tipo, desde, hasta, ids, offset, limite });
+async function consultar({ tipo, desde, hasta, ids = null, filtros = null, personal: conPersonal = [], offset, limite }) {
+    if (isMockActive) return registrosMock({ tipo, desde, hasta, ids, filtros, offset, limite });
     return consultarRpcVigente('listar_informe_crm', {
         p_tipo: tipo, p_desde: desde || null, p_hasta: hasta || null, p_personal: conPersonal, p_ids: ids,
         p_nombre: '', p_tipo_persona: '', p_vinculo: '', p_estado: '', p_periodicidad: '',
-        p_moneda: '', p_destinacion: '', p_medio: '', p_offset: offset, p_limite: limite
+        p_moneda: '', p_destinacion: '', p_medio: '', p_offset: offset, p_limite: limite, p_filtros: filtros
     });
+}
+
+const maximoIdsPorConsulta = 200;
+
+function sumarMontosAgrupados(grupo) {
+    if (!grupo.every(f => f.monto_decimal != null)) return grupo.reduce((suma, f) => suma + Number(f.monto), 0);
+    const partes = grupo.map(f => f.monto_decimal.split('.'));
+    const escala = partes.reduce((maximo, [, decimal = '']) => Math.max(maximo, decimal.length), 0);
+    const unidades = partes.reduce((suma, [entero, decimal = '']) =>
+        suma + BigInt(entero + decimal.padEnd(escala, '0')), 0n);
+    return Number(`${unidades}e-${escala}`);
+}
+
+export async function recopilarInforme(consultarPagina, { ids, tipo, vigente, limite = 500 }) {
+    const lote = ids ? [...new Set(ids)].sort() : null;
+    const cargar = seleccion => recopilarPaginas((offset, limite) =>
+        consultarPagina({ ids: seleccion, offset, limite }), { vigente, limite });
+    if (!lote || lote.length <= maximoIdsPorConsulta) return cargar(lote);
+
+    const filas = [];
+    for (let i = 0; i < lote.length; i += maximoIdsPorConsulta) {
+        filas.push(...await cargar(lote.slice(i, i + maximoIdsPorConsulta)));
+    }
+    if (tipo !== 'destinaciones') {
+        const etiqueta = tipo === 'historial' ? 'fecha' : 'nombre';
+        return filas.sort((a, b) => String(a[etiqueta] ?? '').localeCompare(String(b[etiqueta] ?? '')) ||
+            a.id.localeCompare(b.id));
+    }
+
+    return [...Map.groupBy(filas, f => JSON.stringify([f.destinacion, f.moneda_aporte])).values()].map(grupo => ({
+        ...grupo[0],
+        cantidad: grupo.reduce((suma, f) => suma + Number(f.cantidad), 0),
+        monto: sumarMontosAgrupados(grupo)
+    })).sort((a, b) => a.destinacion.localeCompare(b.destinacion) || a.moneda_aporte.localeCompare(b.moneda_aporte));
 }
 
 export function limpiarInformes() {
@@ -127,38 +164,61 @@ export function montarInformes() {
     const elegidos = new Set();
     const limiteSeleccion = 15;
     let pagina = 0;
-    function verSeleccion() {
+    let consultaSeleccion = 0;
+    let esperaBusqueda;
+    async function verSeleccion() {
+        const solicitud = ++consultaSeleccion;
         if (!seleccionEl.open) return;
         const filtrarAportes = ['historial', 'destinaciones'].includes(tipoEl.value);
-        const termino = normalizarTextoFiltro(seleccionEl.querySelector('[data-buscar]').value);
-        const personas = new Map(store.globalDonantes.map(d => [d.id, d.nombre]));
-        const nombre = r => filtrarAportes
-            ? [r.fecha, personas.get(r.donante_id) || 'Sin nombre', r.moneda_aporte, r.monto, r.comprobante].filter(Boolean).join(' · ')
-            : r.nombre || 'Sin nombre';
-        const disponibles = (filtrarAportes ? store.globalDonaciones : store.globalDonantes).filter(r =>
-            (!r.vinculaciones || tipoEl.value !== 'padrinos' || r.vinculaciones.includes('Padrino')) &&
-            normalizarTextoFiltro(nombre(r)).includes(termino));
+        const termino = seleccionEl.querySelector('[data-buscar]').value.trim();
+        const vinculacion = tipoEl.value === 'padrinos' ? 'padrino' : '';
+        const filtros = termino || vinculacion ? { termino, vinculacion } : null;
         const estado = seleccionEl.querySelector('[data-estado-seleccion]');
-        const actualizarConteo = () => {
-            estado.textContent = `${elegidos.size} seleccionados · ${disponibles.length} coincidencias`;
-        };
         const listado = seleccionEl.querySelector('[data-candidatos]');
-        listado.innerHTML = disponibles.slice(pagina * limiteSeleccion, (pagina + 1) * limiteSeleccion).map(r =>
-            `<li><label class="text-sm inline-flex gap-2 items-start break-words">
-                <input type="checkbox" value="${e(r.id)}" ${elegidos.has(r.id) ? 'checked' : ''}> ${e(nombre(r))}
-            </label></li>`).join('');
-        listado.onchange = event => {
-            const id = event.target.value;
-            if (event.target.checked) elegidos.add(id);
-            else elegidos.delete(id);
+        const anterior = seleccionEl.querySelector('[data-prev]');
+        const siguiente = seleccionEl.querySelector('[data-next]');
+        anterior.disabled = siguiente.disabled = true;
+        listado.replaceChildren();
+        estado.textContent = 'Consultando registros…';
+        const vigente = () => solicitud === consultaSeleccion && sesion === getSesionEpoch();
+        try {
+            const { filas, total } = await consultar({
+                tipo: filtrarAportes ? 'historial' : 'donantes', filtros,
+                personal: filtrarAportes ? ['comprobante'] : [], offset: pagina * limiteSeleccion, limite: limiteSeleccion
+            });
+            if (!vigente()) return;
+            const nombre = r => filtrarAportes
+                ? [r.fecha, r.nombre || 'Sin nombre', r.moneda_aporte, r.monto, r.comprobante].filter(Boolean).join(' · ')
+                : r.nombre || 'Sin nombre';
+            const actualizarConteo = () => {
+                estado.textContent = `${elegidos.size} seleccionados · ${total} coincidencias`;
+            };
+            listado.innerHTML = filas.map(r =>
+                `<li><label class="text-sm inline-flex gap-2 items-start break-words">
+                    <input type="checkbox" value="${e(r.id)}" ${elegidos.has(r.id) ? 'checked' : ''}> ${e(nombre(r))}
+                </label></li>`).join('');
+            listado.onchange = event => {
+                const id = event.target.value;
+                if (event.target.checked) elegidos.add(id);
+                else elegidos.delete(id);
+                actualizarConteo();
+            };
             actualizarConteo();
-        };
-        actualizarConteo();
-        seleccionEl.querySelector('[data-prev]').disabled = pagina <= 0;
-        seleccionEl.querySelector('[data-next]').disabled = (pagina + 1) * limiteSeleccion >= disponibles.length;
+            anterior.disabled = pagina <= 0;
+            siguiente.disabled = (pagina + 1) * limiteSeleccion >= total;
+        } catch {
+            if (vigente()) estado.textContent = 'No se pudo consultar la selección.';
+        }
     }
     seleccionEl.addEventListener('toggle', verSeleccion);
-    seleccionEl.querySelector('[data-buscar]').oninput = () => { pagina = 0; verSeleccion(); };
+    seleccionEl.querySelector('[data-buscar]').oninput = () => {
+        pagina = 0;
+        ++consultaSeleccion;
+        clearTimeout(esperaBusqueda);
+        esperaBusqueda = setTimeout(() => {
+            if (sesion === getSesionEpoch()) verSeleccion();
+        }, 250);
+    };
     seleccionEl.querySelector('[data-prev]').onclick = () => { pagina--; verSeleccion(); };
     seleccionEl.querySelector('[data-next]').onclick = () => { pagina++; verSeleccion(); };
     seleccionEl.querySelector('[data-limpiar]').onclick = () => { elegidos.clear(); verSeleccion(); };
@@ -183,20 +243,20 @@ export function montarInformes() {
                 if (requiereRango && (!desde || !hasta)) throw new Error('Este informe requiere ambas fechas.');
                 const esDonacion = ['historial', 'destinaciones'].includes(tipo);
                 let ids = null;
+                let filtros = null;
                 if (alcance === 'filtrados') {
-                    const { criterios } = obtenerCriteriosExportacion(esDonacion ? 'donaciones' : 'donantes');
-                    const filas = esDonacion
-                        ? filtrarDonaciones(store.globalDonaciones, store.globalDonantes, criterios)
-                        : filtrarDonantes(store.globalDonantes, criterios);
-                    ids = filas.map(d => d.id);
+                    filtros = obtenerCriteriosExportacion(esDonacion ? 'donaciones' : 'donantes').criterios;
+                    if (!Object.values(filtros).some(Boolean)) filtros = null;
+                    if (filtros?.periodicidad === 'proximas3dias') filtros.hoy = obtenerFechaActualLocal();
                 }
                 if (alcance === 'seleccionados') {
                     if (!elegidos.size) throw new Error('Selecciona los registros que quieres exportar.');
                     ids = [...elegidos];
                 }
                 const conPersonal = columnas.filter(c => c.opcional).map(c => c.campo);
-                return recopilarPaginas((offset, limite) =>
-                    consultar({ tipo, desde, hasta, ids, personal: conPersonal, offset, limite }), { vigente });
+                return recopilarInforme(pagina => consultar({
+                    tipo, desde, hasta, filtros, personal: conPersonal, ...pagina
+                }), { ids, tipo, vigente });
             }
         });
     }

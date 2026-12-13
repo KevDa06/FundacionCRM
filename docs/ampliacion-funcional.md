@@ -38,9 +38,19 @@ Revisa el CSV de errores para identificar hoja, fila, campo y motivo. Las coinci
 
 ## Exportar informes
 
-En **Herramientas → Informes configurables**, selecciona uno de los ocho informes, el rango cuando corresponda y el alcance. El listado general y nuevos donantes aplican el rango a la fecha de registro. Los informes de aportes lo aplican a la fecha de donación. El informe de actividad incluye donantes con aportes y sin aportes en ese intervalo. Para seguimiento, se muestra el primer recordatorio pendiente o la fecha programada disponible en el perfil.
+En **Herramientas → Informes configurables**, selecciona el informe y el rango cuando corresponda. Las fechas inicial y final son inclusivas.
 
-Puedes usar la selección explícita, los filtros activos del listado correspondiente o todos los registros autorizados dentro del rango. El resumen por donante agrupa los importes en columnas por moneda. El historial y los grupos por destinación permiten agrupar por moneda al exportar. En Excel se genera una hoja por moneda, mientras el CSV se ordena por ella. Las columnas de contacto, comprobante y observaciones se habilitan individualmente. El sistema comprueba el permiso al consultar y antes de descargar. La auditoría guarda el actor, el formato y el número de filas, sin copiar el contenido del informe.
+| Informe | Fecha del rango | Qué incluye |
+| --- | --- | --- |
+| Listado general y nuevos donantes | Fecha de registro | Personas del directorio que coinciden con el alcance, con o sin aportes. |
+| Resumen por donante | Fecha del aporte | Una fila por persona, con el conteo y los totales por moneda del período. Sin aportes, el conteo es cero. |
+| Seguimiento | Fecha del aporte | El mismo resumen y el primer recordatorio pendiente o la fecha programada del perfil. Incluye personas sin aportes. |
+| Padrinos y sus aportes | Fecha del aporte | Personas con vinculación de padrino, incluidas quienes no aportaron en el período. |
+| Donantes que donaron y no donaron | Fecha del aporte | Todas las personas del alcance y su condición de aporte solo para el período elegido. |
+| Historial detallado | Fecha del aporte | Una fila por donación que coincide con el alcance. |
+| Donaciones por destinación | Fecha del aporte | Cantidad e importe de las donaciones coincidentes, agrupados por destinación y moneda. |
+
+**Todos los autorizados** aplica el rango y las reglas del informe. **Con los filtros activos del listado** agrega los criterios del directorio para informes de personas y los de Donaciones para historial y destinaciones. El servidor vuelve a evaluar esos criterios al exportar. En los resúmenes por persona, los filtros del directorio seleccionan a las personas y el rango selecciona sus aportes. **Seleccionados** limita el informe a las personas o donaciones marcadas que correspondan al rango. La selección se consulta por páginas y se envía en lotes de hasta 200 identificadores. El resumen por donante agrupa los importes en columnas por moneda. El historial y los grupos por destinación permiten agrupar por moneda al exportar. En Excel se genera una hoja por moneda, mientras el CSV se ordena por ella. Las columnas de contacto, comprobante y observaciones se habilitan individualmente. El sistema comprueba el permiso al consultar y antes de descargar. La auditoría guarda el actor, el formato y el número de filas, sin copiar el contenido del informe.
 
 Los archivos identificados como `Informe_*` sirven para consulta. Para reimportar, usa `Plantilla_*_v2.0` y sus encabezados. Controla el acceso a los archivos descargados mediante las reglas de custodia de la Fundación.
 

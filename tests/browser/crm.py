@@ -336,6 +336,16 @@ def ampliacion(page):
     contenido = Path(csv.value.path()).read_text(encoding='utf-8-sig')
     assert 'Entidad Archivo' in contenido and 'Entidad Sintética' not in contenido
     assert 'Observaciones' not in contenido and 'TEST-ARCH-413' not in contenido
+    informes.locator('[data-seleccion] summary').click()
+    informes.get_by_role('searchbox', name='Buscar en la selección').fill('Entidad Archivo')
+    informes.locator('[data-candidatos]').get_by_role('checkbox', name='Entidad Archivo').check()
+    expect(informes.locator('[data-estado-seleccion]')).to_contain_text('1 seleccionados')
+    informes.get_by_label('Registros').select_option('seleccionados')
+    with page.expect_download() as seleccionado:
+        informes.get_by_role('button', name='Descargar informe').click()
+    lineas = Path(seleccionado.value.path()).read_text(encoding='utf-8-sig').splitlines()
+    assert len(lineas) == 2 and 'Entidad Archivo' in lineas[1]
+    informes.locator('[data-seleccion] summary').click()
     evidencia(page, 'exportacion', informes)
 
     page.get_by_role('button', name='Iniciar importación').click()

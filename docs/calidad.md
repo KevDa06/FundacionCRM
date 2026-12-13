@@ -13,6 +13,12 @@ Revisión del 12 de diciembre de 2026 UTC, desde `458c91d` (PR #9). **Antes de t
 | Interfaz | Recorrido en Chromium con datos ficticios, foco de teclado, tamaños adaptables, temas y capturas de las cuatro funciones. [Guía y capturas](interfaz.md#ampliación-de-registro-y-aportes). |
 | Seguridad de dependencias | Auditoría npm sin avisos en el ensayo local. Escaneo de firmas en el árbol versionado. Lint y comprobación de tipos de la función Edge existente. |
 
+### Regresión de exportaciones del PR #12
+
+La suite de informes siembra 1053 donantes homónimos y verifica el orden, los conteos y los importes por moneda contra una consulta independiente. Recorre los informes de resumen, seguimiento, padrinos y actividad con páginas de 137, 257, 499 y 500 filas. Al pedir 700 filas, la versión inicial detenía la exportación tras recibir el máximo de 500 devuelto por el servidor. La prueba exige ahora recuperar las 1053.
+
+El caso de exportación filtrada genera un CSV con 1010 filas únicas y comprueba que el documento usado para la búsqueda queda fuera de la proyección. También se prueban selección en lotes de hasta 200 identificadores, agrupación de importes fraccionarios, permisos y revocación entre páginas. [Pruebas de integración](../tests/integration/informes.test.js).
+
 ### Medición con datos sintéticos
 
 Medición puntual con Node 22, sin red ni Supabase. La importación incluye lectura, mapeo y validación de aportes. La exportación mide la generación del archivo en memoria. En el navegador se ejecutan la lectura y generación en un trabajador. Los tiempos dependen del equipo, del formato y del número de columnas.

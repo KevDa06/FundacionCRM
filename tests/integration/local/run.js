@@ -37,8 +37,8 @@ const env = {
     FAULT_DIR: faultDir, BUNDLE_DIR: bundleDir, LOCAL_SERVICE: service, LOCAL_ANON: anonymous
 };
 
-function compose(args, input) {
-    const result = spawnSync('docker', [...docker, ...args], { input, encoding: 'utf8', env });
+function compose(args, input, maxBuffer = 1024 * 1024) {
+    const result = spawnSync('docker', [...docker, ...args], { input, encoding: 'utf8', env, maxBuffer });
     if (result.status !== 0) {
         // Las trazas del motor pueden incluir parámetros de conexión o SQL.
         if (result.error) throw result.error;
@@ -147,7 +147,7 @@ async function run() {
     console.log('Integración', counts);
     assert.equal(counts.omitidas + counts.pendientes, 0, 'Hay pruebas de integración sin ejecutar');
     assert.equal(counts.aprobadas + counts.fallidas, counts.total);
-    for (const [file, minimum] of Object.entries({ rls: 16, integridad: 6, administracion: 23, ampliacion: 6 })) {
+    for (const [file, minimum] of Object.entries({ rls: 16, integridad: 6, administracion: 23, ampliacion: 6, informes: 7 })) {
         const suite = summary.testResults.find(test => test.name.endsWith('/' + file + '.test.js'));
         assert.ok(suite?.assertionResults.length >= minimum, 'Inventario incompleto en ' + file);
     }
@@ -192,7 +192,8 @@ function ensayarRestauracion() {
     `;
     const origen = leer('postgres', evidencia);
     assert.match(origen, /^\d+\n\d+\n1\n21\nf$/);
-    const respaldo = compose([...db, 'pg_dump', '-U', 'postgres', '-d', 'postgres']);
+    // El historial de auditoría del ensayo de exportaciones supera el búfer predeterminado.
+    const respaldo = compose([...db, 'pg_dump', '-U', 'postgres', '-d', 'postgres'], undefined, 16 * 1024 * 1024);
     compose([...db, 'createdb', '-U', 'postgres', 'crm_restaurada']);
     compose([...db, 'psql', '-Xq', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'crm_restaurada'], respaldo + '\n');
     assert.equal(leer('crm_restaurada', evidencia), origen);

@@ -4,11 +4,13 @@ import { getSesionEpoch, permiteDescargarInforme } from '../../services/auth.js'
 
 export async function recopilarPaginas(consultar, { limite = 500, vigente = () => true } = {}) {
     const resultado = [];
-    for (let offset = 0; ; offset += limite) {
+    for (;;) {
         if (!vigente()) throw new Error('La sesión cambió durante la exportación.');
-        const { filas, total } = await consultar(offset, limite);
+        const { filas, total } = await consultar(resultado.length, limite);
+        if (!vigente()) throw new Error('La sesión cambió durante la exportación.');
+        if (!filas.length && resultado.length < total) throw new Error('No se pudieron obtener todos los registros del informe.');
         resultado.push(...filas);
-        if (filas.length < limite || resultado.length >= total) return resultado;
+        if (resultado.length >= total) return resultado;
     }
 }
 

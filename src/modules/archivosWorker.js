@@ -1,10 +1,10 @@
-import { serializarInforme } from './exportacion/serializar.js';
+import { serializarHojas } from './exportacion/serializar.js';
 import { leerArchivoImportacion } from './importacion/lectura.js';
 
 self.onmessage = async ({ data }) => {
     try {
         const resultado = data.operacion === 'exportar'
-            ? await serializarInforme(data.formato, data.columnas, data.datos, data.agrupar)
+            ? await serializarHojas(data.formato, data.hojas)
             : await leerArchivoImportacion(data.archivo, data.tipo);
         self.postMessage({ resultado });
     } catch (error) {

@@ -560,12 +560,12 @@ export const TUTORIAL_SECCIONES = [
                 target: '#informes-configurables',
                 placement: 'bottom',
                 titulo: 'Configurar y descargar informes',
-                queEs: 'Exporta los registros autorizados en Excel o CSV y elige las columnas.',
+                queEs: 'Cada módulo reúne sus hojas en un solo Excel. En CSV puedes elegir una hoja.',
                 comoUsar: [
-                    'Selecciona un informe, completa el rango cuando corresponda y abre «Exportar informe».',
-                    'Elige los registros, el formato y las columnas. Incluye los datos personales solo si los necesitas.'
+                    'Selecciona Donantes, Donaciones o Seguimiento y comprueba las hojas del Excel.',
+                    'Elige el período y los registros. Abre «Personalizar columnas» si quieres cambiar la información incluida.'
                 ],
-                ejemplo: 'Usa «Donantes que donaron y no donaron» para revisar un período.'
+                ejemplo: 'El Excel de Donantes incluye el directorio completo del alcance y una hoja con las altas del período.'
             },
             {
                 id: 'herr-importar-donaciones',

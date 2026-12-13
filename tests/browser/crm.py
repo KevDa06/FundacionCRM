@@ -327,8 +327,10 @@ def ampliacion(page):
     page.emulate_media(color_scheme='light')
     page.click('#btn-tab-herramientas')
     informes = page.locator('#informes-configurables')
-    informes.get_by_label('Informe').select_option('historial')
-    informes.locator('[data-exportar] summary').click()
+    modulo = informes.get_by_role('combobox', name='Módulo', exact=True)
+    expect(modulo.locator('option')).to_have_count(3)
+    modulo.select_option('donaciones')
+    expect(informes.locator('[data-hojas]')).to_contain_text('Totales por destinación')
     informes.get_by_label('Formato').select_option('csv')
     informes.get_by_label('Registros').select_option('filtrados')
     with page.expect_download() as csv:
@@ -336,16 +338,47 @@ def ampliacion(page):
     contenido = Path(csv.value.path()).read_text(encoding='utf-8-sig')
     assert 'Entidad Archivo' in contenido and 'Entidad Sintética' not in contenido
     assert 'Observaciones' not in contenido and 'TEST-ARCH-413' not in contenido
-    informes.locator('[data-seleccion] summary').click()
+    informes.get_by_label('Registros').select_option('seleccionados')
     informes.get_by_role('searchbox', name='Buscar en la selección').fill('Entidad Archivo')
     informes.locator('[data-candidatos]').get_by_role('checkbox', name='Entidad Archivo').check()
     expect(informes.locator('[data-estado-seleccion]')).to_contain_text('1 seleccionados')
-    informes.get_by_label('Registros').select_option('seleccionados')
     with page.expect_download() as seleccionado:
         informes.get_by_role('button', name='Descargar informe').click()
     lineas = Path(seleccionado.value.path()).read_text(encoding='utf-8-sig').splitlines()
     assert len(lineas) == 2 and 'Entidad Archivo' in lineas[1]
-    informes.locator('[data-seleccion] summary').click()
+    informes.get_by_label('Hoja para CSV').select_option('destinaciones')
+    with page.expect_download() as agrupado:
+        informes.get_by_role('button', name='Descargar informe').click()
+    resumen_csv = Path(agrupado.value.path()).read_text(encoding='utf-8-sig')
+    assert 'Destinación' in resumen_csv and 'Entidad Archivo' not in resumen_csv
+
+    def descargar_libro():
+        with page.expect_download() as excel:
+            informes.get_by_role('button', name='Descargar informe').click()
+        salida = subprocess.run(['node', '-e', """
+            const x = require('xlsx');
+            const fs = require('node:fs');
+            const libro = x.read(fs.readFileSync(process.argv[1]));
+            process.stdout.write(JSON.stringify(Object.fromEntries(libro.SheetNames.map(nombre =>
+                [nombre, x.utils.sheet_to_json(libro.Sheets[nombre])]))));
+        """, str(excel.value.path())], check=True, stdout=subprocess.PIPE)
+        return json.loads(salida.stdout)
+
+    informes.get_by_label('Formato').select_option('xlsx')
+    expect(informes.get_by_label('Hoja para CSV')).to_be_hidden()
+    libro = descargar_libro()
+    assert list(libro) == ['Detalle de donaciones', 'Totales por destinación']
+    assert libro['Detalle de donaciones'][0]['Nombre'] == 'Entidad Archivo'
+    assert libro['Totales por destinación'][0]['Donaciones'] == 1
+    modulo.select_option('donantes')
+    directorio = descargar_libro()
+    assert {r['Nombre'] for r in directorio['Nuevos en el período']} < {r['Nombre'] for r in directorio['Directorio']}
+    assert 'Entidad Archivo' in {r['Nombre'] for r in directorio['Nuevos en el período']}
+    assert all('Documento' not in fila for fila in directorio['Directorio'])
+    modulo.select_option('seguimiento')
+    seguimiento = descargar_libro()
+    assert list(seguimiento) == ['Resumen por donante', 'Padrinos y aportes', 'Con aportes', 'Sin aportes']
+    assert len(seguimiento['Resumen por donante']) == len(seguimiento['Con aportes']) + len(seguimiento['Sin aportes'])
     evidencia(page, 'exportacion', informes)
 
     page.get_by_role('button', name='Iniciar importación').click()

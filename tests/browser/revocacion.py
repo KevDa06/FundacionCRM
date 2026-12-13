@@ -8,6 +8,7 @@ import time
 import json
 import re
 from pathlib import Path
+from zipfile import ZipFile
 
 url = os.environ["TEST_SUPABASE_URL"]
 assert re.fullmatch(r"http://127\.0\.0\.1:\d+", url)
@@ -108,7 +109,6 @@ with sync_playwright() as p:
     page.fill("#buscar-donante", mark)
     page.click("#btn-tab-herramientas")
     informes = page.locator("#informes-configurables [data-exportar]")
-    informes.locator("summary").click()
     descargar = informes.get_by_role("button", name="Descargar informe")
     formato = informes.get_by_label("Formato")
     alcance = informes.get_by_label("Registros")
@@ -116,10 +116,12 @@ with sync_playwright() as p:
     firma_anterior = True
     with page.expect_download() as excel:
         descargar.click()
-    assert Path(excel.value.path()).read_bytes()[:2] == b"PK"
+    with ZipFile(excel.value.path()) as libro:
+        hojas = libro.read("xl/workbook.xml").decode()
+        assert 'name="Directorio"' in hojas and 'name="Nuevos en el período"' in hojas
     alcance.select_option("filtrados")
     descargar.click()
-    expect(informes.locator("[role=status]")).to_contain_text("actualización de informes")
+    expect(informes.get_by_role("status")).to_contain_text("actualización de informes")
 
     firma_anterior = False
     formato.select_option("csv")

@@ -10,11 +10,33 @@ import { obtenerCriteriosExportacion } from '../importacion/index.js';
 import { montarExportacion } from './controles.js';
 import { recopilarPaginas } from './archivos.js';
 
-const titulos = {
-    donantes: 'Listado general de donantes', nuevos: 'Nuevos donantes por período',
-    resumen: 'Resumen de donaciones por donante', historial: 'Historial detallado de donaciones',
-    destinaciones: 'Donaciones por destinación', seguimiento: 'Seguimiento de donantes',
-    padrinos: 'Padrinos y sus aportes', actividad: 'Donantes que donaron y no donaron'
+const modulos = {
+    donantes: {
+        nombre: 'Donantes', consulta: 'donantes',
+        periodo: 'El período se usa para la hoja de nuevos donantes. El directorio incluye todos los registros del alcance elegido.',
+        hojas: [
+            { clave: 'directorio', nombre: 'Directorio' },
+            { clave: 'nuevos', nombre: 'Nuevos en el período' }
+        ]
+    },
+    donaciones: {
+        nombre: 'Donaciones', consulta: 'historial',
+        periodo: 'El período se aplica a la fecha del aporte. Deja las fechas en blanco para incluir todo el historial del alcance elegido.',
+        hojas: [
+            { clave: 'detalle', nombre: 'Detalle de donaciones' },
+            { clave: 'destinaciones', nombre: 'Totales por destinación', agrupar: false }
+        ]
+    },
+    seguimiento: {
+        nombre: 'Seguimiento', consulta: 'seguimiento',
+        periodo: 'El período determina qué aportes se cuentan. El resumen incluye la próxima fecha programada cuando está disponible.',
+        hojas: [
+            { clave: 'resumen', nombre: 'Resumen por donante' },
+            { clave: 'padrinos', nombre: 'Padrinos y aportes' },
+            { clave: 'con_aportes', nombre: 'Con aportes' },
+            { clave: 'sin_aportes', nombre: 'Sin aportes' }
+        ]
+    }
 };
 const columna = (titulo, valor, opcional = false) => ({
     titulo, campo: typeof valor === 'string' ? valor : null, valor: typeof valor === 'function' ? valor : fila => fila[valor], opcional
@@ -31,15 +53,40 @@ const datosAportes = [
 const donaciones = [columna('Nombre', 'nombre'), columna('Fecha', 'fecha'), columna('Monto', d => Number(d.monto)),
     columna('Moneda', 'moneda_aporte'), columna('Destinación', 'destinacion'), columna('Medio de pago', 'medio')];
 
-function obtenerColumnas(tipo) {
-    if (tipo === 'historial') return [...donaciones, columna('Comprobante', 'comprobante', true), columna('Observaciones', 'nota', true)];
-    if (tipo === 'destinaciones') return [columna('Destinación', 'destinacion'), columna('Moneda', 'moneda_aporte'),
-        columna('Donaciones', 'cantidad'), columna('Monto', d => Number(d.monto))];
-    const columnas = [...persona];
-    if (['resumen', 'seguimiento', 'padrinos', 'actividad'].includes(tipo)) columnas.push(...datosAportes);
-    if (tipo === 'seguimiento') columnas.push(columna('Próxima donación programada', 'proxima_donacion'));
-    if (tipo === 'actividad') columnas.push(columna('Donó durante el período', d => Number(d.cantidad) > 0 ? 'Sí' : 'No'));
-    return [...columnas, ...personal];
+const columnasPorTipo = {
+    donantes: [...persona, ...personal],
+    historial: [...donaciones, columna('Comprobante', 'comprobante', true), columna('Observaciones', 'nota', true)],
+    destinaciones: [columna('Destinación', 'destinacion'), columna('Moneda', 'moneda_aporte'),
+        columna('Donaciones', 'cantidad'), columna('Monto', d => Number(d.monto))],
+    seguimiento: [...persona, ...datosAportes, columna('Próxima donación programada', 'proxima_donacion'), ...personal]
+};
+
+export async function leerHojasModulo(modulo, { columnas, hojaCsv, desde, hasta, agrupar, cargar }) {
+    const { consulta, hojas } = modulos[modulo];
+    const elegidas = hojaCsv ? hojas.filter(h => h.clave === hojaCsv) : hojas;
+    const periodo = { desde, hasta };
+    if (hojaCsv === 'nuevos') {
+        return [{ nombre: elegidas[0].nombre, columnas, filas: await cargar('nuevos', periodo) }];
+    }
+
+    const base = hojaCsv === 'destinaciones' ? [] : await cargar(consulta, modulo === 'donantes' ? {} : periodo);
+    const resultado = [];
+    for (const { nombre, clave } of elegidas) {
+        if (clave === 'destinaciones') {
+            resultado.push({
+                nombre, columnas: hojaCsv ? columnas : columnasPorTipo.destinaciones,
+                filas: await cargar('destinaciones', periodo)
+            });
+            continue;
+        }
+        let filas = base;
+        if (clave === 'nuevos') filas = base.filter(d => d.registro && d.registro >= desde && d.registro <= hasta);
+        if (clave === 'padrinos') filas = base.filter(d => d.vinculaciones?.includes('Padrino'));
+        if (clave === 'con_aportes') filas = base.filter(d => d.cantidad > 0);
+        if (clave === 'sin_aportes') filas = base.filter(d => Number(d.cantidad) === 0);
+        resultado.push({ nombre, columnas, filas, agrupar: clave === 'detalle' && agrupar });
+    }
+    return resultado;
 }
 
 function registrosMock({ tipo, desde, hasta, ids, filtros, offset, limite }) {
@@ -142,16 +189,19 @@ export function montarInformes() {
     panel.dataset.sesion = String(sesion);
     const hoy = fechaActualColombia();
     panel.innerHTML = `
-        <h3 class="text-base font-bold text-ink">Informes configurables</h3>
-        <p class="text-sm text-muted">Los informes contienen datos de consulta. Para cargar datos, usa una plantilla del asistente.</p>
+        <h3 class="text-base font-bold text-ink">Informes por módulo</h3>
         <div class="flex flex-wrap items-end gap-3">
-            <label class="text-sm max-w-full">Informe <select data-tipo class="ui-select max-w-full">
-                ${Object.entries(titulos).map(([k, v]) => `<option value="${k}">${e(v)}</option>`).join('')}
+            <label class="text-sm max-w-full">Módulo <select data-tipo class="ui-select max-w-full">
+                ${Object.entries(modulos).map(([k, { nombre }]) => `<option value="${k}">${e(nombre)}</option>`).join('')}
             </select></label>
             <label class="text-sm">Desde <input data-desde type="date" class="ui-input"></label>
             <label class="text-sm">Hasta <input data-hasta type="date" class="ui-input"></label>
         </div>
         <p data-fechas class="text-sm text-muted"></p>
+        <div class="space-y-1">
+            <p class="text-sm font-semibold text-ink">Hojas del Excel</p>
+            <ul data-hojas class="flex flex-wrap gap-2 text-sm"></ul>
+        </div>
         <details data-seleccion class="p-3 border border-line rounded-lg">
             <summary class="cursor-pointer text-link font-semibold">Seleccionar registros</summary>
             <label class="block text-sm mt-2">Buscar en la selección
@@ -178,10 +228,9 @@ export function montarInformes() {
     async function verSeleccion() {
         const solicitud = ++consultaSeleccion;
         if (!seleccionEl.open) return;
-        const filtrarAportes = ['historial', 'destinaciones'].includes(tipoEl.value);
+        const filtrarAportes = tipoEl.value === 'donaciones';
         const termino = seleccionEl.querySelector('[data-buscar]').value.trim();
-        const vinculacion = tipoEl.value === 'padrinos' ? 'padrino' : '';
-        const filtros = termino || vinculacion ? { termino, vinculacion } : null;
+        const filtros = termino ? { termino } : null;
         const estado = seleccionEl.querySelector('[data-estado-seleccion]');
         const listado = seleccionEl.querySelector('[data-candidatos]');
         const anterior = seleccionEl.querySelector('[data-prev]');
@@ -215,8 +264,8 @@ export function montarInformes() {
             actualizarConteo();
             anterior.disabled = pagina <= 0;
             siguiente.disabled = (pagina + 1) * limiteSeleccion >= total;
-        } catch {
-            if (vigente()) estado.textContent = 'No se pudo consultar la selección.';
+        } catch (error) {
+            if (vigente()) estado.textContent = error instanceof Error ? error.message : 'No se pudo consultar la selección.';
         }
     }
     seleccionEl.addEventListener('toggle', verSeleccion);
@@ -232,25 +281,31 @@ export function montarInformes() {
     seleccionEl.querySelector('[data-next]').onclick = () => { pagina++; verSeleccion(); };
     seleccionEl.querySelector('[data-limpiar]').onclick = () => { elegidos.clear(); verSeleccion(); };
     function aplicarTipo() {
-        const tipo = tipoEl.value;
+        const modulo = tipoEl.value;
+        const { consulta, hojas, periodo } = modulos[modulo];
         elegidos.clear();
         pagina = 0;
-        verSeleccion();
-        const requiereRango = ['nuevos', 'actividad', 'seguimiento'].includes(tipo);
-        desdeEl.value = requiereRango ? hoy.slice(0, 7) + '-01' : '';
-        hastaEl.value = requiereRango ? hoy : '';
-        const porRegistro = ['donantes', 'nuevos'].includes(tipo);
-        panel.querySelector('[data-fechas]').textContent = porRegistro ? 'Rango de fecha de registro.' : 'Rango de fecha de las donaciones.';
+        ++consultaSeleccion;
+        clearTimeout(esperaBusqueda);
+        seleccionEl.querySelector('[data-buscar]').value = '';
+        const esDonacion = modulo === 'donaciones';
+        desdeEl.value = esDonacion ? '' : hoy.slice(0, 7) + '-01';
+        hastaEl.value = esDonacion ? '' : hoy;
+        panel.querySelector('[data-fechas]').textContent = periodo;
+        panel.querySelector('[data-hojas]').innerHTML = hojas.map(h =>
+            `<li class="rounded-md border border-line bg-canvas px-2 py-1">${e(h.nombre)}</li>`).join('');
+
         montarExportacion(panel.querySelector('[data-exportar]'), {
-            nombre: 'Informe_' + tipo, columnas: obtenerColumnas(tipo),
-            permiteAgrupar: ['historial', 'destinaciones'].includes(tipo),
+            nombre: 'Informe_' + modulo, columnas: columnasPorTipo[consulta], seleccion: seleccionEl,
+            hojasCsv: hojas.map(h => ({ ...h, columnas: columnasPorTipo[h.clave] })),
+            permiteAgrupar: esDonacion,
             alcances: { todos: 'Todos los autorizados', filtrados: 'Con los filtros activos del listado', seleccionados: 'Seleccionados' },
-            leerFilas: (alcance, vigente, columnas) => {
+            leerHojas: ({ alcance, vigente, columnas, hojaCsv, agrupar }) => {
                 const desde = desdeEl.value;
                 const hasta = hastaEl.value;
+                const necesitaPeriodo = modulo === 'seguimiento' || (modulo === 'donantes' && hojaCsv !== 'directorio');
                 if (desde && hasta && desde > hasta) throw new Error('El rango de fechas es inválido.');
-                if (requiereRango && (!desde || !hasta)) throw new Error('Este informe requiere ambas fechas.');
-                const esDonacion = ['historial', 'destinaciones'].includes(tipo);
+                if (necesitaPeriodo && (!desde || !hasta)) throw new Error('Completa las fechas del período.');
                 let ids = null;
                 let filtros = null;
                 if (alcance === 'filtrados') {
@@ -262,10 +317,12 @@ export function montarInformes() {
                     if (!elegidos.size) throw new Error('Selecciona los registros que quieres exportar.');
                     ids = [...elegidos];
                 }
-                const conPersonal = columnas.filter(c => c.opcional).map(c => c.campo);
-                return recopilarInforme(pagina => consultar({
-                    tipo, desde, hasta, filtros, personal: conPersonal, ...pagina
+
+                const personal = columnas.filter(c => c.opcional).map(c => c.campo);
+                const cargar = (tipo, rango) => recopilarInforme(pagina => consultar({
+                    tipo, ...rango, filtros, personal, ...pagina
                 }), { ids, tipo, vigente });
+                return leerHojasModulo(modulo, { columnas, hojaCsv, desde, hasta, agrupar, cargar });
             }
         });
     }
